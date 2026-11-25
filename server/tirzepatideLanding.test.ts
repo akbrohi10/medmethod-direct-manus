@@ -15,7 +15,7 @@ const serverAddition = '  // Serve the supplied Tirzepatide prototype unchanged,
 const appAdditions = [
   '/** Load the original Tirzepatide prototype as a standalone document. */\nfunction TirzepatideLandingStandaloneRedirect() {\n  useEffect(() => {\n    window.location.replace("/Tirzepatide-LP");\n  }, []);\n\n  return <a href="/Tirzepatide-LP">Opening Tirzepatide landing page…</a>;\n}\n\n',
   '        <Route path="/Tirzepatide-LP" component={TirzepatideLandingStandaloneRedirect} />\n',
-  '  if (location === "/Tirzepatide-LP" || location === "/Tirzepatide-LP/") return null;\n',
+  '  if (location.replace(/\\/$/, "") === "/Tirzepatide-LP") return null;\n',
 ];
 
 describe("exact supplied Tirzepatide landing prototype", () => {

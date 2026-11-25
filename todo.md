@@ -3995,3 +3995,11 @@ Save the completed update as a checkpoint only. Do not publish; the separate pai
 - [x] Approved removal of only the redundant React `/Tirzepatide-LP/` Route; canonical `/Tirzepatide-LP` unchanged. Exact server regex redirects GET/HEAD slash URL with 301, retaining raw query parameters and avoiding Express non-strict redirect loops. Static HTML alias and overlay exclusions preserved.
 - [x] Original HTML SHA-256/size and built document unchanged; exact production-source inverses restore a000cbae. All 13 new development/production redirect/scope tests pass; actual preview GET/HEAD, one-hop follow, query preservation and unchanged body verified. TypeScript/build pass. Existing import tests: 7 pass, one historical reconstruction-to-79f2ffbf failure confirmed before this task and left intact; baseline missing-dist failures resolved by build. No full-suite pass claimed.
 - [x] Checkpoint only; not published. No DNS/account/tag/payment/intake/content changes or external submissions.
+
+## Tirzepatide preview dropdown follow-up — 2026-11-25
+
+- [x] Respond to the user’s fresh screenshot showing both paths after checkpoint f664a2ba; do not treat the prior route deletion as verified dropdown removal.
+- [x] Replace only the remaining App.tsx slash-form URL literal with an equivalent single-trailing-slash normalization for the same two overlay exclusions. No route, page content, style, destination, redirect, or unrelated exclusion change.
+- [x] Add a focused equivalence and whole-file inverse regression against f664a2ba; narrowly adapt the two existing route fixtures without removing their assertions.
+- [x] Verify 14 canonical redirect tests, TypeScript, production build, and absence of the quoted slash-form page literal from App.tsx and shipped client JavaScript. Original standalone HTML bytes and approved exact 301 redirect remain unchanged.
+- Preview dropdown discovery/cache mechanism remains unconfirmed. Available tools expose no page-list editor; a refreshed site screenshot does not prove removal from the user’s Manus dropdown. Save checkpoint only, refresh preview services, and clearly report this verification limit. No publishing.

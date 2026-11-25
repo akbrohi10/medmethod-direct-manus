@@ -84,6 +84,20 @@ describe("Tirzepatide canonical redirect raw source", () => {
     expect(appSource).toContain('window.location.replace("/Tirzepatide-LP");');
   });
 
+  it("removes the last frontend slash-form literal without changing the overlay exclusion", () => {
+    const condition = String.raw`location.replace(/\/$/, "") === "/Tirzepatide-LP"`;
+    expect(appSource).toContain(`if (${condition}) return null;`);
+    expect(appSource).not.toContain('"/Tirzepatide-LP/"');
+    const evaluate = new Function("location", `return ${condition};`);
+    for (const location of ["/Tirzepatide-LP", "/Tirzepatide-LP/", "/Tirzepatide-LP//", "/Tirzepatide-LP/extra", "/tirzepatide-lp", "/feeling-stuck/", "/"]) {
+      expect(evaluate(location)).toBe(location === "/Tirzepatide-LP" || location === "/Tirzepatide-LP/");
+    }
+    const newLine = `  if (${condition}) return null;`;
+    const oldLine = '  if (location === "/Tirzepatide-LP" || location === "/Tirzepatide-LP/") return null;';
+    expect(appSource.split(newLine)).toHaveLength(2);
+    expect(appSource.replace(newLine, oldLine)).toBe(execFileSync("git", ["show", "f664a2ba:client/src/App.tsx"], { cwd: root, encoding: "utf8" }));
+  });
+
   it("extracts both actual handlers through the next Apple Pay comment in their original order", () => {
     const block = extractStandaloneBlock();
     expect(block).toContain(redirectRegistration);
@@ -106,7 +120,12 @@ describe("Tirzepatide canonical redirect raw source", () => {
     const removedRoute = '        <Route path="/Tirzepatide-LP/" component={TirzepatideLandingStandaloneRedirect} />\n';
     expect(appSource.split(canonicalRoute)).toHaveLength(2);
     expect(appSource).not.toContain(removedRoute);
-    const restoredApp = appSource.replace(canonicalRoute, canonicalRoute + removedRoute);
+    const normalizedExclusion = String.raw`  if (location.replace(/\/$/, "") === "/Tirzepatide-LP") return null;`;
+    const originalExclusion = '  if (location === "/Tirzepatide-LP" || location === "/Tirzepatide-LP/") return null;';
+    expect(appSource.split(normalizedExclusion)).toHaveLength(2);
+    const restoredApp = appSource
+      .replace(canonicalRoute, canonicalRoute + removedRoute)
+      .replace(normalizedExclusion, originalExclusion);
     expect(restoredApp).toBe(execFileSync("git", ["show", "a000cbae:client/src/App.tsx"], {
       cwd: root,
       encoding: "utf8",

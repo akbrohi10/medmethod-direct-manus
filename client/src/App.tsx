@@ -450,7 +450,7 @@ function SocialProofNotificationsRouter() {
   const [location] = useLocation();
   if (location === "/hormone-symptom-quiz" || location === "/hormone-symptom-quiz/") return null;
   if (location === "/feeling-stuck" || location === "/feeling-stuck/") return null;
-  if (location === "/Tirzepatide-LP" || location === "/Tirzepatide-LP/") return null;
+  if (location.replace(/\/$/, "") === "/Tirzepatide-LP") return null;
   if (location === "/weight-loss-menopauseV2" || location === "/weight-loss-menopauseV2/") return null;
   if (location === "/thank-you-video-4799" || location === "/thank-you-video-4799/") return null;
   if (location === "/thank-you-video-97" || location === "/thank-you-video-97/") return null;
