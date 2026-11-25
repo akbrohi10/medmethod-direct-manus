@@ -11,10 +11,10 @@ const root = resolve(import.meta.dirname, "..");
 const html = readFileSync(resolve(root, "client/public/tirzepatide-lp.html"));
 const text = html.toString("utf8");
 const scripts = [...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]);
-const serverAddition = '  // Serve the supplied Tirzepatide prototype unchanged, isolated from live intake and payments.\n  const tirzepatideLandingHtml = process.env.NODE_ENV === "development"\n    ? path.resolve(import.meta.dirname, "../../client/public/tirzepatide-lp.html")\n    : path.resolve(import.meta.dirname, "public/tirzepatide-lp.html");\n  app.get(["/Tirzepatide-LP", "/Tirzepatide-LP/", "/tirzepatide-lp.html"], (_req, res) => {\n    res.sendFile(tirzepatideLandingHtml);\n  });\n\n';
+const serverAddition = '  // Serve the supplied Tirzepatide prototype unchanged, isolated from live intake and payments.\n  const tirzepatideLandingHtml = process.env.NODE_ENV === "development"\n    ? path.resolve(import.meta.dirname, "../../client/public/tirzepatide-lp.html")\n    : path.resolve(import.meta.dirname, "public/tirzepatide-lp.html");\n  app.get(/^\\/Tirzepatide-LP\\/$/, (req, res) => {\n    const queryIndex = req.originalUrl.indexOf("?");\n    const query = queryIndex === -1 ? "" : req.originalUrl.slice(queryIndex);\n    res.redirect(301, "/Tirzepatide-LP" + query);\n  });\n  app.get(["/Tirzepatide-LP", "/tirzepatide-lp.html"], (_req, res) => {\n    res.sendFile(tirzepatideLandingHtml);\n  });\n\n';
 const appAdditions = [
   '/** Load the original Tirzepatide prototype as a standalone document. */\nfunction TirzepatideLandingStandaloneRedirect() {\n  useEffect(() => {\n    window.location.replace("/Tirzepatide-LP");\n  }, []);\n\n  return <a href="/Tirzepatide-LP">Opening Tirzepatide landing page…</a>;\n}\n\n',
-  '        <Route path="/Tirzepatide-LP" component={TirzepatideLandingStandaloneRedirect} />\n        <Route path="/Tirzepatide-LP/" component={TirzepatideLandingStandaloneRedirect} />\n',
+  '        <Route path="/Tirzepatide-LP" component={TirzepatideLandingStandaloneRedirect} />\n',
   '  if (location === "/Tirzepatide-LP" || location === "/Tirzepatide-LP/") return null;\n',
 ];
 
@@ -64,7 +64,7 @@ describe("exact supplied Tirzepatide landing prototype", () => {
 
   it("serves exact GET/HEAD bodies in development and production for all aliases", async () => {
     const source = readFileSync(resolve(root, "server/_core/index.ts"), "utf8");
-    const block = source.match(/  \/\/ Serve the supplied Tirzepatide prototype[\s\S]*?\n  \}\);\n/)![0];
+    const block = source.slice(source.indexOf(serverAddition), source.indexOf(serverAddition) + serverAddition.length);
     const mount = new Function("app", "process", "path", "metaDir", block.replaceAll("import.meta.dirname", "metaDir"));
     for (const mode of ["development", "production"]) {
       const app = express();
@@ -75,7 +75,7 @@ describe("exact supplied Tirzepatide landing prototype", () => {
       await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
       const port = (server.address() as { port: number }).port;
       try {
-        for (const url of ["/Tirzepatide-LP", "/Tirzepatide-LP/", "/tirzepatide-lp.html", "/Tirzepatide-LP?prefill=demo"]) {
+        for (const url of ["/Tirzepatide-LP", "/tirzepatide-lp.html", "/Tirzepatide-LP?prefill=demo"]) {
           for (const method of ["GET", "HEAD"]) {
             const result = await new Promise<{ status: number; body: Buffer; headers: any }>((resolve, reject) => {
               const req = request({ hostname: "127.0.0.1", port, path: url, method, agent: false, headers: { "User-Agent": "facebookexternalhit/1.1" } }, res => {

@@ -435,7 +435,6 @@ function Router() {
         <Route path="/feeling-stuck" component={FeelingStuckQuizStandaloneRedirect} />
         <Route path="/feeling-stuck/" component={FeelingStuckQuizStandaloneRedirect} />
         <Route path="/Tirzepatide-LP" component={TirzepatideLandingStandaloneRedirect} />
-        <Route path="/Tirzepatide-LP/" component={TirzepatideLandingStandaloneRedirect} />
         <Route path="/intake/thank-you" component={IntakeThankYouStandaloneRedirect} />
         <Route path="/intake/" component={IntakeStandaloneRedirect} />
         <Route path="/weight-loss-menopause" component={WeightLossMenopause} />

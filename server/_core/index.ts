@@ -208,7 +208,12 @@ async function startServer() {
   const tirzepatideLandingHtml = process.env.NODE_ENV === "development"
     ? path.resolve(import.meta.dirname, "../../client/public/tirzepatide-lp.html")
     : path.resolve(import.meta.dirname, "public/tirzepatide-lp.html");
-  app.get(["/Tirzepatide-LP", "/Tirzepatide-LP/", "/tirzepatide-lp.html"], (_req, res) => {
+  app.get(/^\/Tirzepatide-LP\/$/, (req, res) => {
+    const queryIndex = req.originalUrl.indexOf("?");
+    const query = queryIndex === -1 ? "" : req.originalUrl.slice(queryIndex);
+    res.redirect(301, "/Tirzepatide-LP" + query);
+  });
+  app.get(["/Tirzepatide-LP", "/tirzepatide-lp.html"], (_req, res) => {
     res.sendFile(tirzepatideLandingHtml);
   });
 
