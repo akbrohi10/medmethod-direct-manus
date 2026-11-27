@@ -4060,3 +4060,5 @@ No real payment, booking, live patient submission, external clinical/tracking me
 - Open `?prefill=demo` demo mode added (checkpoint only, not published): page gate, open header marker limited to simulation procedures, rate limit, tests and docs updated.
 
 - Tirzepatide LP transport script URL versioned (?v=f47de704) so browsers that cached the pre-open-demo script for up to 90 days fetch the new one.
+
+- Demo `&keragon=1` option added (signed-token links only): sends fixed dummy TEST- events to Keragon; actual run returned 204/204. Checkpoint only.

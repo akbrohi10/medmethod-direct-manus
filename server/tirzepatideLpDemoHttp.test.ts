@@ -56,3 +56,13 @@ describe("standalone Tirzepatide secret demo HTTP gate", () => {
     expect(source.match(/if \(!allowTirzepatideDemoPage\(req, res\)\) return;/g)).toHaveLength(2);
   });
 });
+
+describe("demo-only Keragon test option", () => {
+  it("is signed-token only: bootstrap never forwards the keragon flag for the open link, and the router checks the signed context", () => {
+    const html = readFileSync(new URL("../client/public/tirzepatide-lp.html", import.meta.url), "utf8");
+    expect(html).toContain('token !== "open") entry.keragon = true');
+    const router = readFileSync(new URL("./routers/tirzepatideLp.ts", import.meta.url), "utf8");
+    expect(router).toContain("ctx.tirzDemo && ctx.req.headers[TIRZEPATIDE_LP_KERAGON_HEADER] === \"1\"");
+    expect(router).toContain("testOrderPrefix: true");
+  });
+});

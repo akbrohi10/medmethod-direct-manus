@@ -7,7 +7,7 @@ import { quoteTirzepatideLpShipping } from "./tirzepatideLpShipping";
 import { tirzepatideLpStore } from "./tirzepatideLpRuntime";
 import type { TirzepatideLpOrderRecord } from "./tirzepatideLpRecords";
 
-export async function sendTirzepatideAdminSamples(requestId: string, origin: string) {
+export async function sendTirzepatideAdminSamples(requestId: string, origin: string, options: {testOrderPrefix?: boolean} = {}) {
   return tirzepatideLpStore.withRecord(requestId, async locked => {
     let record = await locked.read();
     if (record && record.fingerprint !== `admin-sample:${requestId}`) throw new Error("Sample request is unavailable.");
@@ -28,8 +28,9 @@ export async function sendTirzepatideAdminSamples(requestId: string, origin: str
         shipping_fee_cents: shipping.shippingCents, currency: "USD", environment: "sandbox", paid_at: submitted_at, capture_status: "COMPLETED", is_test: true, shipping};
       const input = {phase1, medical, order_id: requestId, payment, submitted_at, is_admin_test: true as const};
       const documents = await generateTirzepatideDocuments(input, tirzepatideLpDocuments, origin);
-      const paid = tirzepatideTestPaidPayload(phase1, requestId, payment, submitted_at);
-      const completed = completedPayload({...input, documents});
+      const eventOrderId = options.testOrderPrefix ? `TEST-${requestId}` : requestId;
+      const paid = tirzepatideTestPaidPayload(phase1, eventOrderId, payment, submitted_at);
+      const completed = completedPayload({...input, order_id: eventOrderId, documents});
       record = {clientCheckoutUUID: requestId, internalOrderUUID: requestId, fingerprint: `admin-sample:${requestId}`, paymentToken: randomBytes(32).toString("base64url"),
         snapshot: phase1, plan: "monthly", medicationCents: 14900, shippingCents: shipping.shippingCents, totalCents: payment.amount_cents,
         shipping, mode: "sandbox", is_test: true, demo_mode: true, createdAt: now, createRequestId: requestId, captureRequestId: requestId,
@@ -56,7 +57,9 @@ export async function sendTirzepatideAdminSamples(requestId: string, origin: str
       finally { clearTimeout(timer); }
       sample[status] = code; await locked.save(record);
     }
-    return {order_id: requestId, paid_http_status: sample.paid_status, medical_http_status: sample.medical_status,
+    let keragon_host = "";
+    try { keragon_host = new URL(process.env.KERAGON_TIRZ_LP_WEBHOOK_URL ?? "").host; } catch { keragon_host = ""; }
+    return {order_id: sample.paid.order_id, keragon_host, secret_loaded: !!process.env.KERAGON_TIRZ_LP_WEBHOOK_URL, paid_http_status: sample.paid_status, medical_http_status: sample.medical_status,
       paid_payload: sample.paid, medical_payload: sample.medical, documents: record.documents};
   });
 }

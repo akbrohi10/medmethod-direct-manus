@@ -130,7 +130,7 @@ export interface TirzepatideLpTransportDependencies {
 declare global {
   interface Window {
     MmdTirzepatideLpApi: Readonly<TirzepatideLpApi>;
-    MmdTirzepatideLpTakeDemoEntry?: () => {requested: boolean; token: string | null};
+    MmdTirzepatideLpTakeDemoEntry?: () => {requested: boolean; token: string | null; keragon?: boolean};
   }
 }
 
@@ -721,7 +721,7 @@ const client = createTRPCProxyClient<AppRouter>({
       url: "/api/tirzepatide-lp/trpc",
       transformer: superjson,
       methodOverride: "POST",
-      headers: () => demoEntry.token ? {"x-mmd-tirz-demo": demoEntry.token} : {},
+      headers: () => demoEntry.token ? ({"x-mmd-tirz-demo": demoEntry.token, ...(demoEntry.keragon && demoEntry.token !== "open" ? {"x-mmd-tirz-keragon": "1"} : {})}) : {},
     }),
   ],
 });

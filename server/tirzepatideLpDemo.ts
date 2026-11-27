@@ -81,6 +81,7 @@ export function validateTirzepatideDemoHeader(req: Pick<Request, "headers">, now
   return authorization;
 }
 
+export const TIRZEPATIDE_LP_KERAGON_HEADER = "x-mmd-tirz-keragon";
 export const TIRZEPATIDE_LP_OPEN_DEMO_VALUE = "open";
 /** Open `?prefill=demo` marker. Grants ONLY the isolated simulation; never provider/real-record access. */
 export function isTirzepatideOpenDemoHeader(req: Pick<Request, "headers">): boolean {

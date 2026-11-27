@@ -37,3 +37,7 @@ All 14 original embedded media assets were preserved byte-for-byte. Other pages,
 ## Open mode: `/Tirzepatide-LP?prefill=demo`
 
 Anyone can open `/Tirzepatide-LP?prefill=demo` with no secret token. It runs the same fully prefilled, simulated, sandbox-only walkthrough (no PayPal, Keragon, GHL, Spruce, Meta or Hotjar; DEMO DATA banner; shipping still calculated). Each run stores an encrypted test/demo record with zero provider attempts. The open marker can only reach the isolated simulation procedures (`demoInfo`, `demoCheckout`, `demoComplete`), never real PayPal, restore/resume or real records, and is limited to 40 simulated checkouts per hour per connection. The secret `?demo=<token>` link still works; forged or blank `?demo=` values still return 403.
+
+## Optional Keragon test send: `?demo=<token>&keragon=1`
+
+Only with the signed secret link (never the open `?prefill=demo` link). When the simulated walkthrough completes, the server sends two FIXED dummy events (`mmd_lp.order_paid`, `mmd_lp.medical_file_completed`) to `KERAGON_TIRZ_LP_WEBHOOK_URL`: Test Tirzepatide, test+tirz@medmethoddirect.com, `is_test: true`, order_id `TEST-<uuid>`, private 24-hour PDFs. Whatever the tester typed is never sent. GHL, Spruce, Meta and Hotjar stay off. Server log: `[demo] keragon test events host=… paid=<status> medical=<status>`.

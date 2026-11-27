@@ -10,6 +10,8 @@ import { completeTirzepatideFile, createTirzepatideOrder, getTirzepatideDelivery
   tirzepatideLpPayment, tirzepatideLpStore } from "../tirzepatideLpRuntime";
 import { sendTirzepatideAdminSamples } from "../tirzepatideLpAdminSamples";
 import { issueTirzepatideDemoCapability, validateTirzepatideDemoHeader, assertTirzepatideDemoOrder, isTirzepatideOpenDemoHeader, openDemoRateLimitOk } from "../tirzepatideLpDemo";
+import { TIRZEPATIDE_LP_KERAGON_HEADER } from "../tirzepatideLpDemo";
+import { randomUUID } from "node:crypto";
 import { createTirzepatideDemoSimulation } from "../tirzepatideLpDemoSimulation";
 
 const auth = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
@@ -50,7 +52,18 @@ export const tirzepatideLpRouter = router({
   }),
   demoComplete: patient.input(z.object({auth, medical: z.unknown()}).strict()).mutation(({input, ctx}) => {
     if (!ctx.tirzDemo && !ctx.tirzOpenDemo) throw denied();
-    return safe(() => simulation.complete(input));
+    return safe(async () => {
+      const result = await simulation.complete(input);
+      // Opt-in ?demo=<token>&keragon=1: signed-token links only (never the open link).
+      // Sends FIXED dummy Test Tirzepatide events (TEST- order id), never what the demo user typed.
+      if (ctx.tirzDemo && ctx.req.headers[TIRZEPATIDE_LP_KERAGON_HEADER] === "1") {
+        try {
+          const sent = await sendTirzepatideAdminSamples(randomUUID(), tirzepatideLpOrigin(ctx.req), {testOrderPrefix: true});
+          console.info(`[demo] keragon test events host=${sent.keragon_host} paid=${sent.paid_http_status} medical=${sent.medical_http_status}`);
+        } catch { console.info("[demo] keragon test events failed to send"); }
+      }
+      return result;
+    });
   }),
   config: patient.input(z.object({demo_mode: z.boolean()}).strict()).query(({input, ctx}) => {
     if (input.demo_mode && !ctx.tirzDemo) throw denied();
