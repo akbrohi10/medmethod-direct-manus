@@ -145,7 +145,12 @@ describe("tirzepatide LP secret-gated HTML demo", () => {
     expect(h.document.textContent).not.toContain("secret");
   });
 
-  it.each(["?demo=one&demo=two", "?prefill=demo", "?demo=secret&prefill=demo&prefill=demo", "?demo="])("rejects duplicate, missing or legacy-only entry %s", async query => {
+  it("maps plain ?prefill=demo to the open marker and strips the query", () => {
+    const h = entryHarness("https://example.test/tirzepatide-lp?prefill=demo");
+    expect(h.location.search).toBe("");
+    expect(h.context.MmdTirzepatideLpTakeDemoEntry()).toEqual({ requested: true, token: "open" });
+  });
+  it.each(["?demo=one&demo=two", "?prefill=demo&prefill=demo", "?demo=secret&prefill=demo&prefill=demo", "?demo="])("rejects duplicate, missing or legacy-only entry %s", async query => {
     const h = harness(`https://example.test/tirzepatide-lp${query}`); await flush();
     expect(h.location.search).toBe("");
     expect(h.$("demoUnavailable").hidden).toBe(false);

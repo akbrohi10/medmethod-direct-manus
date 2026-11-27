@@ -9,7 +9,7 @@ import { completeTirzepatideFile, createTirzepatideOrder, getTirzepatideDelivery
   restoreTirzepatidePayment, resumeTirzepatideFile, retryTirzepatideDeclined, tirzepatideLpOrigin,
   tirzepatideLpPayment, tirzepatideLpStore } from "../tirzepatideLpRuntime";
 import { sendTirzepatideAdminSamples } from "../tirzepatideLpAdminSamples";
-import { issueTirzepatideDemoCapability, validateTirzepatideDemoHeader, assertTirzepatideDemoOrder } from "../tirzepatideLpDemo";
+import { issueTirzepatideDemoCapability, validateTirzepatideDemoHeader, assertTirzepatideDemoOrder, isTirzepatideOpenDemoHeader, openDemoRateLimitOk } from "../tirzepatideLpDemo";
 import { createTirzepatideDemoSimulation } from "../tirzepatideLpDemoSimulation";
 
 const auth = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
@@ -21,7 +21,8 @@ const patient = publicProcedure.use(async ({ctx, next}) => {
   try { tirzepatideLpOrigin(ctx.req); } catch { throw new TRPCError({code: "FORBIDDEN", message: "Checkout origin is unavailable."}); }
   let tirzDemo: ReturnType<typeof validateTirzepatideDemoHeader>;
   try { tirzDemo = validateTirzepatideDemoHeader(ctx.req); } catch { throw denied(); }
-  return next({ctx: {...ctx, tirzDemo}});
+  const tirzOpenDemo = !tirzDemo && isTirzepatideOpenDemoHeader(ctx.req);
+  return next({ctx: {...ctx, tirzDemo, tirzOpenDemo}});
 });
 async function safe<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } catch (e) {
@@ -39,15 +40,16 @@ async function guardProviderOrder(value: TirzepatideLpCaptureInput, demo: boolea
 export const tirzepatideLpRouter = router({
   issueDemoLink: superAdminOrAdminProcedure.mutation(() => issueTirzepatideDemoCapability()),
   demoInfo: patient.query(({ctx}) => {
-    if (!ctx.tirzDemo) throw denied();
-    return {enabled: true as const, mode: "sandbox" as const, checkout: "simulated" as const, expires_at: ctx.tirzDemo.expires_at};
+    if (!ctx.tirzDemo && !ctx.tirzOpenDemo) throw denied();
+    return {enabled: true as const, mode: "sandbox" as const, checkout: "simulated" as const, expires_at: ctx.tirzDemo ? ctx.tirzDemo.expires_at : Date.now() + 24 * 60 * 60_000};
   }),
   demoCheckout: patient.input(z.object({checkout_uuid: z.string().uuid(), phase1: z.unknown()}).strict()).mutation(({input, ctx}) => {
-    if (!ctx.tirzDemo) throw denied();
+    if (!ctx.tirzDemo && !ctx.tirzOpenDemo) throw denied();
+    if (ctx.tirzOpenDemo && !openDemoRateLimitOk(String(ctx.req.ip ?? ctx.req.headers["x-forwarded-for"] ?? "unknown"))) throw new TRPCError({code: "TOO_MANY_REQUESTS", message: "Too many demo runs from this connection. Please try again later."});
     return safe(() => simulation.checkout(input, tirzepatideLpOrigin(ctx.req)));
   }),
   demoComplete: patient.input(z.object({auth, medical: z.unknown()}).strict()).mutation(({input, ctx}) => {
-    if (!ctx.tirzDemo) throw denied();
+    if (!ctx.tirzDemo && !ctx.tirzOpenDemo) throw denied();
     return safe(() => simulation.complete(input));
   }),
   config: patient.input(z.object({demo_mode: z.boolean()}).strict()).query(({input, ctx}) => {

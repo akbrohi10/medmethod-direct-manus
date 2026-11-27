@@ -17,7 +17,7 @@ describe("standalone Tirzepatide secret demo HTTP gate", () => {
     expect(allowTirzepatideDemoPage(request({}), h.res)).toBe(true);
     expect(h.raw.setHeader).not.toHaveBeenCalled(); expect(h.raw.send).not.toHaveBeenCalled();
   });
-  it.each([{demo: ""}, {demo: "forged"}, {demo: ["one", "two"]}, {demo: {nested: "invalid"}}, {prefill: "demo"}])("rejects invalid or unsigned demo entry before any HTML/checkout", query => {
+  it.each([{demo: ""}, {demo: "forged"}, {demo: ["one", "two"]}, {demo: {nested: "invalid"}}, {demo: "forged", prefill: "demo"}])("rejects invalid or unsigned demo entry before any HTML/checkout", query => {
     const h = response();
     expect(allowTirzepatideDemoPage(request(query), h.res)).toBe(false);
     expect(h.raw.status).toHaveBeenCalledWith(403);
@@ -34,6 +34,14 @@ describe("standalone Tirzepatide secret demo HTTP gate", () => {
     expect(csp).not.toMatch(/paypal|facebook|hotjar|keragon|leadconnector|spruce/i);
     expect(h.raw.send).not.toHaveBeenCalled();
     expect(JSON.stringify([...h.headers])).not.toContain(issued.token);
+  });
+  it("allows plain ?prefill=demo with the same isolated demo CSP and no-store headers", () => {
+    const h = response();
+    expect(allowTirzepatideDemoPage(request({prefill: "demo"}), h.res)).toBe(true);
+    expect(h.headers.get("Cache-Control")).toBe("no-store, private");
+    const csp = h.headers.get("Content-Security-Policy")!;
+    expect(csp).toContain("connect-src 'self'"); expect(csp).toContain("frame-src 'none'");
+    expect(csp).not.toMatch(/paypal|facebook|hotjar|keragon|leadconnector|spruce/i);
   });
   it("rejects an expired signed capability", () => {
     const h = response();

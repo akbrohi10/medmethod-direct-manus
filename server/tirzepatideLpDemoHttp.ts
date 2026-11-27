@@ -3,12 +3,16 @@ import { verifyTirzepatideDemoCapability } from "./tirzepatideLpDemo";
 
 /** Applies only to the standalone LP. Normal patient responses are unchanged. */
 export function allowTirzepatideDemoPage(req: Pick<Request, "query">, res: Response): boolean {
-  const requested = Object.hasOwn(req.query, "demo") || req.query.prefill === "demo";
+  const open = req.query.prefill === "demo" && !Object.hasOwn(req.query, "demo");
+  const pf = req.query.prefill;
+  const prefillDemo = pf === "demo" || (Array.isArray(pf) && pf.includes("demo"));
+  const requested = Object.hasOwn(req.query, "demo") || prefillDemo;
   if (!requested) return true;
   res.setHeader("Cache-Control", "no-store, private");
   res.setHeader("Referrer-Policy", "no-referrer");
   const token = req.query.demo;
-  if (typeof token !== "string" || !verifyTirzepatideDemoCapability(token)) {
+  const valid = open || (typeof token === "string" && !!verifyTirzepatideDemoCapability(token));
+  if (!valid) {
     res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
     res.status(403).type("text").send("This demo link is unavailable or expired. Request a new secret demo link from an administrator. No checkout was opened.");
     return false;

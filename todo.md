@@ -4056,3 +4056,5 @@ No publication. Otherpages/designs/questions/paymentsettings/webhooks/globaltrac
 - [x] Final861focusedtests/18files, wholeTypeScript, productionbuild/generatedtransport/sourcebuiltHTMLmatch andwhitespace passed. No fullhistoricalsuite claim. Ownerlink issuedprivately outsideproject;90dayexpiry2027-02-25T20:12:59.211Z; usage/safety/QA documented in docs/tirzepatide-demo-walkthrough.md.
 - [ ] Ownerpublication required before live-domain demo works; do not publish in this task. Historical workeractivation/clinicalmapping/provisionalquartercount items remain unchanged and pending.
 No real payment, booking, live patient submission, external clinical/tracking message, fresh Keragon sample, schedule activation, or publication. Other pages/paymentcredentials/globalmode/webhooks/globaltrackers unchanged.
+
+- Open `?prefill=demo` demo mode added (checkpoint only, not published): page gate, open header marker limited to simulation procedures, rate limit, tests and docs updated.

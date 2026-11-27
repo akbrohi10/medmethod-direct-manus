@@ -9,7 +9,7 @@
         var entries = params.getAll("demo");
         var legacy = params.getAll("prefill");
         var requested = entries.length > 0 || legacy.indexOf("demo") !== -1;
-        var token = entries.length === 1 && legacy.length <= 1 && entries[0].trim() ? entries[0] : null;
+        var token = entries.length === 1 && legacy.length <= 1 && entries[0].trim() ? entries[0] : (entries.length === 0 && legacy.length === 1 && legacy[0] === "demo" ? "open" : null);
         if (requested) {
           window.history.replaceState(null, "", window.location.pathname);
           // A non-secret UI flag survives transport consumption; never expose the capability.

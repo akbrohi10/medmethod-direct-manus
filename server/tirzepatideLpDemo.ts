@@ -75,10 +75,25 @@ export function verifyTirzepatideDemoCapability(token: string, now = Date.now())
  */
 export function validateTirzepatideDemoHeader(req: Pick<Request, "headers">, now = Date.now()): TirzepatideDemoAuthorization | null {
   const value = req.headers[TIRZEPATIDE_LP_DEMO_HEADER];
-  if (value === undefined || value === "") return null;
+  if (value === undefined || value === "" || value === TIRZEPATIDE_LP_OPEN_DEMO_VALUE) return null;
   const authorization = typeof value === "string" ? verifyTirzepatideDemoCapability(value, now) : null;
   if (!authorization) throw new TRPCError({ code: "FORBIDDEN", message: INVALID_AUTHORIZATION });
   return authorization;
+}
+
+export const TIRZEPATIDE_LP_OPEN_DEMO_VALUE = "open";
+/** Open `?prefill=demo` marker. Grants ONLY the isolated simulation; never provider/real-record access. */
+export function isTirzepatideOpenDemoHeader(req: Pick<Request, "headers">): boolean {
+  return req.headers[TIRZEPATIDE_LP_DEMO_HEADER] === TIRZEPATIDE_LP_OPEN_DEMO_VALUE;
+}
+const openHits = new Map<string, number[]>();
+/** Small per-client in-memory abuse limit for open-demo record creation. */
+export function openDemoRateLimitOk(key: string, now = Date.now(), max = 40, windowMs = 60 * 60_000): boolean {
+  const recent = (openHits.get(key) ?? []).filter(t => now - t < windowMs);
+  if (recent.length >= max) { openHits.set(key, recent); return false; }
+  recent.push(now); openHits.set(key, recent);
+  if (openHits.size > 5000) openHits.forEach((v, k) => { if (!v.some((t: number) => now - t < windowMs)) openHits.delete(k); });
+  return true;
 }
 
 export type TirzepatideDemoOrder = {

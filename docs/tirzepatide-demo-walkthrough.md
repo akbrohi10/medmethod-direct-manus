@@ -33,3 +33,7 @@ Read-only checks of both completed browser-generated records confirmed zero prov
 All 861 focused Tirzepatide tests across 18 files passed. Whole-project TypeScript, production build, generated transport bundle, current-source/built HTML equality, and whitespace checks passed. This is not a claim that the entire historical project test suite was rerun.
 
 All 14 original embedded media assets were preserved byte-for-byte. Other pages, global payment mode and credentials, other webhooks, and global tracking configuration were not changed. Checkpoint only; no publication, real payment, live patient submission, clinical message, booking, or fresh field-mapping sample send.
+
+## Open mode: `/Tirzepatide-LP?prefill=demo`
+
+Anyone can open `/Tirzepatide-LP?prefill=demo` with no secret token. It runs the same fully prefilled, simulated, sandbox-only walkthrough (no PayPal, Keragon, GHL, Spruce, Meta or Hotjar; DEMO DATA banner; shipping still calculated). Each run stores an encrypted test/demo record with zero provider attempts. The open marker can only reach the isolated simulation procedures (`demoInfo`, `demoCheckout`, `demoComplete`), never real PayPal, restore/resume or real records, and is limited to 40 simulated checkouts per hour per connection. The secret `?demo=<token>` link still works; forged or blank `?demo=` values still return 403.
