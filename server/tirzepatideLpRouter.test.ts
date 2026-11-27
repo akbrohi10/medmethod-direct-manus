@@ -44,6 +44,7 @@ import { tirzepatideLpRouter } from "./routers/tirzepatideLp";
 import { GLP1_ROUTING_STATES } from "./tirzepatideLpShipping";
 import { TirzepatideLpPaymentError } from "./tirzepatideLpPayment";
 import { validateTirzepatidePhase1 } from "./tirzepatideLpModel";
+import { issueTirzepatideDemoCapability } from "./tirzepatideLpDemo";
 const UUID = "00000000-0000-4000-8000-000000000001";
 const ORDER_UUID = "00000000-0000-4000-8000-000000000002";
 const TOKEN = "A".repeat(43);
@@ -74,9 +75,9 @@ function seed(change: Partial<TirzepatideLpOrderRecord> = {}) {
     publicOrigin: ORIGIN, ...change };
   h.records.set(record.clientCheckoutUUID, structuredClone(record)); return record;
 }
-function caller(options: { role?: "admin" | "user"; cookie?: string; origin?: string } = {}) {
+function caller(options: { role?: "admin" | "user"; cookie?: string; origin?: string; demoHeader?: string | string[] } = {}) {
   const setHeader = vi.fn();
-  const ctx = { req: { headers: { origin: options.origin ?? ORIGIN, cookie: options.cookie } }, res: { setHeader },
+  const ctx = { req: { headers: { origin: options.origin ?? ORIGIN, cookie: options.cookie, "x-mmd-tirz-demo": options.demoHeader } }, res: { setHeader },
     user: options.role ? { role: options.role } : null } as unknown as TrpcContext;
   return { api: tirzepatideLpRouter.createCaller(ctx), setHeader };
 }
@@ -135,9 +136,11 @@ describe("actual Tirzepatide LP router callers", () => {
   it("returns public configuration only, demands secure storage, and does not allow live credentials for demo", async () => {
     expect(await caller().api.config({ demo_mode: false })).toEqual({ clientId: "PUBLIC_FIXTURE", mode: "live" });
     expect(h.config).toHaveBeenCalledWith(undefined);
-    await expect(caller().api.config({ demo_mode: true })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller().api.config({ demo_mode: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const demoCaller = caller({demoHeader: issueTirzepatideDemoCapability().token}).api;
+    await expect(demoCaller.config({ demo_mode: true })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     h.config.mockResolvedValue({ mode: "sandbox", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY" });
-    expect(await caller().api.config({ demo_mode: true })).toEqual({ clientId: "PUBLIC_FIXTURE", mode: "sandbox" });
+    expect(await demoCaller.config({ demo_mode: true })).toEqual({ clientId: "PUBLIC_FIXTURE", mode: "sandbox" });
     expect(h.config).toHaveBeenLastCalledWith({ demo_mode: true });
     h.store.isConfigured.mockReturnValue(false); await expect(caller().api.config({ demo_mode: false })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
@@ -167,7 +170,7 @@ describe("actual Tirzepatide LP router callers", () => {
     for (const options of [{}, { role: "user" as const }, { cookie: "sa_session=invalid-test-token" }]) {
       const { api } = caller(options);
       for (const work of [() => api.getShippingConfig(), () => api.updateShippingConfig({ config: fixtureConfig() }), () => api.getOrders(),
-        () => api.resendKeragon({ order_id: ORDER_UUID }), () => api.sendTestEvents({ request_id: ORDER_UUID })])
+        () => api.resendKeragon({ order_id: ORDER_UUID }), () => api.sendTestEvents({ request_id: ORDER_UUID }), () => api.issueDemoLink()])
         await expect(work()).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
     expect(h.getShipping).not.toHaveBeenCalled(); expect(h.updateShipping).not.toHaveBeenCalled(); expect(h.store.list).not.toHaveBeenCalled();
@@ -237,5 +240,70 @@ describe("actual Tirzepatide LP router callers", () => {
     expect(source).toContain("tirzepatideLpPayment.status(");
     expect(source).not.toMatch(/tirzepatideLpPayment\.(capture|create)\s*\(|setInterval\s*\(|createHeartbeatJob|createSchedule|scheduleTask/);
     expect(source).toContain("allowMethodOverride: true");
+  });
+});
+
+describe("secret-gated simulated walkthrough router", () => {
+  const demoApi = () => caller({demoHeader: issueTirzepatideDemoCapability().token}).api;
+  const phase1 = () => { const p = seed().snapshot; h.records.clear(); return {...p, first_name: "Demo", last_name: "Patient", email: "demo.patient@example.com", phone: "+14045550123", state: "Georgia", shipping_state: "Georgia", shipping_city: "Atlanta", shipping_address_line1: "123 Demo St", shipping_zip: "30301"}; };
+  const medical = {current_medications: [{name: "Metformin", dosage: "500 mg", directions: ""}, {name: "Vitamin D", dosage: "1000 IU", directions: ""}],
+    medications_none: false, allergies_text: "", allergies_none: true, gastroparesis: "No", kidney_disease: "No", diabetic_retinopathy: "No", prior_weight_loss_surgery: "No",
+    pregnancy_plans: "No", contraception: "", flagged_details: {}, optional_notes: "Demo only", consent_telehealth: true, consent_compounded: true, consent_terms_privacy: true, signature_typed_name: "Demo Patient"};
+
+  it("issues links only to admins and recognizes the signed demo header", async () => {
+    await expect(caller().api.issueDemoLink()).rejects.toMatchObject({code: "FORBIDDEN"});
+    const issued = await admin().issueDemoLink();
+    expect(issued.expires_at).toBeGreaterThan(NOW);
+    expect(await caller({demoHeader: issued.token}).api.demoInfo()).toEqual({enabled: true, mode: "sandbox", checkout: "simulated", expires_at: issued.expires_at});
+    expect(h.config).not.toHaveBeenCalled(); expect(h.create).not.toHaveBeenCalled();
+  });
+  it("rejects missing, forged, expired and multi-value demo headers before any work", async () => {
+    for (const header of [undefined, "forged-token", ["one", "two"], issueTirzepatideDemoCapability(NOW - 91 * 86400000).token]) {
+      const api = caller({demoHeader: header}).api;
+      await expect(api.demoInfo()).rejects.toMatchObject({code: "FORBIDDEN"});
+      await expect(api.demoCheckout({checkout_uuid: UUID, phase1: {}})).rejects.toMatchObject({code: "FORBIDDEN"});
+    }
+    expect(h.config).not.toHaveBeenCalled(); expect(h.create).not.toHaveBeenCalled(); expect(h.records.size).toBe(0);
+  });
+  it("forces Sandbox server configuration despite a false browser demo flag", async () => {
+    h.config.mockResolvedValue({mode: "sandbox", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY"});
+    expect(await demoApi().config({demo_mode: false})).toEqual({mode: "sandbox", clientId: "PUBLIC_FIXTURE"});
+    expect(h.config).toHaveBeenLastCalledWith({demo_mode: true});
+    h.config.mockResolvedValue({mode: "live", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY"});
+    await expect(demoApi().config({demo_mode: false})).rejects.toMatchObject({code: "BAD_REQUEST"});
+  });
+  it("persists a duplicate-safe dummy walkthrough with no provider capture, outbox, PDFs or deliveries", async () => {
+    const api = demoApi(), input = {checkout_uuid: UUID, phase1: phase1()};
+    const checkout = await api.demoCheckout(input);
+    expect(checkout.receipt).toMatchObject({amount: "174.00", shipping_fee: "25.00", captureId: null, mode: "sandbox", is_test: true, simulated: true, payment_verified: false});
+    expect(await api.demoCheckout(input)).toEqual(checkout);
+    expect(await api.demoComplete({auth: checkout.auth, medical})).toEqual({status: "completed"});
+    expect(await api.demoComplete({auth: checkout.auth, medical})).toEqual({status: "completed"});
+    const stored = h.records.get(UUID)!;
+    expect(stored).toMatchObject({is_test: true, demo_mode: true, mode: "sandbox", createAttempts: 0, captureAttempts: 0, demoSimulation: {status: "completed"}, nextSweepAt: Number.MAX_SAFE_INTEGER});
+    expect(stored.verifiedPayment).toBeUndefined(); expect(stored.outbox).toBeUndefined(); expect(stored.deliveries).toBeUndefined(); expect(stored.documents).toBeUndefined();
+    expect(h.config).not.toHaveBeenCalled(); expect(h.create).not.toHaveBeenCalled(); expect(h.capture).not.toHaveBeenCalled(); expect(h.status).not.toHaveBeenCalled(); expect(h.process).not.toHaveBeenCalled();
+  });
+  it("never routes a synthetic demo record through the actual provider endpoints", async () => {
+    const api = demoApi(), result = await api.demoCheckout({checkout_uuid: UUID, phase1: phase1()});
+    for (const patient of [api, caller().api]) {
+      await expect(patient.capture(result.auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
+      await expect(patient.status(result.auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
+      await expect(patient.complete({auth: result.auth, medical})).rejects.toMatchObject({code: "BAD_REQUEST"});
+    }
+    expect(h.capture).not.toHaveBeenCalled(); expect(h.status).not.toHaveBeenCalled(); expect(h.process).not.toHaveBeenCalled();
+  });
+  it("prevents secret demo callers from capturing or restoring real patient orders", async () => {
+    seed(); const api = demoApi();
+    await expect(api.capture(auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
+    await expect(api.status(auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
+    await expect(api.restore({payment_token: TOKEN})).rejects.toMatchObject({code: "FORBIDDEN"});
+    await expect(api.resume({token: TOKEN})).rejects.toMatchObject({code: "FORBIDDEN"});
+    expect(h.capture).not.toHaveBeenCalled(); expect(h.status).not.toHaveBeenCalled(); expect(h.store.findByPaymentToken).not.toHaveBeenCalled(); expect(h.store.findByResumeToken).not.toHaveBeenCalled();
+  });
+  it("still blocks unserved shipping states before saving any demo order", async () => {
+    const p = phase1();
+    await expect(demoApi().demoCheckout({checkout_uuid: UUID, phase1: {...p, shipping_state: "California"}})).rejects.toMatchObject({code: "BAD_REQUEST"});
+    expect(h.records.size).toBe(0); expect(h.create).not.toHaveBeenCalled();
   });
 });

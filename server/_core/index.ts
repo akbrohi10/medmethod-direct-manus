@@ -22,6 +22,7 @@ import { registerHormoneQuizRoutes } from "../hormoneQuizRoutes";
 import { serveQuizPreviewResults } from "../hormoneQuizPreviewResults";
 import { intakeTextPaymentSweep } from "../intakeTextPaymentWorker";
 import { registerTirzepatideLpRoutes } from "../tirzepatideLpRoutes";
+import { allowTirzepatideDemoPage } from "../tirzepatideLpDemoHttp";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -211,14 +212,16 @@ async function startServer() {
     ? path.resolve(import.meta.dirname, "../../client/public/tirzepatide-lp.html")
     : path.resolve(import.meta.dirname, "public/tirzepatide-lp.html");
   app.get(/^\/Tirzepatide-LP\/$/, (req, res) => {
+    if (!allowTirzepatideDemoPage(req, res)) return;
     const queryIndex = req.originalUrl.indexOf("?");
     const query = queryIndex === -1 ? "" : req.originalUrl.slice(queryIndex);
     res.redirect(301, "/Tirzepatide-LP" + query);
   });
-  app.get(["/Tirzepatide-LP", "/tirzepatide-lp.html", "/resume"], (_req, res) => {
+  app.get(["/Tirzepatide-LP", "/tirzepatide-lp.html", "/resume"], (req, res) => {
     res.setHeader("Cache-Control", "no-store, private");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    if (!allowTirzepatideDemoPage(req, res)) return;
     res.sendFile(tirzepatideLandingHtml);
   });
 

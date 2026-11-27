@@ -137,6 +137,7 @@ function sdkHarness() {
 function harness(
   options: {
     search?: string;
+    demoMode?: boolean;
     setupBridge?: typeof setupTirzepatideLpCardFields;
   } = {}
 ) {
@@ -198,6 +199,7 @@ function harness(
   const api = createTirzepatideLpTransport({
     rpc: rpc satisfies TirzepatideLpRpc,
     browser: b.browser,
+    demoMode: options.demoMode,
     ...(options.setupBridge ? { setupBridge: options.setupBridge } : {}),
   });
   async function initialize() {
@@ -240,7 +242,7 @@ describe("tirzepatide standalone typed payment transport", () => {
   });
 
   it("single-flights initialization and the SDK, with only public SDK query data", async () => {
-    const h = harness({ search: "?prefill=demo&state=Private" });
+    const h = harness({ search: "?prefill=demo&state=Private", demoMode: true });
     const first = h.api.init(h.dependencies);
     const second = h.api.initialize(h.dependencies);
     expect(first).toBe(second);
@@ -278,7 +280,7 @@ describe("tirzepatide standalone typed payment transport", () => {
   });
 
   it("blocks demo config incorrectly returning Live without loading an SDK", async () => {
-    const h = harness({ search: "?prefill=demo" });
+    const h = harness({ search: "?prefill=demo", demoMode: true });
     h.rpc.config.query.mockResolvedValue({
       ...CONFIG,
       mode: "live",
@@ -746,7 +748,7 @@ describe("tirzepatide standalone typed payment transport", () => {
     );
     expect(source).toContain("createTRPCProxyClient<AppRouter>");
     expect(source).toMatch(
-      /httpLink\(\{\s*url: "\/api\/tirzepatide-lp\/trpc",\s*transformer: superjson,\s*methodOverride: "POST",?\s*\}\)/
+      /httpLink\(\{\s*url: "\/api\/tirzepatide-lp\/trpc",\s*transformer: superjson,\s*methodOverride: "POST",\s*headers: \(\) => demoEntry\.token \? \{"x-mmd-tirz-demo": demoEntry\.token\} : \{\},\s*\}\)/
     );
     expect(source).toContain('"https://www.paypal.com/sdk/js"');
     expect(source).not.toMatch(

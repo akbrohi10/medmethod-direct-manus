@@ -21,6 +21,11 @@ export default function AdminTirzepatideLp() {
     onSuccess: () => setNotice("Dummy event sends completed. Review the status codes below."),
     onError: () => setNotice("The dummy sends could not be completed. No real payment was made."),
   });
+  const demo = trpc.tirzepatideLp.issueDemoLink.useMutation({
+    onSuccess: () => setNotice("Secret demo link generated. This walkthrough makes no payment or external clinical submission."),
+    onError: () => setNotice("A secret demo link could not be generated. Administrator access is required."),
+  });
+  const demoUrl = () => demo.data ? `${window.location.origin}/Tirzepatide-LP?demo=${encodeURIComponent(demo.data.token)}` : "";
   return <section className="bg-white rounded-xl border border-gray-200 p-6 space-y-6" data-hj-suppress>
     <div><h2 className="text-xl font-bold text-gray-900">Tirzepatide LP — shipping and delivery</h2>
       <p className="text-sm text-gray-600">Only ACTIVE pharmacy licenses qualify. Priority: HoustonRx → Promise → West Egg. Pharmacy names are never shown in the patient checkout.</p>
@@ -40,6 +45,15 @@ export default function AdminTirzepatideLp() {
     <div><h3 className="font-semibold">Field-mapping samples</h3><p className="text-sm text-gray-600 mb-3">One dummy paid event and one dummy completed-medical-file event. No payment is created. Repeated clicks with this request do not resend successful samples.</p>
       <Button disabled={tests.isPending || !!tests.data} onClick={() => tests.mutate({request_id: testRequest})}>Send test Keragon events</Button>
       {tests.data && <pre className="mt-3 whitespace-pre-wrap break-words text-xs bg-gray-50 rounded-lg p-3">{JSON.stringify(tests.data, null, 2)}</pre>}
+    </div>
+    <div><h3 className="font-semibold">Private demo walkthrough</h3>
+      <p className="text-sm text-gray-600 mb-3">Fully prefilled dummy data and simulated checkout. Shipping calculations remain active. No PayPal transaction, Keragon/Cerbo, GHL, Spruce, Meta or Hotjar sends. Keep the secret link private.</p>
+      <Button disabled={demo.isPending} onClick={() => demo.mutate()}>Generate secret demo link</Button>
+      {demo.data && <div className="flex flex-wrap gap-2 mt-3">
+        <Button variant="outline" onClick={() => window.open(demoUrl(), "_blank", "noopener,noreferrer")}>Open demo walkthrough</Button>
+        <Button variant="outline" onClick={() => void navigator.clipboard.writeText(demoUrl()).then(() => setNotice("Secret demo link copied."), () => setNotice("Clipboard is unavailable. Use Open demo walkthrough."))}>Copy secret demo link</Button>
+        <p className="w-full text-xs text-gray-600">Expires {new Date(demo.data.expires_at).toLocaleString()}. The live domain requires this checkpoint to be published first.</p>
+      </div>}
     </div>
     {notice && <p role="status" className="text-sm font-medium text-gray-800">{notice}</p>}
   </section>;

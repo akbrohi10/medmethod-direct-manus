@@ -19,6 +19,8 @@ export type TirzepatideLpOrderRecord = TirzepatideLpPaymentRecord<TirzepatidePha
   retryCheckoutUUID?: string;
   nextSweepAt?: number;
   keragonFailed?: boolean;
+  /** Admin walkthrough only: never a provider capture or clinical submission. */
+  demoSimulation?: { status: "checkout_complete" | "completed" };
   adminSample?: {
     paid: Record<string, unknown>; medical: Record<string, unknown>;
     paid_status: number; medical_status: number;

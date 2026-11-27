@@ -2,6 +2,31 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script>
+      (function () {
+        "use strict";
+        var params = new URLSearchParams(window.location.search);
+        var entries = params.getAll("demo");
+        var legacy = params.getAll("prefill");
+        var requested = entries.length > 0 || legacy.indexOf("demo") !== -1;
+        var token = entries.length === 1 && legacy.length <= 1 && entries[0].trim() ? entries[0] : null;
+        if (requested) {
+          window.history.replaceState(null, "", window.location.pathname);
+          // A non-secret UI flag survives transport consumption; never expose the capability.
+          document.documentElement.setAttribute("data-demo-requested", "");
+        }
+        // The transport alone consumes this capability; it never enters page markup or storage.
+        var consumed = false;
+        window.MmdTirzepatideLpTakeDemoEntry = function () {
+          delete window.MmdTirzepatideLpTakeDemoEntry;
+          if (consumed) return { requested: false, token: null };
+          consumed = true;
+          var entry = { requested: requested, token: token };
+          token = null;
+          return entry;
+        };
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="referrer" content="no-referrer" />
@@ -494,6 +519,12 @@
       .securecontainer iframe{width:100%;height:100%;border:0;}
       .quote-message{color:#a52c35;font-weight:700;margin:8px 0;}
       .demo-note{background:#fff3d6;border:1px solid #e3c77a;border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700;color:#6a4b00;}
+      .demo-banner{display:block;background:#fff3d6;color:#6a4b00;border-bottom:1px solid #e3c77a;text-align:center;padding:9px 16px;font-size:13px;font-weight:800;letter-spacing:.04em;line-height:1.4;flex:none;}
+      .demo-banner[hidden],.demo-note[hidden],.demo-unavailable[hidden]{display:none;}
+      .demo-unavailable{margin:0 auto;padding:12px 20px;max-width:1120px;color:#7A1F1F;font-size:14px;font-weight:700;}
+      .demo-card-display{width:100%;font:16px "DM Sans",system-ui,sans-serif;color:var(--navy);user-select:none;}
+      a[aria-disabled="true"]{opacity:.65;cursor:not-allowed;}
+      .fn-body{min-height:0;}
       .fn-sig{font-family:"Segoe Script","Brush Script MT",cursive;font-size:27px;padding-top:10px;padding-bottom:10px;}
       .fn-next{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:14px;counter-reset:fnstep;}
       .fn-next li{display:flex;gap:13px;align-items:flex-start;font-size:15.5px;}
@@ -549,6 +580,8 @@
 
     <!-- 1 · Sticky header -->
     <header class="site-header">
+      <div id="demoLandingBanner" class="demo-banner" role="status" hidden>DEMO DATA — SANDBOX</div>
+      <p id="demoUnavailable" class="demo-unavailable" role="alert" hidden></p>
       <div class="wrap">
         <a class="logo" href="#" aria-label="MedMethod Direct — home">
           <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21.5" fill="none" stroke="#003B3E" stroke-width="3"/><path d="M13 34V15.5l7.5 10.2L28 15.5V34" fill="none" stroke="#003B3E" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M31.5 34v-9.5l3.8 5.4 3.7-5.4V34" fill="none" stroke="#008F83" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4.5 0)"/></svg>
@@ -1008,6 +1041,7 @@
     <!-- ============ FUNNEL OVERLAY ============ -->
     <div class="fn-overlay" id="funnel" data-hj-suppress hidden role="dialog" aria-modal="true" aria-label="MedMethod Direct intake">
       <div class="fn-top">
+        <div id="demoFunnelBanner" class="demo-banner" role="status" hidden>DEMO DATA — SANDBOX</div>
         <div class="fn-top-inner">
           <span class="fn-brand">MedMethod Direct</span>
           <button class="fn-close" id="fnClose" type="button" aria-label="Close and return to the page">&times;</button>
@@ -1278,7 +1312,7 @@
               <div class="fn-field"><label>Expiry (MM/YY)</label><div class="securecontainer" id="cardExp" aria-label="Secure card expiry"></div></div>
               <div class="fn-field"><label>CVC</label><div class="securecontainer" id="cardCvc" aria-label="Secure card security code"></div></div>
             </div>
-            <p id="demoNote" class="demo-note" hidden>Sandbox test — not real payment.</p>
+            <p id="demoCheckoutNote" class="demo-note" role="note" hidden></p>
             <p class="fn-seclabel">Order Summary</p>
             <div class="fn-summary">
               <dl style="margin:0;">
@@ -1300,7 +1334,7 @@
             <div class="fn-received">
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#00756B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/></svg>
               <div>
-                <div class="r-title">Payment received — thank you<span id="p2NameEcho"></span>.</div>
+                <div class="r-title"><span id="p2PaymentStatus">Payment received — thank you</span><span id="p2NameEcho"></span>.</div>
                 <div class="r-sub">One last step before one of our doctors reviews your file.</div>
               </div>
             </div>
@@ -1440,6 +1474,7 @@
           <!-- ===== CONFIRMATION ===== -->
 
           <section class="fn-screen" data-screen="v-confirm" hidden>
+            <p id="demoConfirmationNote" class="demo-note" role="note" hidden>Walkthrough complete. No payment, prescription, message, or medical submission was made.</p>
             <div class="fn-received">
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#00756B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/></svg>
               <div>
@@ -1553,6 +1588,13 @@
         var paymentReady = false, paymentInitializing = false, paymentBusy = false, orderVerified = false, completed = false;
         var api = window.MmdTirzepatideLpApi;
         var resumeRestored = false;
+        var demoRequested = document.documentElement.hasAttribute("data-demo-requested");
+        document.documentElement.removeAttribute("data-demo-requested");
+        var demoEnabled = false, demoPending = true, demoFailed = false, demoInfo = null;
+        var DEMO_UNAVAILABLE = "Demo unavailable — this link is invalid, expired, or could not be verified. Checkout is disabled. Please request a new demo link.";
+        var DEMO_SAMPLE_NOTE = "Demo data only — no clinical submission.";
+        var demoInitializedFields = new WeakSet();
+        var demoDetailValues = {};
 
         var overlay = document.getElementById("funnel");
         var bodyEl = document.getElementById("fnBody");
@@ -1569,6 +1611,117 @@
         function val(id) { var el = $(id); return el ? el.value.trim() : ""; }
         function num(id) { var v = parseFloat(val(id)); return isNaN(v) ? null : v; }
         function escapeText(v) { return String(v || "").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+        /* ---------------- Demo: server authorization, never a query-string bypass ---------------- */
+        function demoAccessAllowed() {
+          if (demoEnabled && demoInfo.expires_at <= Date.now()) demoUnavailable();
+          return !demoPending && !demoFailed && (!demoRequested || demoEnabled);
+        }
+        function demoUnavailable() {
+          demoPending = false; demoFailed = true; demoEnabled = false; paymentReady = false;
+          if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+          $("demoUnavailable").textContent = DEMO_UNAVAILABLE; $("demoUnavailable").hidden = false;
+          $("demoLandingBanner").hidden = true; $("demoFunnelBanner").hidden = true;
+          $("demoCheckoutNote").hidden = true; $("demoConfirmationNote").hidden = true;
+          setBusy(false);
+          if (!overlay.hidden) showError(DEMO_UNAVAILABLE);
+        }
+        function syncDemoControls() {
+          var disabled = demoPending || demoFailed || (demoRequested && !demoEnabled);
+          document.querySelectorAll("#funnel input,#funnel select,#funnel textarea,#funnel button,[data-plan]").forEach(function (el) {
+            if (el.id !== "fnClose") el.disabled = disabled || paymentBusy;
+          });
+          document.querySelectorAll(ctaSelectors).forEach(function (el) {
+            el.setAttribute("aria-disabled", disabled ? "true" : "false");
+            if (disabled) el.setAttribute("tabindex", "-1"); else el.removeAttribute("tabindex");
+          });
+          syncPaymentButton();
+        }
+        function syncDemoOptionButtons() {
+          document.querySelectorAll(".fn-opts").forEach(function (group) {
+            var field = group.getAttribute("data-field");
+            group.querySelectorAll(".fn-opt").forEach(function (btn) {
+              var selected = btn.getAttribute("data-value") === S[field];
+              btn.classList.toggle("selected", selected);
+              btn.setAttribute("aria-pressed", selected ? "true" : "false");
+            });
+          });
+        }
+        function fillDemoEmpty(id, sample) {
+          fillDemoElement($(id), sample);
+        }
+        function fillDemoElement(el, sample) {
+          if (!demoEnabled || !el || demoInitializedFields.has(el)) return;
+          if (!el.value.trim()) el.value = sample;
+          demoInitializedFields.add(el);
+        }
+        function fillDemoDetails() {
+          if (!demoEnabled) return;
+          if (S.surgery === "Yes") fillDemoEmpty("fSurgDetails", "Demo procedure — January 2025. " + DEMO_SAMPLE_NOTE);
+          if (S.wlsurgery === "Yes") {
+            fillDemoEmpty("wlWhich", "Demo gastric sleeve"); fillDemoEmpty("wlWhen", "2021 (demo)");
+          }
+          document.querySelectorAll(".fn-detail-ta").forEach(function (el) {
+            fillDemoElement(el, DEMO_SAMPLE_NOTE);
+          });
+        }
+        function fillDemoForm() {
+          Object.assign(S, {goal:"Sustainable Weight Loss",sex:"Female",preg:"No",conditions:[],surgery:"No",surgeryDetails:"",glp1:"Never Taken",
+            state:"Georgia",firstName:"Demo",lastName:"Patient",email:"demo.patient@example.com",phone:"(404) 555-0123",dob:"1985-01-15",med:"Tirzepatide",
+            gastro:"No",kidney:"No",eye:"No",wlsurgery:"No",pregplan:"No"});
+          var values = {fFirst:"Demo",fLast:"Patient",fEmail:"demo.patient@example.com",fPhone:"(404) 555-0123",fDob:"1985-01-15",fState:"Georgia",
+            fFt:"5",fIn:"10",fWt:"220",fGoalWt:"170",shipStreet:"123 Demo St",shipCity:"Atlanta",shipState:"Georgia",shipZip:"30301",
+            allergyText:"None",contraText:"None",moreText:DEMO_SAMPLE_NOTE,sigName:"Demo Patient"};
+          Object.keys(values).forEach(function (id) { $(id).value = values[id]; });
+          document.querySelectorAll('input[name="cond"]').forEach(function (el) { el.checked = el.id === "condNone"; });
+          ["allergyNone","consentTele","consentComp","consentTerms"].forEach(function (id) { $(id).checked = true; });
+          $("allergyText").classList.add("fn-disabled"); $("medNone").checked = false;
+          while (medRows.querySelectorAll(".fn-med-row").length < 2) addMedRow();
+          var samples = [{name:"Metformin",dose:"500 mg"},{name:"Vitamin D",dose:"1000 IU"}];
+          medRows.querySelectorAll(".fn-med-row").forEach(function (row, i) {
+            if (samples[i]) { row.querySelector(".med-name").value = samples[i].name; row.querySelector(".med-dose").value = samples[i].dose; }
+          });
+          $("surgDetailsWrap").hidden = true; $("wlWrap").hidden = true;
+          syncDemoOptionButtons(); syncFnPlans(); fillDemoDetails();
+          var b = bmi(); $("bmiBox").hidden = false; $("bmiVal").textContent = b.toFixed(1); $("bmiCat").textContent = "That\u2019s " + bmiCategory(b) + ".";
+          renderProj();
+        }
+        function renderDemoCheckout() {
+          if (!demoEnabled) return;
+          $("demoCheckoutNote").hidden = false;
+          if (demoInfo.checkout === "simulated") {
+            $("demoCheckoutNote").textContent = "Simulated checkout — no PayPal transaction or charge. Dummy card display only.";
+            $("p2PaymentStatus").textContent = "Simulated checkout complete — thank you";
+            // Display-only text: these dummy values are never form fields or part of any API payload.
+            [{id:"cardNum",text:"4012 8888 8888 1881",label:"Dummy card number, display only"},
+              {id:"cardExp",text:"06 / 28",label:"Dummy card expiry, display only"},
+              {id:"cardCvc",text:"123",label:"Dummy card security code, display only"}].forEach(function (field) {
+              var container = $(field.id), display = document.createElement("span");
+              display.className = "demo-card-display"; display.textContent = field.text;
+              container.replaceChildren(display); container.setAttribute("aria-label", field.label);
+            });
+          } else {
+            $("demoCheckoutNote").textContent = "PayPal sandbox checkout — test payment only; no real charge. Secure card fields cannot be prefilled.";
+          }
+          $("demoConfirmationNote").hidden = false;
+        }
+        async function initializeDemo() {
+          try {
+            if (!api || typeof api.getDemoInfo !== "function") {
+              if (demoRequested) throw new Error("Demo unavailable");
+              demoPending = false; syncDemoControls(); return;
+            }
+            var info = await api.getDemoInfo();
+            if (info === null && !demoRequested) { demoPending = false; syncDemoControls(); return; }
+            if (!demoRequested || !info || info.enabled !== true || info.mode !== "sandbox" ||
+              !Number.isSafeInteger(info.expires_at) || info.expires_at <= Date.now() ||
+              ["paypal_sandbox","simulated"].indexOf(info.checkout) === -1) throw new Error("Demo unavailable");
+            demoInfo = info; demoEnabled = true; demoPending = false;
+            fillDemoForm(); renderDemoCheckout();
+            $("demoLandingBanner").hidden = false; $("demoFunnelBanner").hidden = false;
+            syncDemoControls(); refreshQuote(); idx = 0; openFunnel();
+          } catch (_) { demoUnavailable(); }
+        }
 
         /* ---------------- Helpers ---------------- */
         function heightInches() {
@@ -1628,7 +1781,7 @@
         function money(v){ return "$" + Number(v || 0).toFixed(2); }
         function shortMoney(v){ return "$" + Number(v).toLocaleString("en-US",{minimumFractionDigits:Number(v)%1 ? 2 : 0,maximumFractionDigits:2}); }
         function syncPaymentButton(){
-          contBtn.disabled=paymentBusy || (flow[idx]==="v-checkout" && (!quote || !quote.served || !paymentReady || orderVerified));
+          contBtn.disabled=demoPending || demoFailed || paymentBusy || (flow[idx]==="v-checkout" && (!quote || !quote.served || !paymentReady || orderVerified));
         }
         function renderQuote(){
           var state=shippingState();
@@ -1646,24 +1799,29 @@
           syncPaymentButton();
         }
         function refreshQuote(){
-          if(orderVerified) return;
+          if(!demoAccessAllowed() || orderVerified) return;
           var state=shippingState(), seq=++quoteSequence; quotes={}; quote=null; renderQuote();
           if(!state || !api) return;
           Promise.all([api.quote({state:state,plan:"monthly"}),api.quote({state:state,plan:"quarter"})]).then(function(results){
             if(seq!==quoteSequence) return;
+            if(!demoAccessAllowed()) return;
             quotes={monthly:results[0],quarter:results[1]}; renderQuote();
-            if(!results[0].served && typeof window.hj==="function" && new URLSearchParams(location.search).get("prefill")!=="demo") window.hj("event","lp_state_unserved");
-          }).catch(function(){if(seq===quoteSequence){quotes={};quote=null;renderQuote();showError("Shipping could not be calculated. Please try again.");}});
+            if(!results[0].served){
+              if(demoEnabled) console.info('[demo] would send Hotjar lp_state_unserved');
+              else if(!demoRequested && !demoEnabled && typeof window.hj==="function") window.hj("event","lp_state_unserved");
+            }
+          }).catch(function(){if(seq===quoteSequence){quotes={};quote=null;renderQuote();if(demoRequested) demoUnavailable();else showError("Shipping could not be calculated. Please try again.");}});
         }
         function phase1(){ return {first_name:S.firstName,last_name:S.lastName,email:S.email,phone:S.phone,date_of_birth:S.dob,state:S.state,biological_sex:S.sex,primary_goal:S.goal,pregnancy_breastfeeding:S.sex==="Male"?"":S.preg,height_feet:num("fFt"),height_inches:num("fIn"),weight_lbs:num("fWt"),goal_weight_lbs:num("fGoalWt"),medical_conditions:S.conditions,recent_upcoming_surgery:S.surgery,surgery_details:S.surgeryDetails||"",prior_glp1_use:S.glp1,medication_choice:S.med,plan:S.plan,shipping_address_line1:val("shipStreet"),shipping_address_line2:"",shipping_city:val("shipCity"),shipping_state:val("shipState"),shipping_zip:val("shipZip")}; }
         function medical(){ var meds=[]; if(!$("medNone").checked) document.querySelectorAll(".fn-med-row").forEach(function(r){var n=r.querySelector(".med-name").value.trim(),d=r.querySelector(".med-dose").value.trim(); if(n) meds.push({name:n,dosage:d,directions:""});}); var details={}; document.querySelectorAll(".fn-detail-ta").forEach(function(t){if(t.value.trim()) details[t.getAttribute("data-detail")]=t.value.trim();}); return {current_medications:meds,medications_none:$("medNone").checked,allergies_text:$("allergyNone").checked?"":val("allergyText"),allergies_none:$("allergyNone").checked,gastroparesis:S.gastro,kidney_disease:S.kidney,diabetic_retinopathy:S.eye,prior_weight_loss_surgery:S.wlsurgery,weight_loss_surgery_type:val("wlWhich"),weight_loss_surgery_when:val("wlWhen"),pregnancy_plans:S.sex==="Male"?"":S.pregplan,contraception:val("contraText"),flagged_details:details,optional_notes:val("moreText"),consent_telehealth:$("consentTele").checked,consent_compounded:$("consentComp").checked,consent_terms_privacy:$("consentTerms").checked,signature_typed_name:val("sigName")}; }
-        function setBusy(b){ paymentBusy=b; document.querySelectorAll("#funnel input,#funnel select,#funnel textarea,#funnel button").forEach(function(e){ if(e.id!=="fnClose") e.disabled=b; }); syncPaymentButton(); }
+        function setBusy(b){ paymentBusy=b; syncDemoControls(); }
         function paidScreen(){
+          if(!demoAccessAllowed()) return;
           orderVerified=true; paymentReady=true;
           if(!phase2Added){ flow=flow.concat(P2,["v-confirm"]);phase2Added=true;buildDetails(); }
           goTo(flow.indexOf("p2-intro"));
         }
-        function initializePayment(){ if(paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen}).then(function(r){paymentReady=r.status==="ready";paymentInitializing=false;renderQuote();}); }
+        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
 
         /* ---------------- Progress / chrome ---------------- */
         function segInfo(id) {
@@ -1695,6 +1853,8 @@
           "v-plan": "If your provider determines you are not eligible, you receive a full refund."
         };
         function defaultNote(id) {
+          if (demoEnabled && demoInfo.checkout === "simulated" && id === "v-checkout") return "Simulated checkout — no PayPal transaction or charge. Dummy card display only.";
+          if (demoEnabled && (P2.indexOf(id) > -1 || id === "v-confirm")) return "Demo data only — no clinical submission.";
           if (FOOT_NOTES[id]) return FOOT_NOTES[id];
           if (P2.indexOf(id) > -1) return "Phase 2 · Your answers go to your care team for your medical review.";
           if (id === "v-confirm") return "MedMethod Direct · Health on your terms";
@@ -1716,6 +1876,7 @@
           if (id === "v-plan") renderPlan();
           if (id === "v-checkout") { renderSummary(); initializePayment(); }
           if (id === "p2-intro") fillCarryover();
+          if (id === "p2-details" && demoEnabled) buildDetails();
           if (id === "p2-sign") $("sigDate").textContent = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
           if (id === "v-confirm") fillConfirm();
           syncPaymentButton();
@@ -1729,6 +1890,7 @@
           show();
         }
         function goBack() {
+          if(!demoAccessAllowed()) return;
           if(paymentBusy || (orderVerified && idx<=flow.indexOf("p2-intro"))) return;
           if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
           var i = idx - 1;
@@ -1743,7 +1905,7 @@
           errEl.hidden = false;
           errEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
         }
-        function hideError() { errEl.hidden = true; errEl.textContent = ""; }
+        function hideError() { if(demoFailed){errEl.textContent=DEMO_UNAVAILABLE;errEl.hidden=false;return;} errEl.hidden = true; errEl.textContent = ""; }
 
         /* ---------------- Collect + validate ---------------- */
         function collect(id) {
@@ -1754,6 +1916,7 @@
               document.querySelectorAll('input[name="cond"]:checked').forEach(function (c) {
                 if (c.value !== "None of these") S.conditions.push(c.value);
               });
+              if (demoEnabled && phase2Added) buildDetails();
               break;
             case "q-surgery": S.surgeryDetails = val("fSurgDetails"); break;
             case "q-state": S.state = val("fState"); break;
@@ -1900,6 +2063,9 @@
         }
         function buildDetails() {
           var wrap = $("detailFields");
+          if (demoEnabled) wrap.querySelectorAll(".fn-detail-ta").forEach(function (el) {
+            demoDetailValues[el.getAttribute("data-detail")] = el.value;
+          });
           var html = "";
           if (S.conditions.length) {
             html += '<div class="fn-field"><label>You selected: ' + S.conditions.join("; ") + '</label>' +
@@ -1914,6 +2080,13 @@
               '<textarea data-detail="glp1" class="fn-input fn-detail-ta" placeholder="Which medication, what dose, and when did you last take it? Any side effects?"></textarea></div>';
           }
           wrap.innerHTML = html;
+          if (demoEnabled) wrap.querySelectorAll(".fn-detail-ta").forEach(function (el) {
+            var key = el.getAttribute("data-detail");
+            if (Object.prototype.hasOwnProperty.call(demoDetailValues, key)) {
+              el.value = demoDetailValues[key]; demoInitializedFields.add(el);
+            }
+          });
+          fillDemoDetails();
         }
 
         /* ---------------- Option groups ---------------- */
@@ -1923,12 +2096,17 @@
           var field = group.getAttribute("data-field");
           group.querySelectorAll(".fn-opt").forEach(function (btn) {
             btn.addEventListener("click", function () {
+              if (!demoAccessAllowed() || paymentBusy) return;
               group.querySelectorAll(".fn-opt").forEach(function (b) { b.classList.remove("selected"); });
               btn.classList.add("selected");
               S[field] = btn.getAttribute("data-value");
               hideError();
               if (field === "surgery") $("surgDetailsWrap").hidden = S.surgery !== "Yes";
               if (field === "wlsurgery") $("wlWrap").hidden = S.wlsurgery !== "Yes";
+              if (demoEnabled) {
+                syncDemoOptionButtons(); fillDemoDetails();
+                if (phase2Added && (field === "surgery" || field === "glp1")) buildDetails();
+              }
               if (AUTO[field] || (field === "surgery" && S.surgery === "No")) {
                 if (autoTimer) clearTimeout(autoTimer);
                 autoTimer = setTimeout(function () { autoTimer = null; advance(); }, 300);
@@ -1946,6 +2124,7 @@
             } else if (cb.checked) {
               none.checked = false;
             }
+            if (demoEnabled && phase2Added) { collect("q-conditions"); }
             hideError();
           });
         });
@@ -1981,7 +2160,7 @@
             p.setAttribute("aria-checked", on ? "true" : "false");
           });
         }
-        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(paymentBusy)return; S.plan=p.getAttribute("data-fnplan"); syncFnPlans(); refreshQuote(); }); });
+        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy)return; S.plan=p.getAttribute("data-fnplan"); syncFnPlans(); refreshQuote(); }); });
         $("fState").addEventListener("change", refreshQuote);
         $("shipState").addEventListener("change", function(){shippingChosen=true;refreshQuote();});
 
@@ -2015,6 +2194,7 @@
 
         /* ---------------- Navigation ---------------- */
         function advance() {
+          if(!demoAccessAllowed()) { if(demoFailed)showError(DEMO_UNAVAILABLE);return; }
           if(paymentBusy) return;
           var id = flow[idx];
           collect(id);
@@ -2027,12 +2207,13 @@
             api.submit(phase1()).then(function(result){
               setBusy(false);
               if(result.status==="verified" && !orderVerified) paidScreen();
-            }).catch(function(){setBusy(false);});
+              else if(demoEnabled && demoInfo.checkout==="simulated" && !orderVerified) demoUnavailable();
+            }).catch(function(){setBusy(false);if(demoRequested)demoUnavailable();});
             return;
           }
           if (id === "p2-sign") {
             if (!orderVerified) return showError("Please complete payment before submitting your medical file.");
-            setBusy(true); api.complete(medical()).then(function(){completed=true;setBusy(false);goTo(idx+1);}).catch(function(){setBusy(false);}); return;
+            setBusy(true); api.complete(medical()).then(function(){setBusy(false);if(!demoAccessAllowed())return;completed=true;goTo(idx+1);}).catch(function(){setBusy(false);if(demoRequested)demoUnavailable();}); return;
           }
           goTo(idx + 1);
         }
@@ -2041,6 +2222,7 @@
 
         /* ---------------- Open / close ---------------- */
         function openFunnel() {
+          if(!demoAccessAllowed()) return;
           if(paymentBusy) return;
           // Carry the landing page's plan selection into the funnel.
           var landing = document.querySelectorAll("[data-plan]");
@@ -2062,9 +2244,10 @@
         document.addEventListener("keydown", function (e) {
           if (e.key === "Escape" && !overlay.hidden) closeFunnel();
         });
-        (function(){ var params=new URLSearchParams(location.search); if(params.get("prefill")==="demo"){S.goal="Sustainable Weight Loss";S.sex="Male";S.surgery="No";S.glp1="Never Taken";S.med="Tirzepatide";S.state="Georgia";["fFirst","fLast","fEmail","fPhone","fDob","fFt","fIn","fWt","fGoalWt","shipStreet","shipCity","shipZip"].forEach(function(id,i){var v=["Test","Tirzepatide","test+tirz@medmethoddirect.com","+15555550100","1985-01-15","5","10","220","170","123 Main St","Atlanta","30301"][i]; if($(id))$(id).value=v;}); $("fState").value="Georgia"; $("shipState").value="Georgia"; $("condNone").checked=true; $("demoNote").hidden=false; refreshQuote(); }}());
+        syncDemoControls();
+        initializeDemo();
         var token=location.hash.slice(1);
-        if(location.pathname==="/resume"){
+        if(location.pathname==="/resume" && !demoRequested){
           history.replaceState(null,"","/resume");
           if(token&&api) api.resume(token).then(function(r){
             var p=r.phase1;

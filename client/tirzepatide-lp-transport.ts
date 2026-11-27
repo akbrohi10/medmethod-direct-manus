@@ -1,6 +1,8 @@
 import { createTRPCProxyClient, httpLink } from "@trpc/client";
 import superjson from "superjson";
 import type { AppRouter } from "../server/routers";
+import { createTirzepatideLpDemoTransport } from "./tirzepatide-lp-demo-transport";
+import { createTirzepatideDemoSimulationTransport, type TirzepatideDemoSimulationRpc } from "./tirzepatide-lp-demo-simulation";
 import {
   validateTirzepatidePhase1,
   type TirzepatidePhase1,
@@ -92,6 +94,7 @@ export interface TirzepatideLpInitializeDependencies {
   onVerified(receipt: Readonly<TirzepatideLpReceipt>): void;
 }
 export interface TirzepatideLpApi {
+  getDemoInfo(): Promise<Readonly<{enabled: true; mode: "sandbox"; checkout: "paypal_sandbox" | "simulated"; expires_at: number}> | null>;
   quote(input: {
     state: string;
     plan: TirzepatideLpPlan;
@@ -118,6 +121,8 @@ interface PaymentWindow {
 export interface TirzepatideLpTransportDependencies {
   rpc: TirzepatideLpRpc;
   browser: PaymentWindow;
+  /** Chosen by the authorized wrapper, never inferred from an unsigned URL. */
+  demoMode?: boolean;
   /** Dependency injection for mock-only tests; not exposed on the window API. */
   setupBridge?: typeof setupTirzepatideLpCardFields;
 }
@@ -125,6 +130,7 @@ export interface TirzepatideLpTransportDependencies {
 declare global {
   interface Window {
     MmdTirzepatideLpApi: Readonly<TirzepatideLpApi>;
+    MmdTirzepatideLpTakeDemoEntry?: () => {requested: boolean; token: string | null};
   }
 }
 
@@ -349,11 +355,11 @@ function receiptCopy(
 export function createTirzepatideLpTransport({
   rpc,
   browser,
+  demoMode = false,
   setupBridge = setupTirzepatideLpCardFields,
 }: TirzepatideLpTransportDependencies): Readonly<TirzepatideLpApi> {
-  // Only demo prefill selects Sandbox; there is no global payment-mode mutation.
-  const demo =
-    new URLSearchParams(browser.location.search).get("prefill") === "demo";
+  // The wrapper validates a secret capability before selecting Sandbox.
+  const demo = demoMode === true;
   let dependencies: Readonly<TirzepatideLpInitializeDependencies> | undefined;
   let initialization: Promise<TirzepatideLpCardReadyResult> | undefined;
   let config: TirzepatideLpPublicConfig | undefined;
@@ -632,6 +638,7 @@ export function createTirzepatideLpTransport({
   }
 
   return Object.freeze({
+    async getDemoInfo() { return null; },
     initialize,
     init: initialize,
     submit,
@@ -706,12 +713,15 @@ export function createTirzepatideLpTransport({
 
 // Official tRPC + SuperJSON only. POST queries require allowMethodOverride on the
 // parent's tRPC HTTP adapter, keeping even state/plan input out of request URLs.
+const demoEntry = typeof window !== "undefined" && window.MmdTirzepatideLpTakeDemoEntry
+  ? window.MmdTirzepatideLpTakeDemoEntry() : {requested: false, token: null};
 const client = createTRPCProxyClient<AppRouter>({
   links: [
     httpLink({
       url: "/api/tirzepatide-lp/trpc",
       transformer: superjson,
       methodOverride: "POST",
+      headers: () => demoEntry.token ? {"x-mmd-tirz-demo": demoEntry.token} : {},
     }),
   ],
 });
@@ -719,9 +729,15 @@ const payment = (client as unknown as { tirzepatideLp: TirzepatideLpRpc })
   .tirzepatideLp;
 if (typeof window !== "undefined") {
   Object.defineProperty(window, "MmdTirzepatideLpApi", {
-    value: createTirzepatideLpTransport({
-      rpc: payment,
-      browser: window as Window & PaymentWindow,
+    value: createTirzepatideLpDemoTransport({
+      requested: demoEntry.requested,
+      rpcDemoInfo: () => client.tirzepatideLp.demoInfo.query(),
+      createNormal: () => createTirzepatideLpTransport({rpc: payment, browser: window, demoMode: false}),
+      createSandbox: () => createTirzepatideLpTransport({rpc: payment, browser: window, demoMode: true}),
+      createSimulated: () => createTirzepatideDemoSimulationTransport({
+        rpc: client.tirzepatideLp as unknown as TirzepatideDemoSimulationRpc,
+        randomUUID: () => window.crypto.randomUUID(),
+      }),
     }),
     enumerable: true,
     configurable: false,

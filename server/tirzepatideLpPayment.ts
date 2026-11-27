@@ -37,6 +37,9 @@ export type TirzepatideLpReceipt = {
   amount: string; shipping_fee: string; mode: TirzepatideLpMode; is_test: boolean;
   /** Payment status only; never a fulfillment/clinical confirmation. */
   status: "COMPLETED" | "PENDING";
+  /** Set only by the isolated admin walkthrough, never by the PayPal service. */
+  simulated?: true;
+  payment_verified?: false;
 };
 export type TirzepatideLpVerifiedEvent<T extends TirzepatideLpSnapshot> = {
   readonly eventId: string; readonly snapshot: T; readonly payment: Readonly<TirzepatideLpVerifiedPayment>;
