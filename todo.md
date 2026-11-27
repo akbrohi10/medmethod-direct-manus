@@ -4003,3 +4003,15 @@ Save the completed update as a checkpoint only. Do not publish; the separate pai
 - [x] Add a focused equivalence and whole-file inverse regression against f664a2ba; narrowly adapt the two existing route fixtures without removing their assertions.
 - [x] Verify 14 canonical redirect tests, TypeScript, production build, and absence of the quoted slash-form page literal from App.tsx and shipped client JavaScript. Original standalone HTML bytes and approved exact 301 redirect remain unchanged.
 - Preview dropdown discovery/cache mechanism remains unconfirmed. Available tools expose no page-list editor; a refreshed site screenshot does not prove removal from the user’s Manus dropdown. Save checkpoint only, refresh preview services, and clearly report this verification limit. No publishing.
+
+## Tirzepatide LP Keragon integration preparation — 2026-11-27
+
+- [x] Read the user’s supplied integration requirements; preserve page design, copy, questions, and current flow during audit. No production code has been changed.
+- [x] Request KERAGON_TIRZ_LP_WEBHOOK_URL through secure project input. The repeated input was unchanged. Never store the URL in source or logs.
+- [x] Add an explicit opt-in non-submitting Vitest endpoint validation. Actual OPTIONS and HEAD requests returned HTTP 403; validation does not pass. No event POST, order, payment, patient submission, PDF upload, webhook delivery, or worker activation has occurred.
+- [x] Identify the blocking mismatch: current standalone HTML has ordinary mock card inputs, a prototype disclosure, in-memory state, and a 900 ms simulated processing transition with no payment-processor call. Existing PayPal code elsewhere is scoped to different flows and cannot be reused as a Tirzepatide paid signal without a dedicated integration.
+- [x] Identify missing shipping total: the standalone page displays $149 Monthly and $299 3-Month plus shipping, but defines no shipping charge. Medication rows collect name and dose, not separate directions; address line 2 is not separate. Do not invent uncollected data.
+- [ ] Resolve processor/shipping choice and obtain a passing supported endpoint validation before implementing the paid/completed event integration.
+- [ ] Implement and test the authorized dedicated order persistence, verified payment hooks, private PDFs, two event outbox, retries, admin actions, and contact-only 24-hour reminder/resume mechanism after blockers are resolved. Save checkpoint only; do not publish or activate a new production worker before deployment.
+
+Official trigger setup source: https://help.keragon.com/hc/en-us/articles/26592306434578-Using-the-HTTP-Webhook-Trigger — Keragon trigger activated by publishing its Keragon workflow, samples viewed in Runs/Outputs. This does not authorize website publication. HTTP 403 cause for this particular URL remains unestablished; unsupported non-POST methods are a possibility, not a verified diagnosis.
