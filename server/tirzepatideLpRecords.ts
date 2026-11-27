@@ -1,0 +1,27 @@
+import type { TirzepatidePhase1 } from "./tirzepatideLpModel";
+import type { TirzepatideLpPaymentRecord } from "./tirzepatideLpPayment";
+
+export type TirzepatideLpDeliveryRecord = {
+  status: "pending" | "processing" | "sent" | "failed";
+  attempts: number; nextAttemptAt: number; leaseExpiresAt?: number; httpStatus: number;
+  payload?: Record<string, unknown>;
+};
+export type TirzepatideLpOrderRecord = TirzepatideLpPaymentRecord<TirzepatidePhase1> & {
+  publicOrigin?: string;
+  completedAt?: number;
+  medical?: Record<string, unknown>;
+  documents?: Record<string, string>;
+  deliveries?: Partial<Record<"paid" | "medical" | "reminder", TirzepatideLpDeliveryRecord>>;
+  resumeToken?: string;
+  resumeTokenHash?: string;
+  resumeExpiresAt?: number;
+  resumeConsumedAt?: number;
+  retryCheckoutUUID?: string;
+  nextSweepAt?: number;
+  keragonFailed?: boolean;
+  adminSample?: {
+    paid: Record<string, unknown>; medical: Record<string, unknown>;
+    paid_status: number; medical_status: number;
+    paid_attempted: boolean; medical_attempted: boolean;
+  };
+};

@@ -22,10 +22,15 @@ export type TirzepatideLpValidatedInput<T extends TirzepatideLpSnapshot = Tirzep
   is_test: boolean;
   demo_mode?: boolean;
 };
+export type TirzepatideLpShippingReference = {
+  pharmacy_route: "HoustonRx" | "Promise" | "West Egg";
+  shipping_service: string; shipments_in_plan: number; vials_per_shipment: number; config_updated_at: string;
+};
 export type TirzepatideLpVerifiedPayment = {
   provider: "paypal"; status: "COMPLETED"; internalOrderUUID: string;
   paypalOrderId: string; captureId: string; currency: "USD";
   amount: string; shipping_fee: string; mode: TirzepatideLpMode; is_test: boolean; verifiedAt: number;
+  shipping?: TirzepatideLpShippingReference;
 };
 export type TirzepatideLpReceipt = {
   internalOrderUUID: string; paypalOrderId: string; captureId: string | null;
@@ -51,6 +56,7 @@ export type TirzepatideLpPaymentRecord<T extends TirzepatideLpSnapshot = Tirzepa
   readonly medicationCents: number;
   readonly shippingCents: number;
   readonly totalCents: number;
+  readonly shipping?: TirzepatideLpShippingReference;
   readonly mode: TirzepatideLpMode;
   readonly is_test: boolean;
   readonly demo_mode: boolean;
@@ -86,7 +92,7 @@ export type TirzepatideLpPaymentDependencies<T extends TirzepatideLpSnapshot> = 
   validate(input: unknown): Promise<TirzepatideLpValidatedInput<T>>;
   store: TirzepatideLpPaymentStore<TirzepatideLpPaymentRecord<T>>;
   /** REQUIRED for new orders. No fallback/free-shipping/test rate exists in production code. */
-  quoteShipping?: (context: TirzepatideLpShippingContext<T>) => Promise<{ shippingCents: number }>;
+  quoteShipping?: (context: TirzepatideLpShippingContext<T>) => Promise<{ shippingCents: number; shipping?: TirzepatideLpShippingReference }>;
   config?: (options?: TextIntakePaymentOptions) => Promise<TextIntakePaymentConfig>;
   fetch?: typeof globalThis.fetch;
   now?: () => number;
@@ -257,6 +263,28 @@ export function createTirzepatideLpPaymentService<T extends TirzepatideLpSnapsho
     }
     return { id: order.id, status: String(order.status), captures };
   };
+  const compactCapture = (raw: unknown, r: TirzepatideLpPaymentRecord<T>) => {
+    const order = object(raw);
+    if (!Array.isArray(order.purchase_units) || order.purchase_units.length !== 1) return;
+    const unit = object(order.purchase_units[0]);
+    const missingIntent = !Object.hasOwn(order, "intent"), missingAmount = !Object.hasOwn(unit, "amount"), missingCustomId = !Object.hasOwn(unit, "custom_id");
+    if (!missingIntent && !missingAmount && !missingCustomId) return;
+    if (order.status !== "COMPLETED") fail("payment_binding_rejected");
+    // Only documented representation omissions qualify. Present null/malformed/mismatched
+    // fields, nonfinal captures, authorizations and extra units/captures never get a recovery GET.
+    // Filling omissions here validates the envelope only; this response is NEVER accepted.
+    const checked = binding({ ...order, ...(missingIntent ? { intent: "CAPTURE" } : {}), purchase_units: [{ ...unit,
+      ...(missingAmount ? { amount: { currency_code: "USD", value: money(r.totalCents) } } : {}),
+      ...(missingCustomId ? { custom_id: r.internalOrderUUID } : {}),
+    }] }, r);
+    if (checked.status !== "COMPLETED" || checked.captures.length !== 1) fail("payment_binding_rejected");
+    const capture = object(checked.captures[0]), amount = object(capture.amount);
+    if ((capture.status !== "COMPLETED" && capture.status !== "DECLINED") || capture.final_capture !== true
+      || typeof capture.id !== "string" || !PROVIDER_ID.test(capture.id)
+      || amount.currency_code !== "USD" || amount.value !== money(r.totalCents)
+      || (capture.custom_id !== undefined && capture.custom_id !== r.internalOrderUUID)) fail("payment_binding_rejected");
+    return { id: capture.id, status: String(capture.status) };
+  };
   const verified = (raw: unknown, r: TirzepatideLpPaymentRecord<T>): TirzepatideLpVerifiedPayment => {
     const checked = binding(raw, r);
     if (checked.status !== "COMPLETED" || checked.captures.length !== 1) fail("payment_binding_rejected");
@@ -269,7 +297,7 @@ export function createTirzepatideLpPaymentService<T extends TirzepatideLpSnapsho
       || (capture.custom_id !== undefined && capture.custom_id !== r.internalOrderUUID)) fail("payment_binding_rejected");
     return { provider: "paypal", status: "COMPLETED", internalOrderUUID: r.internalOrderUUID, paypalOrderId: checked.id,
       captureId: capture.id, currency: "USD", amount: money(r.totalCents), shipping_fee: money(r.shippingCents),
-      mode: r.mode, is_test: r.is_test, verifiedAt: clock() };
+      mode: r.mode, is_test: r.is_test, verifiedAt: clock(), ...(r.shipping ? {shipping: r.shipping} : {}) };
   };
   const receipt = (r: TirzepatideLpPaymentRecord<T>): TirzepatideLpReceipt => ({
     internalOrderUUID: r.internalOrderUUID, paypalOrderId: r.paypalOrderId!, captureId: r.verifiedPayment?.captureId ?? null,
@@ -297,10 +325,18 @@ export function createTirzepatideLpPaymentService<T extends TirzepatideLpSnapsho
     try { deps.log?.("payment_verified", { amount: payment.amount, shipping_fee: payment.shipping_fee, mode: payment.mode,
       internalOrderUUID: payment.internalOrderUUID, captureId: payment.captureId }); } catch { /* Safe logging cannot undo payment. */ }
   };
-  const reconcile = async (api: Awaited<ReturnType<typeof client>>, r: TirzepatideLpPaymentRecord<T>, locked: TirzepatideLpLockedRecord<TirzepatideLpPaymentRecord<T>>) => {
+  const reconcile = async (api: Awaited<ReturnType<typeof client>>, r: TirzepatideLpPaymentRecord<T>, locked: TirzepatideLpLockedRecord<TirzepatideLpPaymentRecord<T>>,
+    expectedCapture?: { id: string; status: string }) => {
     const raw = await api(`/v2/checkout/orders/${r.paypalOrderId}`);
     try {
       const checked = binding(raw, r);
+      if (expectedCapture) {
+        if (checked.status !== "COMPLETED" || checked.captures.length !== 1) fail("payment_binding_rejected");
+        const capture = object(checked.captures[0]), amount = object(capture.amount);
+        if (capture.id !== expectedCapture.id || capture.status !== expectedCapture.status || capture.final_capture !== true
+          || amount.currency_code !== "USD" || amount.value !== money(r.totalCents)
+          || (capture.custom_id !== undefined && capture.custom_id !== r.internalOrderUUID)) fail("payment_binding_rejected");
+      }
       if (checked.status === "COMPLETED") await accept(raw, r, locked);
       else if (checked.captures.length || checked.status === "VOIDED") { r.state = "blocked"; await locked.save(r); }
       return checked;
@@ -344,7 +380,11 @@ export function createTirzepatideLpPaymentService<T extends TirzepatideLpSnapsho
         if (e.code === "declined") { r.state = "declined"; await locked.save(r); throw e; }
         return receipt(r); // Still uncertain: only a later verified GET + same in-window key can replay.
       }
-      try { await accept(raw, r, locked); }
+      try {
+        const compact = compactCapture(raw, r);
+        if (compact) await reconcile(api, r, locked, compact);
+        else await accept(raw, r, locked);
+      }
       catch (e) {
         if (e instanceof TirzepatideLpPaymentError && e.code === "payment_binding_rejected") { r.state = "blocked"; await locked.save(r); }
         if (e instanceof TirzepatideLpPaymentError && e.code === "declined") { r.state = "declined"; await locked.save(r); }
@@ -375,16 +415,25 @@ export function createTirzepatideLpPaymentService<T extends TirzepatideLpSnapsho
           if (!r) {
             const medicationCents = TIRZEPATIDE_LP_MEDICATION_CENTS[input.plan];
             let shippingCents: number;
+            let shipping: TirzepatideLpShippingReference | undefined;
             try {
               const quote = await bounded(() => deps.quoteShipping!(freeze({ snapshot: input.snapshot, plan: input.plan, medicationCents,
                 mode: c.mode, is_test: c.mode === "sandbox" || input.is_test })), "shipping_unavailable");
               shippingCents = quote.shippingCents;
               if (!Number.isSafeInteger(shippingCents) || shippingCents < 0 || shippingCents > MAX_CENTS - medicationCents) fail("shipping_unavailable");
+              if (quote.shipping) {
+                if (!["HoustonRx", "Promise", "West Egg"].includes(quote.shipping.pharmacy_route)
+                  || !Number.isSafeInteger(quote.shipping.shipments_in_plan) || quote.shipping.shipments_in_plan < 1
+                  || !Number.isSafeInteger(quote.shipping.vials_per_shipment) || quote.shipping.vials_per_shipment < 1
+                  || typeof quote.shipping.shipping_service !== "string" || !quote.shipping.shipping_service
+                  || !Number.isFinite(Date.parse(quote.shipping.config_updated_at))) fail("shipping_unavailable");
+                shipping = freeze(structuredClone(quote.shipping));
+              }
             } catch { return fail("shipping_unavailable"); }
             const at = clock();
             r = { internalOrderUUID: randomUUID(), clientCheckoutUUID: input.clientCheckoutUUID.toLowerCase(), fingerprint,
               paymentToken: randomBytes(32).toString("base64url"), snapshot: input.snapshot, plan: input.plan,
-              medicationCents, shippingCents, totalCents: medicationCents + shippingCents, mode: c.mode,
+              medicationCents, shippingCents, totalCents: medicationCents + shippingCents, mode: c.mode, ...(shipping ? {shipping} : {}),
               is_test: c.mode === "sandbox" || input.is_test, demo_mode: input.demo_mode === true, createdAt: at,
               createRequestId: randomUUID(), captureRequestId: randomUUID(), state: "create_uncertain", createAttempts: 0, captureAttempts: 0, firstCreateAttemptAt: at };
           }

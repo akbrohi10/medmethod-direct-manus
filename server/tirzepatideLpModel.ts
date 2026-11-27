@@ -68,6 +68,7 @@ export type TirzepatidePaymentReference = {
   order_id: string; capture_id: string; amount_cents: number; shipping_fee_cents: number;
   currency: "USD"; environment: "sandbox" | "live"; paid_at: string;
   capture_status: "COMPLETED"; is_test: boolean;
+  shipping?: {pharmacy_route: "HoustonRx" | "Promise" | "West Egg"; shipping_service: string; shipments_in_plan: number; vials_per_shipment: number};
 };
 export function tirzepatidePaidPayload(p: TirzepatidePhase1, orderId: string, payment: TirzepatidePaymentReference, submittedAt: string) {
   // The server caller must obtain this reference from the dedicated capture verifier.
@@ -81,6 +82,18 @@ export function tirzepatidePaidPayload(p: TirzepatidePhase1, orderId: string, pa
     || !Number.isFinite(Date.parse(payment.paid_at)) || !Number.isFinite(Date.parse(submittedAt))) {
     throw new Error("A verified live payment is required.");
   }
+  return paidFields(p, orderId, payment, submittedAt);
+}
+
+/** Admin sample path only: no provider order/capture is represented as real or verified. */
+export function tirzepatideTestPaidPayload(p: TirzepatidePhase1, orderId: string, payment: TirzepatidePaymentReference, submittedAt: string) {
+  if (p.first_name !== "Test" || p.last_name !== "Tirzepatide" || p.email !== "test+tirz@medmethoddirect.com"
+    || p.phone !== "+15555550100" || payment.environment !== "sandbox" || payment.is_test !== true
+    || !payment.order_id.startsWith("TESTONLY") || !payment.capture_id.startsWith("TESTONLY")) throw new Error("Dummy sample data is required.");
+  return {...paidFields(p, orderId, payment, submittedAt), is_test: true, payment_environment: "sandbox", payment_verified: false};
+}
+
+function paidFields(p: TirzepatidePhase1, orderId: string, payment: TirzepatidePaymentReference, submittedAt: string) {
   return {
     event: "mmd_lp.order_paid", order_id: orderId, intake_version: "tirzepatide_lp", submitted_at: submittedAt,
     first_name: p.first_name, last_name: p.last_name, email: p.email, phone: p.phone,
@@ -91,6 +104,9 @@ export function tirzepatidePaidPayload(p: TirzepatidePhase1, orderId: string, pa
     plan: p.plan === "monthly" ? "Monthly" : "3-Month", amount_paid: (payment.amount_cents / 100).toFixed(2),
     shipping_fee: (payment.shipping_fee_cents / 100).toFixed(2), currency: payment.currency,
     payment_processor: "paypal", payment_transaction_id: payment.capture_id, paid_at: payment.paid_at,
+    ...(payment.shipping ? {pharmacy_route: payment.shipping.pharmacy_route, shipping_service: payment.shipping.shipping_service,
+      shipments_in_plan: payment.shipping.shipments_in_plan, vials_per_shipment: payment.shipping.vials_per_shipment,
+      cerbo_task_description: `Route: ${payment.shipping.pharmacy_route} · Shipping $${(payment.shipping_fee_cents / 100).toFixed(2)}`} : {}),
     primary_goal: p.primary_goal, pregnancy_breastfeeding: p.biological_sex === "Male" ? "Not applicable" : p.pregnancy_breastfeeding,
     ...phase1Measurements(p), weight_lbs: p.weight_lbs, goal_weight_lbs: p.goal_weight_lbs,
     medical_conditions: p.medical_conditions.join(", ") || "None of these", recent_upcoming_surgery: p.recent_upcoming_surgery,

@@ -117,6 +117,8 @@ export interface TirzepatideLpCardFieldsController {
   readonly ready: Promise<TirzepatideLpCardReadyResult>;
   submit(): Promise<TirzepatideLpCardSubmitResult>;
   getState(): Readonly<TirzepatideLpCardState>;
+  /** Caller must first obtain server confirmation that the prior order is definitively unpaid. */
+  resetDeclinedOrder(): boolean;
 }
 
 /** Read only a plain own property; never stringify errors or invoke getters. */
@@ -337,5 +339,12 @@ export function setupTirzepatideLpCardFields(
       return Object.freeze({ status: "error" as const });
     }
   });
-  return Object.freeze({ ready, submit, getState });
+  function resetDeclinedOrder(): boolean {
+    if (busy || active || status !== "declined") return false;
+    immutableOrderID = undefined;
+    orderCreation = undefined;
+    status = "ready";
+    return true;
+  }
+  return Object.freeze({ ready, submit, getState, resetDeclinedOrder });
 }

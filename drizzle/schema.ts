@@ -385,3 +385,32 @@ export const intakeTextPaymentWorker = mysqlTable("intake_text_payment_worker", 
   scheduleCronTaskUid: varchar("scheduleCronTaskUid", { length: 65 }),
   enabled: int("enabled").notNull().default(0),
 }, table => [index("text_payment_worker_uid_idx").on(table.scheduleCronTaskUid)]);
+
+/** Dedicated Tirzepatide records: contact, medical data and capabilities remain AES-GCM ciphertext. */
+export const tirzepatideLpOrders = mysqlTable("tirzepatide_lp_orders", {
+  keyHash: varchar("keyHash", { length: 64 }).primaryKey(),
+  rowType: varchar("rowType", { length: 10 }).notNull(),
+  encryptedRecord: mediumblob("encryptedRecord"),
+  version: int("version").notNull().default(0),
+  createdAt: bigint("createdAt", { mode: "number" }).notNull().default(0),
+  state: varchar("state", { length: 40 }).notNull(),
+  nextSweepAt: bigint("nextSweepAt", { mode: "number" }).notNull().default(0),
+  paymentTokenHash: varchar("paymentTokenHash", { length: 64 }),
+  resumeTokenHash: varchar("resumeTokenHash", { length: 64 }),
+  internalOrderUUID: varchar("internalOrderUUID", { length: 36 }),
+  keragonFailed: int("keragonFailed").notNull().default(0),
+}, table => [
+  index("tirz_lp_payment_token_idx").on(table.rowType, table.paymentTokenHash),
+  index("tirz_lp_resume_token_idx").on(table.rowType, table.resumeTokenHash),
+  index("tirz_lp_order_uuid_idx").on(table.rowType, table.internalOrderUUID),
+  index("tirz_lp_due_idx").on(table.rowType, table.nextSweepAt),
+]);
+
+/** JSON file is the default; an admin-edited routing override is durable, not container-local. */
+export const tirzepatideLpConfig = mysqlTable("tirzepatide_lp_config", {
+  id: int("id").primaryKey(),
+  shippingConfigJson: text("shippingConfigJson"),
+  updatedAt: bigint("updatedAt", { mode: "number" }).notNull().default(0),
+  scheduleCronTaskUid: varchar("scheduleCronTaskUid", { length: 65 }),
+  workerEnabled: int("workerEnabled").notNull().default(0),
+}, table => [index("tirz_lp_worker_uid_idx").on(table.scheduleCronTaskUid)]);

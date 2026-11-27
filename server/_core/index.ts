@@ -21,6 +21,7 @@ import { registerIntakePaymentRoutes } from "../intakePaymentRoutes";
 import { registerHormoneQuizRoutes } from "../hormoneQuizRoutes";
 import { serveQuizPreviewResults } from "../hormoneQuizPreviewResults";
 import { intakeTextPaymentSweep } from "../intakeTextPaymentWorker";
+import { registerTirzepatideLpRoutes } from "../tirzepatideLpRoutes";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -116,6 +117,7 @@ async function startServer() {
   registerHormoneQuizRoutes(app);
   registerMetaLeadFrame(app);
   app.post("/api/scheduled/intake-text-payments", intakeTextPaymentSweep);
+  registerTirzepatideLpRoutes(app);
   const textResumeHtml = process.env.NODE_ENV === "development"
     ? path.resolve(import.meta.dirname, "../../client/public/intake/text-payment-resume.html")
     : path.resolve(import.meta.dirname, "public/intake/text-payment-resume.html");
@@ -204,7 +206,7 @@ async function startServer() {
     res.sendFile(feelingStuckQuizHtml);
   });
 
-  // Serve the supplied Tirzepatide prototype unchanged, isolated from live intake and payments.
+  // Serve the standalone Tirzepatide funnel, isolated from other intake flows and shared trackers.
   const tirzepatideLandingHtml = process.env.NODE_ENV === "development"
     ? path.resolve(import.meta.dirname, "../../client/public/tirzepatide-lp.html")
     : path.resolve(import.meta.dirname, "public/tirzepatide-lp.html");
@@ -213,7 +215,10 @@ async function startServer() {
     const query = queryIndex === -1 ? "" : req.originalUrl.slice(queryIndex);
     res.redirect(301, "/Tirzepatide-LP" + query);
   });
-  app.get(["/Tirzepatide-LP", "/tirzepatide-lp.html"], (_req, res) => {
+  app.get(["/Tirzepatide-LP", "/tirzepatide-lp.html", "/resume"], (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, private");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
     res.sendFile(tirzepatideLandingHtml);
   });
 

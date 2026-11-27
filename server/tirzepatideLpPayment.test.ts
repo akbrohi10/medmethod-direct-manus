@@ -51,6 +51,7 @@ function setup(initialMode: TirzepatideLpMode = "live") {
   let order: ProviderOrder | undefined;
   let loseCreate = false, loseCapture = false, commitCapture = true;
   let decline = false, declinedCapture = false, offline = false, hangCapture = false, compactCapture = false;
+  let unavailableReconciliation: "throw" | "hang" | undefined;
   let mutate: ((raw: ProviderOrder, method: string, url: string) => void) | undefined;
   const store = new MemoryStore();
   const calls: { url: string; method: string; body: any; headers: Headers }[] = [];
@@ -64,6 +65,10 @@ function setup(initialMode: TirzepatideLpMode = "live") {
       headers: new Headers(init.headers) };
     calls.push(call);
     if (offline) throw new Error("PRIVATE PROVIDER FAILURE");
+    if (call.method === "GET" && store.record.captureAttempts > 0 && unavailableReconciliation) {
+      if (unavailableReconciliation === "hang") return new Promise<Response>(() => {});
+      throw new Error("PRIVATE RECONCILIATION FAILURE");
+    }
     if (call.url.endsWith("/v1/oauth2/token")) {
       expect(store.record.createAttempts).toBeGreaterThan(0);
       return new Response(JSON.stringify({ access_token: "MOCK OAUTH" }));
@@ -85,7 +90,11 @@ function setup(initialMode: TirzepatideLpMode = "live") {
     }
     const raw = clone(order!);
     mutate?.(raw, call.method, call.url);
-    if (compactCapture && call.url.endsWith("/capture")) delete (raw.purchase_units[0] as any).amount;
+    if (compactCapture && call.url.endsWith("/capture")) {
+      delete (raw as any).intent;
+      delete (raw.purchase_units[0] as any).amount;
+      delete (raw.purchase_units[0] as any).custom_id;
+    }
     return new Response(JSON.stringify(raw));
   }) as unknown as typeof globalThis.fetch;
   const validate = vi.fn(async (raw: unknown) => clone(raw) as TirzepatideLpValidatedInput<Snapshot>);
@@ -101,9 +110,11 @@ function setup(initialMode: TirzepatideLpMode = "live") {
     loseCreate(value = true) { loseCreate = value; }, loseCapture(value = true, commit = true) { loseCapture = value; commitCapture = commit; },
     decline(value = true) { decline = value; }, declinedCapture(value = true) { declinedCapture = value; }, offline(value = true) { offline = value; },
     hangCapture(value = true, commit = true) { hangCapture = value; commitCapture = commit; }, compactCapture(value = true) { compactCapture = value; },
+    unavailableReconciliation(value?: typeof unavailableReconciliation) { unavailableReconciliation = value; },
     mutate(fn?: typeof mutate) { mutate = fn; },
     creates() { return calls.filter(c => c.url.endsWith("/v2/checkout/orders")); },
     captures() { return calls.filter(c => c.url.endsWith("/capture")); },
+    gets() { return calls.filter(c => c.method === "GET"); },
   };
 }
 async function approved(s: ReturnType<typeof setup>) {
@@ -267,6 +278,27 @@ describe("capture safety, verification, locking, receipts and outbox", () => {
     expect(s.captures()[0].body).toEqual({});
     expect(s.calls.findIndex(c => c.method === "GET")).toBeLessThan(s.calls.findIndex(c => c.url.endsWith("/capture")));
   });
+  it("preserves and freezes the original shipping metadata on verified payment and outbox preparation", async () => {
+    const s = setup();
+    const shipping = { pharmacy_route: "HoustonRx" as const, shipping_service: "Original service", shipments_in_plan: 1,
+      vials_per_shipment: 2, config_updated_at: "2026-01-01T00:00:00.000Z" };
+    const original = clone(shipping);
+    s.deps.quoteShipping = async () => ({ shippingCents: 725, shipping });
+    const prepared = vi.fn((event: Parameters<NonNullable<typeof s.deps.onVerified>>[0]) => {
+      expect(Object.isFrozen(event.payment)).toBe(true); expect(Object.isFrozen(event.payment.shipping)).toBe(true);
+      expect(event.payment.shipping).toEqual(original);
+      expect(() => { event.payment.shipping!.shipping_service = "MUTATED"; }).toThrow(TypeError);
+      return { shipping: event.payment.shipping! };
+    });
+    s.deps.onVerified = prepared;
+    const service = createTirzepatideLpPaymentService(s.deps), raw = input(), created = await service.create(raw);
+    shipping.shipping_service = "Changed quote object"; shipping.vials_per_shipment = 99;
+    s.deps.quoteShipping = async () => { throw new Error("Must not requote an existing order"); };
+    s.approve(); s.compactCapture();
+    expect((await service.capture(captureInput(created, raw))).status).toBe("COMPLETED");
+    expect(s.store.record.shipping).toEqual(original); expect(s.store.record.verifiedPayment?.shipping).toEqual(original);
+    expect(s.store.record.outbox?.payload).toEqual({ shipping: original }); expect(prepared).toHaveBeenCalledTimes(1);
+  });
   it.each(["sandbox", "live-test"] as const)("verifies %s QA capture without preparing a patient event", async kind => {
     const s = setup(kind === "sandbox" ? "sandbox" : "live");
     const onVerified = vi.fn(() => ({ event: "mmd_lp.order_paid" }));
@@ -397,12 +429,9 @@ describe("strict PayPal binding rejects mismatches and multiple/partial captures
     const s = setup(), { auth } = await approved(s); s.mutate((o, _method, url) => { if (url.endsWith("/capture")) mutate(o); });
     await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "payment_binding_rejected" });
     expect(s.store.record.verifiedPayment).toBeUndefined(); expect(s.store.record.state).toBe("blocked"); expect(s.log).not.toHaveBeenCalled();
+    expect(s.gets()).toHaveLength(1); expect(s.calls.at(-1)?.url).toMatch(/\/capture$/);
     // If reconciliation later proves this same order paid, it is safe to verify, never re-charge.
     await s.service.capture(auth); expect(s.captures()).toHaveLength(1);
-  });
-  it("rejects compact capture metadata instead of weakening exact total/custom_id verification", async () => {
-    const s = setup(), { auth } = await approved(s); s.compactCapture();
-    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "payment_binding_rejected" }); expect(s.store.record.verifiedPayment).toBeUndefined();
   });
   it("blocks non-completed orders that already have a capture or are voided", async () => {
     for (const state of ["partial", "voided"]) {
@@ -415,6 +444,132 @@ describe("strict PayPal binding rejects mismatches and multiple/partial captures
   it("reconciles an already completed order without sending a capture", async () => {
     const s = setup(), { auth } = await approved(s); s.complete();
     expect((await s.service.capture(auth)).status).toBe("COMPLETED"); expect(s.captures()).toHaveLength(0);
+  });
+});
+
+describe("guarded compact capture response recovery", () => {
+  const omissions = ["intent", "unit amount", "unit custom ID", "all"] as const;
+  const omit = (o: ProviderOrder, fields: typeof omissions[number]) => {
+    if (fields === "intent" || fields === "all") delete (o as any).intent;
+    if (fields === "unit amount" || fields === "all") delete (o.purchase_units[0] as any).amount;
+    if (fields === "unit custom ID" || fields === "all") delete (o.purchase_units[0] as any).custom_id;
+  };
+  it.each(omissions)("reconciles missing %s only from the full GET before saving payment", async fields => {
+    const s = setup(), { auth } = await approved(s);
+    s.mutate((o, method, url) => {
+      if (url.endsWith("/capture")) omit(o, fields);
+      if (method === "GET" && o.status === "COMPLETED") {
+        expect(s.store.record.state).toBe("capture_uncertain"); expect(s.store.record.verifiedPayment).toBeUndefined();
+        expect(s.store.record.outbox).toBeUndefined(); expect(s.log).not.toHaveBeenCalled();
+      }
+    });
+    const paid = await s.service.capture(auth);
+    expect(paid.status).toBe("COMPLETED"); expect(s.store.record.state).toBe("verified");
+    expect(s.gets()).toHaveLength(2); expect(s.calls.at(-1)?.method).toBe("GET"); expect(s.captures()).toHaveLength(1);
+    expect(s.captures()[0].headers.get("Prefer")).toBe("return=representation");
+    expect(s.store.record.outbox?.state).toBe("pending"); expect(s.log).toHaveBeenCalledTimes(1);
+    expect(await s.service.capture(auth)).toEqual(paid); expect(s.captures()).toHaveLength(1);
+  });
+  const badCompact: [string, (o: ProviderOrder) => void][] = [
+    ["wrong order ID", o => { o.id = "ORDER999"; }],
+    ["missing order ID", o => { delete (o as any).id; }],
+    ["unsafe order ID", o => { o.id = "../../private"; }],
+    ["wrong intent", o => { o.intent = "AUTHORIZE"; }],
+    ["null intent", o => { (o as any).intent = null; }],
+    ["wrong unit amount", o => { o.purchase_units[0].amount.value = "0.01"; }],
+    ["wrong unit currency", o => { o.purchase_units[0].amount.currency_code = "EUR"; }],
+    ["null unit amount", o => { (o.purchase_units[0] as any).amount = null; }],
+    ["partial unit amount", o => { delete (o.purchase_units[0].amount as any).currency_code; }],
+    ["wrong unit UUID", o => { o.purchase_units[0].custom_id = randomUUID(); }],
+    ["null unit UUID", o => { (o.purchase_units[0] as any).custom_id = null; }],
+    ["wrong order status", o => { o.status = "APPROVED"; }],
+    ["zero units", o => { o.purchase_units = []; }],
+    ["two units", o => { o.purchase_units.push(clone(o.purchase_units[0])); }],
+    ["null unit", o => { (o.purchase_units as any)[0] = null; }],
+    ["missing payments", o => { delete o.purchase_units[0].payments; }],
+    ["null payments", o => { (o.purchase_units[0] as any).payments = null; }],
+    ["zero captures", o => { o.purchase_units[0].payments!.captures = []; }],
+    ["two captures", o => { o.purchase_units[0].payments!.captures.push(clone(o.purchase_units[0].payments!.captures[0])); }],
+    ["null capture", o => { (o.purchase_units[0].payments!.captures as any)[0] = null; }],
+    ["unsafe capture ID", o => { o.purchase_units[0].payments!.captures[0].id = "../../private"; }],
+    ["wrong capture amount", o => { o.purchase_units[0].payments!.captures[0].amount.value = "0.01"; }],
+    ["wrong capture currency", o => { o.purchase_units[0].payments!.captures[0].amount.currency_code = "EUR"; }],
+    ["missing capture amount", o => { delete (o.purchase_units[0].payments!.captures[0] as any).amount; }],
+    ["wrong capture UUID", o => { o.purchase_units[0].payments!.captures[0].custom_id = randomUUID(); }],
+    ["pending capture", o => { o.purchase_units[0].payments!.captures[0].status = "PENDING"; }],
+    ["nonfinal capture", o => { o.purchase_units[0].payments!.captures[0].final_capture = false; }],
+    ["missing final flag", o => { delete (o.purchase_units[0].payments!.captures[0] as any).final_capture; }],
+    ["authorizations", o => { o.purchase_units[0].payments!.authorizations = [{}]; }],
+  ];
+  it.each(badCompact)("does not recover compact %s with a GET", async (_label, corrupt) => {
+    const s = setup(), { auth } = await approved(s);
+    s.mutate((o, _method, url) => {
+      if (!url.endsWith("/capture")) return;
+      omit(o, "unit custom ID"); corrupt(o);
+    });
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "payment_binding_rejected" });
+    expect(s.gets()).toHaveLength(1); expect(s.calls.at(-1)?.url).toMatch(/\/capture$/);
+    expect(s.store.record.state).toBe("blocked"); expect(s.store.record.verifiedPayment).toBeUndefined();
+    expect(s.store.record.outbox).toBeUndefined(); expect(s.log).not.toHaveBeenCalled(); expect(s.captures()).toHaveLength(1);
+  });
+  const badGet: [string, (o: ProviderOrder) => void][] = [
+    ["compact GET", o => omit(o, "all")],
+    ["wrong order ID", o => { o.id = "ORDER999"; }],
+    ["wrong UUID", o => { o.purchase_units[0].custom_id = randomUUID(); }],
+    ["wrong total", o => { o.purchase_units[0].amount.value = "0.01"; }],
+    ["wrong currency", o => { o.purchase_units[0].amount.currency_code = "EUR"; }],
+    ["wrong intent", o => { o.intent = "AUTHORIZE"; }],
+    ["noncompleted order", o => { o.status = "APPROVED"; }],
+    ["two units", o => { o.purchase_units.push(clone(o.purchase_units[0])); }],
+    ["two captures", o => { o.purchase_units[0].payments!.captures.push(clone(o.purchase_units[0].payments!.captures[0])); }],
+    ["different capture ID", o => { o.purchase_units[0].payments!.captures[0].id = "CAPTURE999"; }],
+    ["nonfinal capture", o => { o.purchase_units[0].payments!.captures[0].final_capture = false; }],
+    ["pending capture", o => { o.purchase_units[0].payments!.captures[0].status = "PENDING"; }],
+    ["wrong capture amount", o => { o.purchase_units[0].payments!.captures[0].amount.value = "0.01"; }],
+    ["wrong capture currency", o => { o.purchase_units[0].payments!.captures[0].amount.currency_code = "EUR"; }],
+    ["wrong capture UUID", o => { o.purchase_units[0].payments!.captures[0].custom_id = randomUUID(); }],
+  ];
+  it.each(badGet)("requires strict reconciliation proof, rejects %s", async (_label, corrupt) => {
+    const s = setup(), { auth } = await approved(s); s.compactCapture();
+    s.mutate((o, method) => { if (method === "GET" && o.status === "COMPLETED") corrupt(o); });
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "payment_binding_rejected" });
+    expect(s.gets()).toHaveLength(2); expect(s.captures()).toHaveLength(1); expect(s.store.record.state).toBe("blocked");
+    expect(s.store.record.verifiedPayment).toBeUndefined(); expect(s.store.record.outbox).toBeUndefined(); expect(s.log).not.toHaveBeenCalled();
+  });
+  it.each(["throw", "hang"] as const)("leaves compact capture uncertain when reconciliation is unavailable: %s", async failure => {
+    const s = setup(), { auth } = await approved(s); s.compactCapture(); s.unavailableReconciliation(failure);
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "provider_unavailable" });
+    const requestId = s.store.record.captureRequestId;
+    expect(s.store.record.state).toBe("capture_uncertain"); expect(s.store.record.verifiedPayment).toBeUndefined();
+    expect(s.store.record.outbox).toBeUndefined(); expect(s.log).not.toHaveBeenCalled(); expect(s.gets()).toHaveLength(2);
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "provider_unavailable" });
+    expect(s.captures()).toHaveLength(1); expect(s.creates()).toHaveLength(1); expect(s.store.record.captureRequestId).toBe(requestId);
+    s.unavailableReconciliation();
+    expect((await createTirzepatideLpPaymentService(s.deps).capture(auth)).status).toBe("COMPLETED");
+    expect(s.captures()).toHaveLength(1); expect(s.creates()).toHaveLength(1);
+  });
+  it("confirms compact order COMPLETED/capture DECLINED as the exact decline without a paid event or replay", async () => {
+    const s = setup(), { auth } = await approved(s); s.compactCapture(); s.declinedCapture();
+    s.deps.onVerified = vi.fn(() => ({ event: "mmd_lp.order_paid" }));
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "declined",
+      message: "Your card was declined. Please check the details or try a different card." });
+    expect(s.gets()).toHaveLength(2); expect(s.store.record.state).toBe("declined");
+    expect(s.store.record.verifiedPayment).toBeUndefined(); expect(s.store.record.outbox).toBeUndefined();
+    expect(s.deps.onVerified).not.toHaveBeenCalled(); expect(s.log).not.toHaveBeenCalled();
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "declined" }); expect(s.captures()).toHaveLength(1);
+  });
+  it("does not treat a malformed compact declined capture as a confirmed decline", async () => {
+    const s = setup(), { auth } = await approved(s); s.compactCapture(); s.declinedCapture();
+    s.mutate((o, _method, url) => { if (url.endsWith("/capture")) o.purchase_units[0].payments!.captures[0].amount.currency_code = "EUR"; });
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "payment_binding_rejected" });
+    expect(s.gets()).toHaveLength(1); expect(s.store.record.state).toBe("blocked"); expect(s.log).not.toHaveBeenCalled();
+  });
+  it("cannot verify payment when GET contradicts the compact declined capture", async () => {
+    const s = setup(), { auth } = await approved(s); s.compactCapture(); s.declinedCapture();
+    s.mutate((o, method) => { if (method === "GET" && o.status === "COMPLETED") o.purchase_units[0].payments!.captures[0].status = "COMPLETED"; });
+    await expect(s.service.capture(auth)).rejects.toMatchObject({ code: "payment_binding_rejected" });
+    expect(s.store.record.state).toBe("blocked"); expect(s.store.record.verifiedPayment).toBeUndefined();
+    expect(s.store.record.outbox).toBeUndefined(); expect(s.log).not.toHaveBeenCalled();
   });
 });
 

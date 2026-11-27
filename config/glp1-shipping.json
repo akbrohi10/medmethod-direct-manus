@@ -1,0 +1,98 @@
+{
+  "last_updated": "2026-11-27T17:26:34.000Z",
+  "priority": ["HoustonRx", "Promise", "West Egg"],
+  "routing": {
+    "Alabama": { "HoustonRx": "ACTIVE", "Promise": "NO", "West Egg": "NO" },
+    "Arizona": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "Colorado": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "District of Columbia": {
+      "HoustonRx": "NO",
+      "Promise": "ACTIVE",
+      "West Egg": "NO"
+    },
+    "Florida": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "Georgia": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "Illinois": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "Maryland": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "Michigan": {
+      "HoustonRx": "PENDING",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "New Jersey": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "North Carolina": {
+      "HoustonRx": "NO",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "Ohio": { "HoustonRx": "NO", "Promise": "ACTIVE", "West Egg": "ACTIVE" },
+    "Pennsylvania": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    },
+    "Tennessee": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "NO"
+    },
+    "Texas": { "HoustonRx": "ACTIVE", "Promise": "NO", "West Egg": "ACTIVE" },
+    "Virginia": {
+      "HoustonRx": "PENDING",
+      "Promise": "PENDING",
+      "West Egg": "ACTIVE"
+    },
+    "Washington": {
+      "HoustonRx": "ACTIVE",
+      "Promise": "ACTIVE",
+      "West Egg": "ACTIVE"
+    }
+  },
+  "fees": {
+    "HoustonRx": {
+      "shipping_service": "Overnight",
+      "per_shipment_cents": 2500
+    },
+    "Promise": {
+      "shipping_service": "Express Overnight",
+      "florida_per_shipment_cents": 2500,
+      "other_state_per_shipment_cents": 3000
+    },
+    "West Egg": {
+      "shipping_service": "Overnight cold-chain",
+      "per_vial_per_strength_cents": 3000
+    }
+  },
+  "plans": {
+    "monthly": { "shipments_in_plan": 1, "vials_per_shipment": 1 },
+    "quarter": { "shipments_in_plan": 1, "vials_per_shipment": 3 }
+  }
+}
