@@ -6,11 +6,12 @@ import {
   getCareTeamConfirmationRedirectTarget,
   isCareTeamConfirmationRedirectMessage,
 } from "../client/src/lib/careTeamBookingRedirect";
+import { beforeCareTeamAutomaticCalendar } from "./fixtures/careTeamAutomaticCalendarScope";
 
-const bookingPageSource = metaLeadConversionsHistoricalSource("client/src/pages/CareTeamBooking.tsx", beforeMetaSchedule("client/src/pages/CareTeamBooking.tsx", readFileSync(
+const bookingPageSource = metaLeadConversionsHistoricalSource("client/src/pages/CareTeamBooking.tsx", beforeMetaSchedule("client/src/pages/CareTeamBooking.tsx", beforeCareTeamAutomaticCalendar("client/src/pages/CareTeamBooking.tsx", readFileSync(
   resolve(process.cwd(), "client/src/pages/CareTeamBooking.tsx"),
   "utf8",
-)), s => metaLeadScopeCreateHash("sha256").update(s).digest("hex"), metaLeadConversionsHelperSHA, s => metaLeadScopeGunzipSync(Buffer.from(s, "base64")).toString("utf8"));
+))), s => metaLeadScopeCreateHash("sha256").update(s).digest("hex"), metaLeadConversionsHelperSHA, s => metaLeadScopeGunzipSync(Buffer.from(s, "base64")).toString("utf8"));
 const homepageSource = metaLeadConversionsHistoricalSource("client/src/pages/HomeHrt3.tsx", beforeMetaSchedule("client/src/pages/HomeHrt3.tsx", readFileSync(
   resolve(process.cwd(), "client/src/pages/HomeHrt3.tsx"),
   "utf8",

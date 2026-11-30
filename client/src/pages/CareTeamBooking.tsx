@@ -16,17 +16,83 @@ import {
 
 const LOGO = "/manus-storage/medmethod-logo-navbar_99a2ea82.png";
 
+export const CARE_TEAM_APPOINTMENT_HANDOFF_KEY = "medmethod:care-team-calendar-handoff:v1";
+const CALENDAR_HANDOFF_TTL_MS = 10 * 60_000;
+
+// Current GHL FormCore posts appointment fields in _ud before booking-complete.
+// Do not retain its contact payload; only these validated instants leave this page.
+export function careTeamProviderInstant(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    const [year, month, day, hour, minute] = value.slice(0, 16).split(/[-T:]/).map(Number);
+    const wall = new Date(Date.UTC(year, month - 1, day, hour, minute));
+    if (year < 2000 || year > 9999 || wall.getUTCFullYear() !== year || wall.getUTCMonth() !== month - 1 || wall.getUTCDate() !== day || wall.getUTCHours() !== hour || wall.getUTCMinutes() !== minute) return null;
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? date.getTime() : null;
+  }
+  // FormCore uses dayjs(value).locale(en).format("llll") or the 24-hour
+  // format below, in THIS browser's local zone, not the calendar's selected zone.
+  const match = value.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2})(?: (AM|PM))?$/);
+  if (!match) return null;
+  const [, weekday, monthName, dayText, yearText, hourText, minuteText, meridiem] = match;
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(monthName);
+  const year = Number(yearText), day = Number(dayText), minute = Number(minuteText);
+  let hour = Number(hourText);
+  if (year < 2000 || year > 9999 || minute > 59 || (meridiem ? hour < 1 || hour > 12 : hour > 23)) return null;
+  if (meridiem) hour = hour % 12 + (meridiem === "PM" ? 12 : 0);
+  const date = new Date(year, month, day, hour, minute);
+  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day || date.getHours() !== hour || date.getMinutes() !== minute || ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getDay()] !== weekday) return null;
+  for (const offset of [-120, -60, -30, 30, 60, 120]) {
+    const alternative = new Date(date.getTime() + offset * 60_000);
+    if (alternative.getFullYear() === year && alternative.getMonth() === month && alternative.getDate() === day && alternative.getHours() === hour && alternative.getMinutes() === minute) return null;
+  }
+  return date.getTime();
+}
+
+export function careTeamProviderAppointment(data: unknown): { start: number; end: number } | null {
+  if (!Array.isArray(data) || data.length !== 5 || data[0] !== "set-sticky-contacts" || data[1] !== "_ud" || typeof data[2] !== "string" || data[2].length > 100_000 || typeof data[4] !== "string" || !data[4].trim()) return null;
+  try {
+    const appointment = JSON.parse(data[2])?.appointment;
+    if (!appointment || typeof appointment !== "object" || Array.isArray(appointment)) return null;
+    const start = careTeamProviderInstant(appointment.start_time);
+    if (start === null) return null;
+    const suppliedEnd = appointment.end_time;
+    const end = suppliedEnd == null || suppliedEnd === "" ? start + 15 * 60_000 : careTeamProviderInstant(suppliedEnd);
+    if (end === null || end <= start || end - start > 24 * 60 * 60_000) return null;
+    return { start, end };
+  } catch {
+    return null;
+  }
+}
+
 export default function CareTeamBooking() {
   const calendarRef = useRef<HTMLIFrameElement>(null);
   const bookingCompletedRef = useRef(false);
 
   useEffect(() => {
+    let pendingAppointment: { start: number; end: number; fingerprint: string; receivedAt: number } | null = null;
+    try { window.sessionStorage.removeItem(CARE_TEAM_APPOINTMENT_HANDOFF_KEY); } catch { /* Keep the existing manual fallback. */ }
     const handleCalendarMessage = (event: MessageEvent) => {
       if (event.origin !== CARE_TEAM_CALENDAR_ORIGIN) return;
       if (!calendarRef.current?.contentWindow || event.source !== calendarRef.current.contentWindow) return;
+      if (Array.isArray(event.data) && event.data[0] === "set-sticky-contacts" && event.data[1] === "_ud") {
+        const appointment = careTeamProviderAppointment(event.data);
+        pendingAppointment = appointment ? { ...appointment, fingerprint: event.data[4], receivedAt: Date.now() } : null;
+        return;
+      }
       if (isVerifiedCareTeamBookingSuccess(event, calendarRef.current.contentWindow)) {
         if (bookingCompletedRef.current) return;
         bookingCompletedRef.current = true;
+        try {
+          const completedAt = Date.now();
+          if (pendingAppointment && pendingAppointment.fingerprint === event.data[1].fingerprint && completedAt >= pendingAppointment.receivedAt && completedAt - pendingAppointment.receivedAt <= 2 * 60_000) {
+            window.sessionStorage.setItem(CARE_TEAM_APPOINTMENT_HANDOFF_KEY, JSON.stringify({
+              version: 1, start: pendingAppointment.start, end: pendingAppointment.end,
+              expiresAt: completedAt + CALENDAR_HANDOFF_TTL_MS,
+            }));
+          }
+        } catch { /* Calendar prefill must never prevent booking confirmation. */ }
+        pendingAppointment = null;
         armExternalMetaLead(CARE_TEAM_BOOKING_CONFIRMATION_PATH);
         window.location.assign(CARE_TEAM_BOOKING_CONFIRMATION_PATH);
         return;
@@ -52,7 +118,7 @@ export default function CareTeamBooking() {
       document.body.appendChild(script);
     }
 
-    return () => window.removeEventListener("message", handleCalendarMessage);
+    return () => { pendingAppointment = null; window.removeEventListener("message", handleCalendarMessage); };
   }, []);
 
   return (

@@ -6,8 +6,28 @@ const CARE_TEAM_DISCOVERY_CALL_CONVERSION_STORAGE_KEY =
   "medmethod:care-team-discovery-call-conversion-fired";
 let careTeamDiscoveryCallConversionTracked = false;
 
-// Page-local calendar exports use only a time entered from the visitor's confirmation.
-// The existing booking redirect does not pass appointment details to this page.
+const CARE_TEAM_APPOINTMENT_HANDOFF_KEY = "medmethod:care-team-calendar-handoff:v1";
+
+export function careTeamReadAppointmentHandoff(storage: Pick<Storage, "getItem">, now = Date.now()): { start: number; end: number } | null {
+  try {
+    const raw = storage.getItem(CARE_TEAM_APPOINTMENT_HANDOFF_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    if (!value || value.version !== 1 || !Number.isSafeInteger(value.start) || !Number.isSafeInteger(value.end) || !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= now || value.expiresAt - now > 10 * 60_000 || value.end <= value.start || value.end - value.start > 24 * 60 * 60_000) return null;
+    if (!Number.isFinite(new Date(value.start).getTime()) || !Number.isFinite(new Date(value.end).getTime())) return null;
+    return { start: value.start, end: value.end };
+  } catch {
+    return null;
+  }
+}
+
+export function careTeamLocalCalendarTime(start: number): string {
+  const date = new Date(start);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// Manual-entry validation remains unchanged when no verified handoff is available.
 export function careTeamCalendarStart(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
   const [year, month, day, hour, minute] = value.split(/[-T:]/).map(Number);
@@ -27,8 +47,7 @@ function careTeamCalendarStamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
-export function careTeamGoogleCalendarUrl(start: Date): string {
-  const end = new Date(start.getTime() + 15 * 60_000);
+export function careTeamGoogleCalendarUrl(start: Date, end = new Date(start.getTime() + 15 * 60_000)): string {
   const parameters = new URLSearchParams({
     action: "TEMPLATE",
     text: "MedMethod Direct Discovery Call",
@@ -37,12 +56,12 @@ export function careTeamGoogleCalendarUrl(start: Date): string {
   return `https://calendar.google.com/calendar/render?${parameters.toString()}`;
 }
 
-export function careTeamCalendarFile(start: Date, generatedAt = new Date()): string {
+export function careTeamCalendarFile(start: Date, generatedAt = new Date(), end = new Date(start.getTime() + 15 * 60_000)): string {
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MedMethod Direct//Discovery Call//EN", "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT", `UID:discovery-call-${careTeamCalendarStamp(start)}@medmethoddirect.com`,
     `DTSTAMP:${careTeamCalendarStamp(generatedAt)}`, `DTSTART:${careTeamCalendarStamp(start)}`,
-    `DTEND:${careTeamCalendarStamp(new Date(start.getTime() + 15 * 60_000))}`,
+    `DTEND:${careTeamCalendarStamp(end)}`,
     "SUMMARY:MedMethod Direct Discovery Call", "CLASS:PRIVATE", "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n");
 }
@@ -53,10 +72,18 @@ export function careTeamCalendarFile(start: Date, generatedAt = new Date()): str
  * is refreshed during a single browser session.
  */
 export default function CareTeamBookingConfirmed() {
-  const [calendarTime, setCalendarTime] = useState("");
+  const [automaticAppointment] = useState(() => {
+    try { return careTeamReadAppointmentHandoff(window.sessionStorage); } catch { return null; }
+  });
+  const [calendarTime, setCalendarTime] = useState(() => automaticAppointment ? careTeamLocalCalendarTime(automaticAppointment.start) : "");
+  const [calendarEdited, setCalendarEdited] = useState(false);
   const [calendarError, setCalendarError] = useState("");
   const [calendarNotice, setCalendarNotice] = useState("");
   const [deviceTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "your device's local time zone");
+
+  useEffect(() => {
+    try { window.sessionStorage.removeItem(CARE_TEAM_APPOINTMENT_HANDOFF_KEY); } catch { /* The manual fallback remains available. */ }
+  }, []);
 
   useEffect(() => {
     if (careTeamDiscoveryCallConversionTracked) return;
@@ -79,7 +106,8 @@ export default function CareTeamBookingConfirmed() {
   }, []);
 
   const addToCalendar = (provider: "google" | "apple") => {
-    const start = careTeamCalendarStart(calendarTime);
+    const useAutomatic = !!automaticAppointment && !calendarEdited;
+    const start = useAutomatic ? new Date(automaticAppointment.start) : careTeamCalendarStart(calendarTime);
     setCalendarNotice("");
     if (!start) {
       setCalendarError(calendarTime ? "Check the date and time from your confirmation. If the time falls during a daylight-saving clock change, add the appointment directly in your calendar using the time zone shown in your confirmation." : "Enter the appointment date and time from your confirmation text first.");
@@ -87,12 +115,13 @@ export default function CareTeamBookingConfirmed() {
       return;
     }
     setCalendarError("");
+    const end = useAutomatic ? new Date(automaticAppointment.end) : new Date(start.getTime() + 15 * 60_000);
     if (provider === "google") {
-      window.open(careTeamGoogleCalendarUrl(start), "_blank", "noopener,noreferrer");
+      window.open(careTeamGoogleCalendarUrl(start, end), "_blank", "noopener,noreferrer");
       setCalendarNotice("Your Google Calendar draft opens in a new tab. Review the time and save it there.");
       return;
     }
-    const url = URL.createObjectURL(new Blob([careTeamCalendarFile(start)], { type: "text/calendar;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([careTeamCalendarFile(start, new Date(), end)], { type: "text/calendar;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = "medmethod-direct-discovery-call.ics";
@@ -193,7 +222,7 @@ export default function CareTeamBookingConfirmed() {
 
             <section data-care-team-calendar-reminder className="mx-auto mt-6 max-w-xl" aria-label="Add your discovery call to your calendar">
               <p className="text-sm leading-6 text-[#655461]">
-                Your appointment date and time aren&apos;t passed to this page. Enter them from your confirmation text to create a 15-minute calendar event.
+                {automaticAppointment ? "Your appointment time is filled in below. Review it before adding the event to your calendar." : <>Your appointment date and time aren&apos;t passed to this page. Enter them from your confirmation text to create a 15-minute calendar event.</>}
               </p>
               <div className="mt-4 text-left" data-hj-suppress data-cs-mask>
                 <label htmlFor="care-team-calendar-time" className="block text-sm font-bold text-[#7A1E7E]">Appointment date and time</label>
@@ -202,7 +231,7 @@ export default function CareTeamBookingConfirmed() {
                   type="datetime-local"
                   step="60"
                   value={calendarTime}
-                  onChange={(event) => { setCalendarTime(event.target.value); setCalendarError(""); setCalendarNotice(""); }}
+                  onChange={(event) => { setCalendarTime(event.target.value); setCalendarEdited(true); setCalendarError(""); setCalendarNotice(""); }}
                   aria-invalid={!!calendarError}
                   aria-describedby="care-team-calendar-zone care-team-calendar-error"
                   className="mt-2 block min-h-12 w-full min-w-0 rounded-xl border border-[#c7afc8] bg-white px-3 py-3 text-sm text-[#35152f] focus:outline-none focus:ring-2 focus:ring-[#7A1E7E]"

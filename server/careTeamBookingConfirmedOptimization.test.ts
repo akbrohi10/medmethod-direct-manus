@@ -14,11 +14,11 @@ afterEach(() => { if (originalZone === undefined) delete process.env.TZ; else pr
 const utcStart = () => new Date("2026-12-08T14:30:00Z");
 
 describe("care-team confirmation optimization only", () => {
-  it("allows only the approved confirmation page to change in production", () => {
-    const changed = execFileSync("git", ["diff", "--name-only", "3a1a4d23", "--", "client", "server", "shared", "drizzle"], { cwd: root, encoding: "utf8" }).split("\n");
+  it("allows only the approved two-page calendar handoff follow-up in production", () => {
+    const changed = execFileSync("git", ["diff", "--name-only", "8f57272b", "--", "client", "server", "shared", "drizzle"], { cwd: root, encoding: "utf8" }).split("\n");
     const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard", "--", "client", "server", "shared", "drizzle"], { cwd: root, encoding: "utf8" }).split("\n");
-    expect([...changed, ...untracked].filter(path => path && !path.endsWith(".test.ts") && !path.endsWith("Baseline.ts") && !path.startsWith("server/fixtures/"))).toEqual([pagePath]);
-    for (const path of ["client/src/pages/Masterclass3.tsx", "client/src/pages/Masterclass4.tsx", "client/src/pages/CareTeamBooking.tsx", "client/src/lib/careTeamBookingRedirect.ts", "client/src/lib/metaLeadProviderSuccess.ts", "client/src/App.tsx", "client/src/index.css", "client/index.html", "server/careTeamConfirmationPrivacy.ts", "server/crawlerMiddleware.ts"]) expect(read(path)).toBe(old(path));
+    expect([...changed, ...untracked].filter(path => path && !path.endsWith(".test.ts") && !path.endsWith("Baseline.ts") && !path.startsWith("server/fixtures/"))).toEqual(["client/src/pages/CareTeamBooking.tsx", pagePath]);
+    for (const path of ["client/src/pages/Masterclass3.tsx", "client/src/pages/Masterclass4.tsx", "client/src/lib/careTeamBookingRedirect.ts", "client/src/lib/metaLeadProviderSuccess.ts", "client/src/App.tsx", "client/src/index.css", "client/index.html", "server/careTeamConfirmationPrivacy.ts", "server/crawlerMiddleware.ts"]) expect(read(path)).toBe(old(path));
   });
   it("preserves every required line and the existing read-more and phone destinations", () => {
     for (const text of ["Your Free 15-Minute Call Is Scheduled.", "What to expect", "A Care Team member can answer general questions about the MedMethod Direct program, scheduling, and whether it may be a good fit.", "This free call provides general information only. It does not provide medical advice, diagnosis, or treatment recommendations.", "Please refer to your appointment confirmation for the scheduled date, time, and call details.", "Read More About Dr. Jumana Al-Deek", "Questions? Call us at", "(888) 362-7011"]) {
@@ -55,12 +55,12 @@ describe("care-team confirmation optimization only", () => {
     expect(page).not.toMatch(/autoplay|autoPlay|enablejsapi/);
   });
   it("leaves the original guarded tracking effect byte-identical and adds no tracking calls", () => {
-    const effect = (s: string) => s.slice(s.indexOf("  useEffect(() => {"), s.indexOf("  }, []);", s.indexOf("  useEffect(() => {")) + "  }, []);".length);
+    const effect = (s: string) => { const start = s.indexOf("  useEffect(() => {\n    if (careTeamDiscoveryCallConversionTracked)"); return s.slice(start, s.indexOf("  }, []);", start) + "  }, []);".length); };
     expect(effect(page)).toBe(effect(old(pagePath)));
     expect(page).not.toMatch(/fbq\(|hj\(|gtag\(|identify\(|fetch\(/);
     expect(page.match(/dataLayer\?\.push/g)).toHaveLength(1);
   });
-  it("does not infer appointment details from query, hash, storage or the provider fingerprint", () => {
+  it("preserves the manual fallback and avoids appointment details in queries, hashes or provider identifiers", () => {
     expect(page).toContain('useState("")');
     expect(page).toContain("Your appointment date and time aren&apos;t passed to this page.");
     expect(page).toContain("Intl.DateTimeFormat().resolvedOptions().timeZone");
