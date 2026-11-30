@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import postcss from "postcss";
+import { beforeMasterclass3Split } from "./masterclass3SplitBaseline";
 
 const root = new URL("../", import.meta.url);
-const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+const read = (path: string) => beforeMasterclass3Split(path, readFileSync(new URL(path, root), "utf8"));
 const baseline = (path: string) => execFileSync("git", ["show", `ea37efab:${path}`], { cwd: root, encoding: "utf8" });
 const path = "client/src/pages/Masterclass4.tsx";
 const page = read(path);

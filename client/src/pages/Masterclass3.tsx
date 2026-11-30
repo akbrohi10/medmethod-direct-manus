@@ -7,6 +7,29 @@ import { Check, ShieldCheck, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createMasterclass3VideoTracker, loadMasterclass3YouTubeAPI, type Masterclass3YouTubePlayer } from "@/lib/masterclass3VideoTracking";
 
+// BEGIN MASTERCLASS3 SPLIT
+// This lazy page module runs before its content renders; no other route assigns a bucket.
+const masterclass3SplitRedirecting = (() => {
+  if (typeof window === "undefined" || window.location.pathname !== "/masterclass3") return false;
+  try {
+    if (new URLSearchParams(window.location.search).getAll("split").includes("off")) return false;
+    let bucket = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("mc_split="))?.slice("mc_split=".length);
+    if (bucket !== "a" && bucket !== "b") {
+      bucket = Math.random() < 0.5 ? "a" : "b";
+      document.cookie = `mc_split=${bucket}; Path=/; Max-Age=${30 * 24 * 60 * 60}; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
+    }
+    if (bucket === "b") {
+      // Do not parse/reserialize attribution: keep its original ordering and encoding.
+      window.location.replace("/masterclass4" + window.location.search + window.location.hash);
+      return true;
+    }
+  } catch {
+    // Cookie restrictions or unavailable browser APIs must not break the landing page.
+  }
+  return false;
+})();
+// END MASTERCLASS3 SPLIT
+
 const LOGO = "/manus-storage/medmethod-logo-navbar_99a2ea82.png";
 const MASTERCLASS_YOUTUBE_ID = "UNYMLkd61z8";
 
@@ -171,6 +194,7 @@ export default function Masterclass3() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
+    if (masterclass3SplitRedirecting) return;
     let cancelled = false;
     let player: Masterclass3YouTubePlayer | undefined;
     const tracker = createMasterclass3VideoTracker();
@@ -197,6 +221,8 @@ export default function Masterclass3() {
       block: "start",
     });
   };
+
+  if (masterclass3SplitRedirecting) return null;
 
   return (
     <main className="min-h-screen bg-[#f7f3f5] text-[#25212a]" style={{ fontFamily: "Montserrat, sans-serif" }}>

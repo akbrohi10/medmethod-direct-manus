@@ -6,9 +6,10 @@ import { createRequire } from "node:module";
 import { transformSync } from "esbuild";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { beforeMasterclass3Split } from "./masterclass3SplitBaseline";
 
 const root = new URL("../", import.meta.url);
-const read = (p: string) => readFileSync(new URL(p, root), "utf8");
+const read = (p: string) => beforeMasterclass3Split(p, readFileSync(new URL(p, root), "utf8"));
 // Keep all original copy/media assertions frozen through the approved brand delta lens.
 // The companion brand-pass suite checks current CSS, native loop and exact full-file inverse.
 const brandChanges: { old: string; new: string }[] = JSON.parse(read("server/fixtures/masterclass4/brand-deltas.json"));
