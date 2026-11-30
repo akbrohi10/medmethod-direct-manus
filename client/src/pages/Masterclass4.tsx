@@ -9,7 +9,7 @@ import { createMasterclass4VideoTracker } from "@/lib/masterclass4VideoTracking"
 
 const LOGO = "/manus-storage/medmethod-logo-navbar_99a2ea82.png";
 const MASTERCLASS_YOUTUBE_ID = "UNYMLkd61z8";
-const HERO_VIDEO_URL = "/manus-storage/public/dr-al-deek-hero_f3d8fec2.mp4";
+const HERO_VIDEO_URL = "/manus-storage/public/dr-al-deek-hero-wide_a37482b2.mp4";
 
 const learningChecklist = [
   {

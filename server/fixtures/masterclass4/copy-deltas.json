@@ -9,7 +9,7 @@
   },
   {
     "old": "const MASTERCLASS_YOUTUBE_ID = \"UNYMLkd61z8\";",
-    "new": "const MASTERCLASS_YOUTUBE_ID = \"UNYMLkd61z8\";\nconst HERO_VIDEO_URL = \"/manus-storage/public/dr-al-deek-hero_f3d8fec2.mp4\";"
+    "new": "const MASTERCLASS_YOUTUBE_ID = \"UNYMLkd61z8\";\nconst HERO_VIDEO_URL = \"/manus-storage/public/dr-al-deek-hero-wide_a37482b2.mp4\";"
   },
   {
     "old": "// Keep this in sync with the original What You\u2019ll Learn checklist on /live-webinar2.\nconst learningChecklist = [\n  {\n    title: \"Why You Can\u2019t Lose Weight Like You Used To\",\n    body: \"What changes in your 30s, 40s & 50s\u2014and why.\",\n  },\n  {\n    title: \"Is It Perimenopause or Menopause?\",\n    body: \"The signs and symptoms your body may be trying to tell you.\",\n  },\n  {\n    title: \"Hot Flashes, Poor Sleep, Mood Changes & Low Energy\",\n    body: \"Understand what may actually be happening with your hormones.\",\n  },\n  {\n    title: \"The Truth About Hormone Therapy\",\n    body: \"What every woman should know about her options.\",\n  },\n  {\n    title: \"GLP-1s & Medical Weight Loss\",\n    body: \"When they may help\u2014and what proper treatment should look like.\",\n  },\n  {\n    title: \"What to Ask Your Doctor\",\n    body: \"Know your options and become a better advocate for your health.\",\n  },\n  {\n    title: \"LIVE Q&A Replay with Dr. Jumana Al-Deek\",\n    body: \"Watch people like you get answers from a menopause & medical weight loss specialist.\",\n  },\n];\n",

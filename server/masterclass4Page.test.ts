@@ -79,9 +79,20 @@ describe("Masterclass4 — actual V3 copy plus only six approved changes", () =>
     const hero = slice(page, "            <video", "          </div>");
     expect(hero).toContain("src={HERO_VIDEO_URL}");
     for (const prop of ["autoPlay", "muted", "playsInline", "controls", "loop={false}", 'preload="auto"', "object-contain"]) expect(hero).toContain(prop);
-    expect(page).toContain('const HERO_VIDEO_URL = "/manus-storage/public/dr-al-deek-hero_f3d8fec2.mp4";');
+    expect(page).toContain('const HERO_VIDEO_URL = "/manus-storage/public/dr-al-deek-hero-wide_a37482b2.mp4";');
     expect(page).not.toMatch(/muse\.ai|video3-web|new api\.Player|loadMasterclass3YouTubeAPI|createMasterclass3VideoTracker/);
     expect(page.match(/<video\b/g)).toHaveLength(1);
+  });
+
+  it("changes only the hero source from the saved V4 checkpoint, preserving every other byte", () => {
+    const oldURL = "/manus-storage/public/dr-al-deek-hero_f3d8fec2.mp4";
+    const newURL = "/manus-storage/public/dr-al-deek-hero-wide_a37482b2.mp4";
+    const baseline = (path: string) => execFileSync("git", ["show", `d898dd8f:${path}`], { cwd: root, encoding: "utf8" });
+    expect(page.split(newURL)).toHaveLength(2);
+    expect(page).not.toContain(oldURL);
+    expect(page.replace(newURL, oldURL)).toBe(baseline("client/src/pages/Masterclass4.tsx"));
+    expect(read("server/fixtures/masterclass4/copy-deltas.json").replace(newURL, oldURL)).toBe(baseline("server/fixtures/masterclass4/copy-deltas.json"));
+    for (const path of ["client/src/lib/masterclass4VideoTracking.ts", "client/src/App.tsx"]) expect(read(path)).toBe(baseline(path));
   });
 
   it("keeps the primary first and filled, with the exact new label and destination", () => {
