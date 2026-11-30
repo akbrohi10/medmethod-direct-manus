@@ -394,7 +394,14 @@ function fixture(options: FixtureOptions = {}) {
   const assertNoForbiddenAccess = () => {
     for (const [key, access] of forbidden)
       expect(access, key).not.toHaveBeenCalled();
-    expect(uxaWrite).not.toHaveBeenCalled();
+    if (loaderScripts().length) {
+      expect(uxaWrite).toHaveBeenCalledOnce();
+      const commands = uxaWrite.mock.calls[0][0] as unknown[][];
+      expect(commands).toHaveLength(1);
+      expect(commands[0]).toHaveLength(2);
+      expect(commands[0][0]).toBe("afterPageView");
+      expect(typeof commands[0][1]).toBe("function");
+    } else expect(uxaWrite).not.toHaveBeenCalled();
   };
   const assertNoTracker = () => {
     expect(loaderScripts()).toEqual([]);
@@ -1156,7 +1163,7 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
     h.assertNoForbiddenAccess();
   });
 
-  it("waits for one-app shared-queue push activation without scriptLoaded and delivers the QA marker first exactly once", async () => {
+  it("waits for both one-app pageview and shared-queue activation and delivers the QA marker first exactly once", async () => {
     const h = fixture();
     for (const name of NEUTRAL_NAMES.slice(0, 20)) h.emit({ event: name });
     h.ready();
@@ -1177,6 +1184,9 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
     const vendorPush = vi.fn((call: unknown[]) => 1);
     queue.push = vendorPush;
     h.advance(100);
+    expect(vendorPush).not.toHaveBeenCalled();
+    h.context._uxa[0][1]();
+    h.advance(100);
     expect(h.tracker().q).toBe(queue);
     expect(h.tracker().scriptLoaded).toBeUndefined();
     expect(vendorPush.mock.calls.map(([call]) => Array.from(call))).toEqual(
@@ -1195,6 +1205,31 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
       ...TRACKER_NAMES.map(name => ["event", name]),
       ["event", "payment_success"],
     ]);
+    h.assertNoForbiddenAccess();
+  });
+
+  it("holds events when the pageview callback arrives before hj activation and ignores all callback context", async () => {
+    const h = fixture();
+    h.emit({ event: "lp_viewed" });
+    h.ready();
+    await flushAuthorization();
+    const contextAccess = vi.fn(() => {
+      throw new Error("Readiness must not inspect vendor identifiers or properties");
+    });
+    const privateContext = new Proxy({}, { get: contextAccess, ownKeys: contextAccess });
+    h.context._uxa[0][1](privateContext);
+    h.advance(100);
+    expect(h.calls()).toEqual([]);
+    const vendorPush = vi.fn((call: unknown[]) => 1);
+    h.tracker().q.push = vendorPush;
+    h.advance(100);
+    expect(vendorPush.mock.calls.map(([call]) => Array.from(call))).toEqual([
+      ["event", "qa_masking_test"], ["event", "lp_viewed"],
+    ]);
+    h.context._uxa[0][1](privateContext);
+    h.advance(1_000);
+    expect(vendorPush).toHaveBeenCalledTimes(2);
+    expect(contextAccess).not.toHaveBeenCalled();
     h.assertNoForbiddenAccess();
   });
 
@@ -1220,6 +1255,7 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
       }
       const vendorPush = vi.fn();
       queue.push = vendorPush;
+      h.context._uxa[0][1]();
       poll.callback();
       tracker("event", "qa_masking_test");
       h.emit({ event: "payment_success" });

@@ -6,6 +6,7 @@
   "use strict";
   if (window.MmdTirzepatideLpHotjarTest) return;
   var authorized = false, ready = false, started = false, deadline = 0, phase = "off";
+  var migratedPageReady = false;
   var timer = null, readyTimer = null, observer = null, queue = [];
   var allowed = ["lp_viewed", "screen_plan", "screen_checkout", "screen_consents", "screen_signature", "screen_next_steps",
     "lp_cta_clicked", "form_started", "form_back", "form_validation_error", "plan_selected", "payment_started", "payment_success",
@@ -26,9 +27,9 @@
     window.location.replace("/Tirzepatide-LP?prefill=demo");
   }
   function trackerReady() {
-    // Legacy sets scriptLoaded; one-app activates the shared queue's push method.
+    // One-app activates hj.q before collection is ready: wait for its pageview too.
     return typeof window.hj === "function" && (window.hj.scriptLoaded === true ||
-      (Array.isArray(window.hj.q) && window.hj.q.push !== Array.prototype.push));
+      (migratedPageReady && Array.isArray(window.hj.q) && window.hj.q.push !== Array.prototype.push));
   }
   function send(name) {
     if (!active() || !started || typeof window.hj !== "function") return;
@@ -103,6 +104,10 @@
       get: function () { return guardedHj; }, set: function (fn) { guardedHj = guardHj(fn); }});
     window.hj.q = [];
     window._hjSettings = {hjid: 6736717, hjsv: 6};
+    // Local readiness callback only: ignore its context and never duplicate events.
+    window._uxa = [["afterPageView", function () {
+      if (active() && started) migratedPageReady = true;
+    }]];
     var script = document.createElement("script"); script.id = "mmd-tirz-hotjar-qa-loader";
     script.async = true; script.src = "https://static.hotjar.com/c/hotjar-6736717.js?sv=6";
     script.addEventListener("error", function () { if (active()) phase = "load_failed"; });

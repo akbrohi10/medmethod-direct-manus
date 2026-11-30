@@ -28,13 +28,19 @@ Both `data-hj-suppress` and `data-cs-mask` cover the whole funnel, individual sc
 
 Normal card fields remain existing PayPal Advanced Card Fields. Their parents are masked; no recording-allow or unmask exception and no application-owned card input was introduced. With ordinary capture OFF, they remain unrecorded. Controlled QA instead uses the masked dummy display and loads no provider fields.
 
-Legacy Hotjar suppression is not a verified guarantee that selected-state styling or click locations disappear. Contentsquare full masking removes a marked element’s content/children while preserving some root attributes/styles. This is why masks include whole answer parents and the entire funnel. Root masking alone is not approval for clinical recording. [1] [2]
+The current Contentsquare documentation confirms the exact attribute is **`data-cs-mask`**. A marked element's text and all children are removed in the browser before collection, leaving a dimensioned empty placeholder. Its root `value`, `checked`, `src`, `data` and `alt` are removed. Replay interactions targeting removed descendants are not collected, but analytics clicks used for heatmaps/Zoning can still be collected. Some generic root attributes remain; sensitive values must not be put in IDs, classes or other attributes. This is why masks include whole answer parents and the entire funnel. [2]
+
+The official migration FAQ explicitly says existing `data-hj-suppress` settings automatically apply to the Contentsquare project. The actual migrated release also lists both `[data-cs-mask]` and `[data-hj-suppress]` as full-masking selectors. Both attributes remain on the sensitive containers and controls; generated or displayed leaves inherit fully masked parents. No mask-removal exceptions were added. Contentsquare does not allow keystroke capture to be enabled. These vendor semantics plus inspected request payloads are not a substitute for the owner's replay review or approval for real clinical recording. [1] [2] [6]
 
 ## Fixed events and the separate recorder
 
 `tirzepatide-lp-neutral-events.js` remains unchanged and local-only. Its frozen notification detail is `{event: "fixed_name"}`. It never calls `hj`, `_uxa`, identify, a data layer, storage or a network API, even if a tracker is present. Its immutable status remains `{siteId:6736717, recording:false, forwarding:false}`. There is no local helper switch for activation.
 
-`tirzepatide-lp-hotjar-test.js` is separate. It requires server authorization, simulated-demo readiness, exact dummy identity, the initially masked funnel and a cleaned URL. It refuses a pre-existing tracker and loads existing site 6736717 once. It forwards only the 40 fixed neutral names plus **`qa_masking_test`**, with exactly two API arguments and no properties. An event-only API guard blocks non-event calls, including the migrated vendor’s automatic replay-link identity call and API replacements. Startup events wait for legacy or migrated queue activation so the QA tag is not lost during initialization. [3]
+`tirzepatide-lp-hotjar-test.js` is separate. It requires server authorization, simulated-demo readiness, exact dummy identity, the initially masked funnel and a cleaned URL. It refuses a pre-existing tracker and loads existing site 6736717 once. It forwards only the 40 fixed neutral names plus **`qa_masking_test`**, with exactly two API arguments and no properties. An event-only API guard blocks non-event calls, including the migrated vendor’s automatic replay-link identity call and API replacements. [3]
+
+The event transport stays **`hj('event', fixedName)`**, which the migrated tag bridges to its external-event collector. No event is also sent through `_uxa`. The native Contentsquare event command is `trackPageEvent`, not `addEvent`; its documentation limits collection to the first 40 page events per pageview. The standard dummy path is below that limit; excessive repeated navigation may reach vendor limits. No artificial pageviews, identifiers or alternate tags were added. [7] [8]
+
+A repeat runtime run exposed a startup race: the migrated `hj.q.push` activates before collection can retain the first events. The small refinement queues Contentsquare's documented **`afterPageView`** callback before the same loader, then requires both that callback and migrated queue activation before forwarding. The callback ignores its entire vendor context: no session key, properties or other identifiers are read, saved or forwarded. Legacy `hj.scriptLoaded === true` readiness remains supported. The local readiness command is not an additional event send or tracker. End/expiry also prevent a late callback from releasing events. [8]
 
 Phase 1 stable markers `screen_step_01`–`screen_step_14` map to goal, biological sex, pregnancy/breastfeeding, measurements/BMI, goal weight, conditions, surgery, GLP-1 history, state, name, email, phone, DOB and medication preference. Phase 2 `screen_step_15`–`screen_step_24` map to introduction, medications, allergies, gastrointestinal history, kidney history, eye history, weight-loss surgery, pregnancy plans, flagged details and optional notes. These descriptions are guide text only, never event payloads. Conditional screens emit only when visited, using their stable ID.
 
@@ -64,13 +70,33 @@ Three script downloads and the settings response were HTTP 200. The pageview and
 
 Both capabilities and the tested dummy email, name/signature, DOB, contact/address and medication strings were absent from inspected tracker URLs, referrers and bodies. The automatic `contentsquare_replay_link` user attribute was absent after the event-only guard. End test returned to a fresh ordinary demo with no `hj` and capture OFF. Actual normal, open-demo and signed-demo documents made no tracker/provider request; six invalid/conflicting QA combinations returned 403. No real charge, booking, clinical webhook or marketing send occurred.
 
-These requests are **not events-only**. Recording also carries public page markup/CSS, the clean URL/title, viewport/device timing, vendor session IDs and interaction/focus metadata. The inspected DOM omitted the whole funnel’s children, but this does not prove that every interaction selector or inferred choice is concealed in the replay interface. The owner’s actual recording review is still required; no dashboard login, recording screenshot or masking approval is claimed. Look in the current **Contentsquare Session Replay/Recordings** interface if the legacy Hotjar dashboard has no session, and filter by `qa_masking_test`.
+These requests are **not events-only**. Recording also carries public page markup/CSS, the clean URL/title, viewport/device timing, vendor session IDs and interaction/focus metadata. The inspected DOM omitted the whole funnel’s children, but this does not prove that every interaction selector or inferred choice is concealed in the replay interface. The owner’s actual recording review is still required; no dashboard login, recording screenshot or masking approval is claimed. The owner confirms sessions belong to **Contentsquare → MedMethod Direct → Replays**, project **1125048**, tag **`dc18ea178ab55`**. Filter the controlled session by `qa_masking_test`. Replay availability also depends on the project's replay allowance; analytics acceptance alone does not guarantee a dashboard replay. [6]
 
 One eval attempt stayed blocked by CSP. Recording uploads and the dummy flow worked without allowing eval; there were no application page errors. The code has no switch to enable recording for real visitors. That remains a separate owner decision after review.
 
+## Contentsquare confirmation and startup refinement — November 30, 2026
+
+The post-refinement 390×844 dummy walkthrough completed 28 applicable screens. It made **12 tracker requests**, with exactly one original `hotjar-6736717.js` loader and one vendor-loaded `dc18ea178ab55.js` bootstrap, followed by migrated release **15.285.0**. Every Contentsquare collection POST carried project **1125048**. There is no separate Contentsquare installation or duplicate event transport. The original code reuse is also documented in the official migration FAQ. [4] [6]
+
+All **34 neutral names used by this run** appeared once in decoded outgoing requests. `qa_masking_test` was first. The observed sequence was:
+
+```text
+qa_masking_test → lp_viewed → form_started
+screen_step_01 through screen_step_14
+screen_plan → screen_checkout → payment_started → payment_success
+screen_step_15 through screen_step_22 → screen_step_24
+screen_consents → screen_signature → form_submitted → screen_next_steps
+```
+
+The conditional flagged-detail screen was not applicable, so `screen_step_23` did not fire. Other actions fire only when actually performed. Every custom event object had only a fixed `name`, vendor event `type` and timestamp; no event properties or user attributes were added. This verifies the `hj` bridge at request level, not dashboard rendering or every unvisited branch. Final exit beacons were inspected, but not every exit response was awaited.
+
+The initial replay upload again retained the dual-masked `#funnel` root with dimension-only style and **no children, shadow root, controls or patient content**. Gzip, base64-gzip and plain JSON were decoded. Tested dummy identity/contact/DOB/address/medication/signature strings, both private capabilities and the automatic replay-link user attribute were absent from inspected tracker requests. No PayPal, Keragon, GHL, Spruce, Meta or other clinical/marketing request occurred. End returned to ordinary demo OFF. The owner must still review the actual replay and its interaction display before any real-visitor activation.
+
+The refinement changes only recorder readiness and its eight-character cache key. All **1,088 focused tests across 23 files**, TypeScript, production build, whitespace and source/built-asset parity passed. The standalone HTML is byte-identical to checkpoint `2cb1850e` except that script cache key; CSS and all 14 embedded images remain unchanged. Existing normal, open-demo, signed-demo and conflicting-link gates remain intact. The guide and append-only task log record this verification; no other page, payment, clinical integration, secret or dashboard setting changed. **Checkpoint only; no publication.**
+
 ## Regression checks and prior OFF-state QA
 
-All **1,087 focused tests across 23 files**, whole-project TypeScript, production build, source/bundle cache-version parity and whitespace checks passed. CSS and all **14 embedded media assets** are byte-identical to privacy checkpoint `d08aa5f1`. Only controlled-QA notices and read-only behavior change in that document; ordinary design/flow and all other pages remain unchanged. The final 1440×900 compact notice/read-only/End-OFF check also passed with no application errors or horizontal overflow. No full historical-site suite claim is made.
+At prior controlled-test checkpoint `2cb1850e`, all **1,087 focused tests across 23 files**, whole-project TypeScript, production build, source/bundle cache-version parity and whitespace checks passed. CSS and all **14 embedded media assets** were byte-identical to privacy checkpoint `d08aa5f1`. Only controlled-QA notices and read-only behavior changed in that document; ordinary design/flow and all other pages remained unchanged. The final 1440×900 compact notice/read-only/End-OFF check also passed with no application errors or horizontal overflow. No full historical-site suite claim is made.
 
 The preceding privacy checkpoint passed 971 focused tests across 20 files. Actual 390×844 open and 1440×900 signed dummy runs completed 28 screens, checked 148 masked nodes and exercised Back, validation, plan changes and unserved shipping with zero provider, clinical, advertising or tracker requests. A separate empty-field normal-page check initialized three visible secure PayPal fields in the existing Live mode, without card entry or any order/capture. Those prior screenshots were interface QA, not recordings. These historical results are not substituted for the controlled recording review.
 
@@ -81,3 +107,6 @@ The preceding privacy checkpoint passed 971 focused tests across 20 files. Actua
 [3]: https://help.hotjar.com/hc/en-us/articles/4405109971095-Events-API-Reference "Hotjar Events API reference"
 [4]: https://static.hotjar.com/c/hotjar-6736717.js?sv=6 "Current owner-confirmed property tracking loader"
 [5]: https://help.hotjar.com/hc/en-us/articles/115011640307-Content-Security-Policies "Hotjar Content Security Policy requirements"
+[6]: https://help.hotjar.com/hc/en-us/articles/46691014447761-Moving-from-Hotjar-to-Contentsquare-FAQs "Official Hotjar to Contentsquare migration FAQ"
+[7]: https://docs.contentsquare.com/en/web/custom-page-events/ "Contentsquare custom page events and collection limits"
+[8]: https://docs.contentsquare.com/en/web/command-reference/ "Contentsquare Tag API and afterPageView callback"
