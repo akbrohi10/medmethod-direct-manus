@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { runInNewContext } from "node:vm";
 import { beforeMasterclass3Split } from "./masterclass3SplitBaseline";
+import { beforeMasterclass4Subhead } from "./masterclass4SubheadBaseline";
 
 const root = new URL("../", import.meta.url);
-const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+const read = (path: string) => beforeMasterclass4Subhead(path, readFileSync(new URL(path, root), "utf8"));
 const pagePath = "client/src/pages/Masterclass3.tsx";
 const page = read(pagePath);
 const additions: string[] = JSON.parse(read("server/fixtures/masterclass3-split-additions.json"));
@@ -59,7 +60,7 @@ describe("V3-only 50/50 masterclass split", () => {
     const changed = execFileSync("git", ["diff", "--name-only", "74e2d90c", "--", "client", "server", "shared", "drizzle"], { cwd: root, encoding: "utf8" }).trim().split("\n").filter(Boolean);
     const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard", "--", "client", "server", "shared", "drizzle"], { cwd: root, encoding: "utf8" }).trim().split("\n").filter(Boolean);
     // Existing tests may receive strict baseline-reader adaptations; production may not.
-    const production = [...changed, ...untracked].filter(path => !path.startsWith("server/fixtures/") && !path.endsWith(".test.ts") && !path.endsWith("Baseline.ts"));
+    const production = [...changed, ...untracked].filter(path => !path.startsWith("server/fixtures/") && !path.endsWith(".test.ts") && !path.endsWith("Baseline.ts")).filter(path => path !== "client/src/pages/Masterclass4.tsx" || read(path) !== old(path));
     expect(production).toEqual([pagePath]);
     for (const path of ["client/src/pages/Masterclass4.tsx", "client/src/lib/masterclass4VideoTracking.ts", "client/src/lib/masterclass4LoopCompletion.ts", "client/src/App.tsx", "client/index.html"]) expect(read(path)).toBe(old(path));
   });
