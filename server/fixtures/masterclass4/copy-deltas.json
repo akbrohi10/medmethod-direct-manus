@@ -1,0 +1,70 @@
+[
+  {
+    "old": "import { useEffect, useRef, useState } from \"react\";",
+    "new": "import { useRef, useState } from \"react\";"
+  },
+  {
+    "old": "import { createMasterclass3VideoTracker, loadMasterclass3YouTubeAPI, type Masterclass3YouTubePlayer } from \"@/lib/masterclass3VideoTracking\";",
+    "new": "import { createMasterclass4VideoTracker } from \"@/lib/masterclass4VideoTracking\";"
+  },
+  {
+    "old": "const MASTERCLASS_YOUTUBE_ID = \"UNYMLkd61z8\";",
+    "new": "const MASTERCLASS_YOUTUBE_ID = \"UNYMLkd61z8\";\nconst HERO_VIDEO_URL = \"/manus-storage/public/dr-al-deek-hero_f3d8fec2.mp4\";"
+  },
+  {
+    "old": "// Keep this in sync with the original What You\u2019ll Learn checklist on /live-webinar2.\nconst learningChecklist = [\n  {\n    title: \"Why You Can\u2019t Lose Weight Like You Used To\",\n    body: \"What changes in your 30s, 40s & 50s\u2014and why.\",\n  },\n  {\n    title: \"Is It Perimenopause or Menopause?\",\n    body: \"The signs and symptoms your body may be trying to tell you.\",\n  },\n  {\n    title: \"Hot Flashes, Poor Sleep, Mood Changes & Low Energy\",\n    body: \"Understand what may actually be happening with your hormones.\",\n  },\n  {\n    title: \"The Truth About Hormone Therapy\",\n    body: \"What every woman should know about her options.\",\n  },\n  {\n    title: \"GLP-1s & Medical Weight Loss\",\n    body: \"When they may help\u2014and what proper treatment should look like.\",\n  },\n  {\n    title: \"What to Ask Your Doctor\",\n    body: \"Know your options and become a better advocate for your health.\",\n  },\n  {\n    title: \"LIVE Q&A Replay with Dr. Jumana Al-Deek\",\n    body: \"Watch people like you get answers from a menopause & medical weight loss specialist.\",\n  },\n];\n",
+    "new": "const learningChecklist = [\n  {\n    title: \"Sleep Through the Night Again\",\n    body: \"No more 3 AM wake-ups drenched in sweat \u2014 deeper, steadier sleep.\",\n  },\n  {\n    title: \"Fewer Hot Flashes & Night Sweats\",\n    body: \"The sudden heat waves that hijack your day can calm down.\",\n  },\n  {\n    title: \"A Steadier Mood\",\n    body: \"Less anxiety, less irritability, fewer tears out of nowhere.\",\n  },\n  {\n    title: \"Energy & Focus Back\",\n    body: \"Brain fog lifts \u2014 think clearly and get through the day without crashing.\",\n  },\n  {\n    title: \"Your Libido & Comfort Return\",\n    body: \"Feel like yourself again in your own body \u2014 and in your relationship.\",\n  },\n  {\n    title: \"A Body That Responds Again\",\n    body: \"When hormones are balanced, the effort you put in starts working again.\",\n  },\n];\n"
+  },
+  {
+    "old": "export default function Masterclass3() {",
+    "new": "export default function Masterclass4() {"
+  },
+  {
+    "old": "  const iframeRef = useRef<HTMLIFrameElement>(null);\n\n  useEffect(() => {\n    let cancelled = false;\n    let player: Masterclass3YouTubePlayer | undefined;\n    const tracker = createMasterclass3VideoTracker();\n    loadMasterclass3YouTubeAPI().then((api) => {\n      if (cancelled || !iframeRef.current) return;\n      player = new api.Player(iframeRef.current, {\n        events: {\n          onStateChange: (event) => tracker.onStateChange(event.data, event.target),\n        },\n      });\n    }).catch(() => {\n      // The ungated iframe remains playable if the optional API cannot load.\n    });\n    return () => {\n      cancelled = true;\n      tracker.dispose();\n      player?.destroy();\n    };\n  }, []);\n",
+    "new": "  const trackerRef = useRef<ReturnType<typeof createMasterclass4VideoTracker> | null>(null);\n  if (!trackerRef.current) trackerRef.current = createMasterclass4VideoTracker();\n"
+  },
+  {
+    "old": "<main className=\"min-h-screen bg-[#f7f3f5] text-[#25212a]\"",
+    "new": "<main data-masterclass4 className=\"min-h-screen bg-[#f7f3f5] pb-[calc(96px+env(safe-area-inset-bottom))] text-[#25212a] md:pb-0\""
+  },
+  {
+    "old": "<link rel=\"canonical\" href=\"https://medmethoddirect.com/masterclass3\" />",
+    "new": "<link rel=\"canonical\" href=\"https://medmethoddirect.com/masterclass4\" />"
+  },
+  {
+    "old": "<meta property=\"og:url\" content=\"https://medmethoddirect.com/masterclass3\" />",
+    "new": "<meta property=\"og:url\" content=\"https://medmethoddirect.com/masterclass4\" />"
+  },
+  {
+    "old": "            <iframe\n              data-masterclass-video-first-iframe\n              ref={iframeRef}\n              id=\"masterclass3-youtube-player\"\n              src={`https://www.youtube-nocookie.com/embed/${MASTERCLASS_YOUTUBE_ID}?rel=0&enablejsapi=1&playsinline=1&origin=${encodeURIComponent(typeof window === \"undefined\" ? \"https://medmethoddirect.com\" : window.location.origin)}&fs=${disableFullScreen ? 0 : 1}`}\n              title=\"Menopause, Metabolism & Medical Weight Loss: A New Approach to Health After 35+\"\n              className=\"absolute inset-0 h-full w-full\"\n              allow={`accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; web-share${disableFullScreen ? \"\" : \"; picture-in-picture\"}`}\n              referrerPolicy=\"strict-origin-when-cross-origin\"\n              allowFullScreen={!disableFullScreen}\n              loading=\"eager\"\n            />",
+    "new": "            <video\n              data-masterclass4-hero-video\n              src={HERO_VIDEO_URL}\n              autoPlay\n              muted\n              playsInline\n              controls\n              loop={false}\n              preload=\"auto\"\n              aria-label=\"Dr. Al-Deek 51s Video\"\n              className=\"absolute inset-0 h-full w-full object-contain\"\n              onPlay={() => trackerRef.current?.onPlay()}\n              onTimeUpdate={(event) => trackerRef.current?.onTimeUpdate(event.currentTarget)}\n              onEnded={(event) => trackerRef.current?.onEnded(event.currentTarget)}\n            />"
+  },
+  {
+    "old": "<a href=\"/care-team-booking\" data-masterclass3-primary-cta",
+    "new": "<a href=\"https://medmethoddirect.com/care-team-booking\" data-masterclass3-primary-cta"
+  },
+  {
+    "old": "                Book Your Free 15-Minute Discovery Call\n",
+    "new": "                BOOK YOUR FREE DISCOVERY CALL\n"
+  },
+  {
+    "old": "                What You Will Learn in the Above Video\n",
+    "new": "                WHY WOMEN START HORMONE THERAPY\n"
+  },
+  {
+    "old": "                Because You Deserve to Know.\n",
+    "new": "                Feel Like Yourself Again.\n"
+  },
+  {
+    "old": "              </ul>\n            </div>\n          </section>",
+    "new": "              </ul>\n              <p data-masterclass4-benefits-summary className=\"mx-auto mt-8 max-w-[800px] text-left text-base font-medium leading-[1.55] text-[#514a52] sm:text-lg sm:leading-[1.6]\">\n                These symptoms don't just resolve on their own for most women \u2014 and the years around menopause are when hormone therapy tends to help most. You don't have to white-knuckle through it. Dr. Al-Deek prescribes hormone therapy and adjusts it with you over time, so your plan fits your body \u2014 not a template.\n              </p>\n            </div>\n          </section>"
+  },
+  {
+    "old": "        <Masterclass3FullBio onBookVisit={() => setConsultationOpen(true)} />\n        <footer",
+    "new": "        <Masterclass3FullBio onBookVisit={() => setConsultationOpen(true)} />\n        <section data-masterclass4-full-masterclass className=\"border-t border-[#f0e5eb] bg-[#fff9fb] px-5 py-10 sm:px-10 sm:py-12 lg:px-16\">\n          <div className=\"mx-auto max-w-[940px] text-center\">\n            <p className=\"text-sm font-black uppercase tracking-[0.2em] text-[#cf1475] sm:text-base\">WANT THE FULL STORY?</p>\n            <h2 className=\"mt-3 text-2xl font-black text-[#432943] sm:text-3xl\">Watch the Full Masterclass</h2>\n            <div className=\"relative mt-6 aspect-video w-full overflow-hidden rounded-[1.35rem] border-[3px] border-white bg-[#1b1022] shadow-[0_20px_50px_rgba(123,28,104,0.26)] ring-1 ring-[#e1c7d6]\">\n              <iframe\n                data-masterclass4-full-masterclass-iframe\n                src={`https://www.youtube-nocookie.com/embed/${MASTERCLASS_YOUTUBE_ID}?rel=0&playsinline=1&fs=${disableFullScreen ? 0 : 1}`}\n                title=\"Menopause, Metabolism & Medical Weight Loss: A New Approach to Health After 35+\"\n                className=\"absolute inset-0 h-full w-full\"\n                allow={`accelerometer; clipboard-write; encrypted-media; gyroscope; web-share${disableFullScreen ? \"\" : \"; picture-in-picture\"}`}\n                referrerPolicy=\"strict-origin-when-cross-origin\"\n                allowFullScreen={!disableFullScreen}\n                loading=\"lazy\"\n              />\n            </div>\n          </div>\n        </section>\n        <footer"
+  },
+  {
+    "old": "      </article>\n      <LpConsultationModal2",
+    "new": "      </article>\n      <aside data-masterclass4-mobile-booking className=\"fixed inset-x-0 bottom-0 z-40 border-t border-[#e7d6df] bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgba(89,31,84,0.12)] backdrop-blur-sm md:hidden\" style={{ paddingBottom: \"calc(12px + env(safe-area-inset-bottom))\" }} aria-label=\"Book a free discovery call\">\n        <a href=\"https://medmethoddirect.com/care-team-booking\" className=\"mx-auto flex min-h-14 w-full max-w-[720px] items-center justify-center rounded-full bg-gradient-to-r from-[#e8339e] to-[#7a1e7e] px-5 py-3 text-center text-[13px] font-black uppercase tracking-[0.035em] text-white shadow-[0_10px_22px_rgba(122,30,126,0.22)] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#7a1e7e] active:scale-[0.98]\">\n          BOOK YOUR FREE DISCOVERY CALL\n        </a>\n      </aside>\n      <LpConsultationModal2"
+  }
+]

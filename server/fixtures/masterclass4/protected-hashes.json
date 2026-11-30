@@ -1,0 +1,11 @@
+{
+  "client/src/pages/Masterclass3.tsx": "70a2fd28c0ab1714b7b2c4acedc873d17ee20ea599e9871e68c490f21738b20d",
+  "client/src/pages/Masterclass2.tsx": "3b81afb6d839677e85f8dcc82874cffbe39cee358cd1dfad777f65c0dbd1a2b3",
+  "client/src/pages/MasterclassVideoFirst.tsx": "099c311b0147d3947143a000b4b652f3398a60dbde7e89c3c95da71b266bfa88",
+  "client/src/components/masterclass3/Masterclass3FullBio.tsx": "bb166b68ee90587d33f0ab6d89d63b825803e550859b75ed4300cb221a589e1b",
+  "client/src/components/masterclass3/Masterclass3Credentials.tsx": "4788287fef8706a583438a013b0ae5bbecf4fef3beafad187d658b1bee6c4a5e",
+  "client/src/components/home1/LpConsultationModal2.tsx": "d8d117ce7f0fcfd2132e37307db04046c4347137efffbaec60046a0849a4249a",
+  "client/src/lib/masterclass3VideoTracking.ts": "6fbd58603f03134a4974c410f4da5fe0a24c8993a34db69d3bec681165fa5ebc",
+  "client/src/index.css": "6aafa8bdde734e9cd651c38213e5542fa3cab29ac1d3cf1203dea1eed871088c",
+  "client/index.html": "8b4f1f3442ed8065ebdcdbcbc017ca10d26d7abf8f2aa90e0d486dc75abc81fc"
+}
