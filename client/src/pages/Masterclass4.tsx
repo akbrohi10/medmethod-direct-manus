@@ -6,6 +6,7 @@ import { Helmet } from "react-helmet-async";
 import { Check, ShieldCheck, Video } from "lucide-react";
 import { useRef, useState } from "react";
 import { createMasterclass4VideoTracker } from "@/lib/masterclass4VideoTracking";
+import { createMasterclass4LoopCompletion } from "@/lib/masterclass4LoopCompletion";
 
 const LOGO = "/manus-storage/medmethod-logo-navbar_99a2ea82.png";
 const MASTERCLASS_YOUTUBE_ID = "UNYMLkd61z8";
@@ -166,6 +167,10 @@ export default function Masterclass4() {
   const videoRef = useRef<HTMLElement>(null);
   const trackerRef = useRef<ReturnType<typeof createMasterclass4VideoTracker> | null>(null);
   if (!trackerRef.current) trackerRef.current = createMasterclass4VideoTracker();
+  const loopCompletionRef = useRef<ReturnType<typeof createMasterclass4LoopCompletion> | null>(null);
+  if (!loopCompletionRef.current) {
+    loopCompletionRef.current = createMasterclass4LoopCompletion((media) => trackerRef.current?.onEnded(media));
+  }
 
   const scrollToVideo = () => {
     videoRef.current?.scrollIntoView({
@@ -193,9 +198,63 @@ export default function Masterclass4() {
         @media (prefers-reduced-motion: reduce) {
           [data-masterclass-video-first-watch-arrow] { animation: none; opacity: 1; transform: none; }
         }
+
+        [data-masterclass4] [data-masterclass4-hero-wash] {
+          background: linear-gradient(to bottom, #FDF2F8 0%, #FFFFFF 100%);
+        }
+        [data-masterclass4] [data-masterclass-video-first-hero],
+        [data-masterclass4] [data-masterclass-video-first-player] {
+          background: transparent;
+        }
+        [data-masterclass4] [data-masterclass-video-first-hero] h1,
+        [data-masterclass4] [data-webinar2-learning] h2,
+        [data-masterclass4] [data-masterclass4-full-masterclass] h2 {
+          color: #7A1E7E;
+        }
+        @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+          [data-masterclass4] [data-masterclass-video-first-hero] h1,
+          [data-masterclass4] [data-webinar2-learning] h2,
+          [data-masterclass4] [data-masterclass4-full-masterclass] h2 {
+            background-image: linear-gradient(to right, #E2388E 0%, #7A1E7E 100%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+          }
+        }
+        [data-masterclass4] [data-masterclass3-primary-cta],
+        [data-masterclass4] [data-masterclass3-bio-discovery-cta],
+        [data-masterclass4] [data-masterclass4-mobile-booking] a,
+        [data-masterclass4] [data-webinar2-learning-check] {
+          background-image: linear-gradient(to right, #E2388E 0%, #7A1E7E 100%);
+          color: #FFFFFF;
+        }
+        [data-masterclass4] [data-masterclass3-secondary-cta],
+        [data-masterclass4] [data-masterclass3-bio-visit-cta] {
+          border-color: #7A1E7E;
+          color: #7A1E7E;
+        }
+        [data-masterclass4] [data-webinar2-learning] > div > p:first-child,
+        [data-masterclass4] [data-masterclass4-full-masterclass] > div > p:first-child,
+        [data-masterclass4] [data-masterclass-video-first-booking] > div > p:first-child,
+        [data-masterclass4] [data-masterclass-video-first-booking] > div > div > p:first-child,
+        [data-masterclass4] [data-masterclass-video-first-pricing-details] > p:first-child,
+        [data-masterclass4] [data-masterclass-video-first-pricing-details] > div.mt-7 > p:first-child {
+          color: #7A1E7E;
+        }
+        @media (forced-colors: active) {
+          [data-masterclass4] [data-masterclass-video-first-hero] h1,
+          [data-masterclass4] [data-webinar2-learning] h2,
+          [data-masterclass4] [data-masterclass4-full-masterclass] h2 {
+            background-image: none;
+            color: CanvasText;
+            -webkit-text-fill-color: CanvasText;
+          }
+        }
       `}</style>
 
       <article className="mx-auto min-h-screen w-full max-w-[1120px] overflow-hidden bg-white shadow-[0_24px_70px_rgba(42,25,54,0.13)] sm:my-6 sm:rounded-[1.5rem]">
+        <div data-masterclass4-hero-wash>
         <section data-masterclass-video-first-hero className="relative isolate overflow-hidden bg-[#fff9fb] px-5 pt-4 pb-3 text-center sm:px-10 sm:pt-8 sm:pb-4 lg:px-16">
           <div className="mx-auto max-w-[850px]">
             <h1 className="mx-auto max-w-[810px] text-[clamp(1.125rem,4.8vw,1.25rem)] font-black leading-[1.08] tracking-[-0.045em] text-[#9d1768] sm:text-[2.8rem] lg:text-[3.35rem]">
@@ -230,16 +289,22 @@ export default function Masterclass4() {
               muted
               playsInline
               controls
-              loop={false}
+              loop
               preload="auto"
               aria-label="Dr. Al-Deek 51s Video"
               className="absolute inset-0 h-full w-full object-contain"
               onPlay={() => trackerRef.current?.onPlay()}
-              onTimeUpdate={(event) => trackerRef.current?.onTimeUpdate(event.currentTarget)}
+              onTimeUpdate={(event) => {
+                trackerRef.current?.onTimeUpdate(event.currentTarget);
+                loopCompletionRef.current?.onTimeUpdate(event.currentTarget);
+              }}
+              onSeeked={(event) => loopCompletionRef.current?.onSeeked(event.currentTarget)}
               onEnded={(event) => trackerRef.current?.onEnded(event.currentTarget)}
             />
           </div>
         </section>
+
+        </div>
 
         <section data-masterclass-video-first-booking className="border-t border-[#f0e5eb] px-5 py-10 sm:px-10 sm:py-12 lg:px-16">
           <div className="mx-auto max-w-[860px] text-center">

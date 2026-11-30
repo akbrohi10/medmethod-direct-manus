@@ -1,0 +1,30 @@
+[
+  {
+    "old": "import { createMasterclass4VideoTracker } from \"@/lib/masterclass4VideoTracking\";",
+    "new": "import { createMasterclass4VideoTracker } from \"@/lib/masterclass4VideoTracking\";\nimport { createMasterclass4LoopCompletion } from \"@/lib/masterclass4LoopCompletion\";"
+  },
+  {
+    "old": "  if (!trackerRef.current) trackerRef.current = createMasterclass4VideoTracker();",
+    "new": "  if (!trackerRef.current) trackerRef.current = createMasterclass4VideoTracker();\n  const loopCompletionRef = useRef<ReturnType<typeof createMasterclass4LoopCompletion> | null>(null);\n  if (!loopCompletionRef.current) {\n    loopCompletionRef.current = createMasterclass4LoopCompletion((media) => trackerRef.current?.onEnded(media));\n  }"
+  },
+  {
+    "old": "      `}</style>",
+    "new": "\n        [data-masterclass4] [data-masterclass4-hero-wash] {\n          background: linear-gradient(to bottom, #FDF2F8 0%, #FFFFFF 100%);\n        }\n        [data-masterclass4] [data-masterclass-video-first-hero],\n        [data-masterclass4] [data-masterclass-video-first-player] {\n          background: transparent;\n        }\n        [data-masterclass4] [data-masterclass-video-first-hero] h1,\n        [data-masterclass4] [data-webinar2-learning] h2,\n        [data-masterclass4] [data-masterclass4-full-masterclass] h2 {\n          color: #7A1E7E;\n        }\n        @supports ((background-clip: text) or (-webkit-background-clip: text)) {\n          [data-masterclass4] [data-masterclass-video-first-hero] h1,\n          [data-masterclass4] [data-webinar2-learning] h2,\n          [data-masterclass4] [data-masterclass4-full-masterclass] h2 {\n            background-image: linear-gradient(to right, #E2388E 0%, #7A1E7E 100%);\n            background-clip: text;\n            -webkit-background-clip: text;\n            color: transparent;\n            -webkit-text-fill-color: transparent;\n          }\n        }\n        [data-masterclass4] [data-masterclass3-primary-cta],\n        [data-masterclass4] [data-masterclass3-bio-discovery-cta],\n        [data-masterclass4] [data-masterclass4-mobile-booking] a,\n        [data-masterclass4] [data-webinar2-learning-check] {\n          background-image: linear-gradient(to right, #E2388E 0%, #7A1E7E 100%);\n          color: #FFFFFF;\n        }\n        [data-masterclass4] [data-masterclass3-secondary-cta],\n        [data-masterclass4] [data-masterclass3-bio-visit-cta] {\n          border-color: #7A1E7E;\n          color: #7A1E7E;\n        }\n        [data-masterclass4] [data-webinar2-learning] > div > p:first-child,\n        [data-masterclass4] [data-masterclass4-full-masterclass] > div > p:first-child,\n        [data-masterclass4] [data-masterclass-video-first-booking] > div > p:first-child,\n        [data-masterclass4] [data-masterclass-video-first-booking] > div > div > p:first-child,\n        [data-masterclass4] [data-masterclass-video-first-pricing-details] > p:first-child,\n        [data-masterclass4] [data-masterclass-video-first-pricing-details] > div.mt-7 > p:first-child {\n          color: #7A1E7E;\n        }\n        @media (forced-colors: active) {\n          [data-masterclass4] [data-masterclass-video-first-hero] h1,\n          [data-masterclass4] [data-webinar2-learning] h2,\n          [data-masterclass4] [data-masterclass4-full-masterclass] h2 {\n            background-image: none;\n            color: CanvasText;\n            -webkit-text-fill-color: CanvasText;\n          }\n        }\n      `}</style>"
+  },
+  {
+    "old": "        <section data-masterclass-video-first-hero",
+    "new": "        <div data-masterclass4-hero-wash>\n        <section data-masterclass-video-first-hero"
+  },
+  {
+    "old": "              loop={false}",
+    "new": "              loop"
+  },
+  {
+    "old": "              onTimeUpdate={(event) => trackerRef.current?.onTimeUpdate(event.currentTarget)}",
+    "new": "              onTimeUpdate={(event) => {\n                trackerRef.current?.onTimeUpdate(event.currentTarget);\n                loopCompletionRef.current?.onTimeUpdate(event.currentTarget);\n              }}\n              onSeeked={(event) => loopCompletionRef.current?.onSeeked(event.currentTarget)}"
+  },
+  {
+    "old": "        <section data-masterclass-video-first-booking",
+    "new": "        </div>\n\n        <section data-masterclass-video-first-booking"
+  }
+]

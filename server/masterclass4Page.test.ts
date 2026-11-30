@@ -9,7 +9,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const root = new URL("../", import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), "utf8");
-const page = read("client/src/pages/Masterclass4.tsx");
+// Keep all original copy/media assertions frozen through the approved brand delta lens.
+// The companion brand-pass suite checks current CSS, native loop and exact full-file inverse.
+const brandChanges: { old: string; new: string }[] = JSON.parse(read("server/fixtures/masterclass4/brand-deltas.json"));
+let page = read("client/src/pages/Masterclass4.tsx");
+expect(brandChanges).toHaveLength(7);
+for (const change of [...brandChanges].reverse()) {
+  expect(page.split(change.new)).toHaveLength(2);
+  page = page.replace(change.new, change.old);
+}
+expect(page).toBe(execFileSync("git", ["show", "ea37efab:client/src/pages/Masterclass4.tsx"], { cwd: root, encoding: "utf8" }));
 const source = read("client/src/pages/Masterclass3.tsx");
 const changes: { old: string; new: string }[] = JSON.parse(read("server/fixtures/masterclass4/copy-deltas.json"));
 const hashes: Record<string, string> = JSON.parse(read("server/fixtures/masterclass4/protected-hashes.json"));
