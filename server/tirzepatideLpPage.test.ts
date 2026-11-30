@@ -23,7 +23,10 @@ describe("tirzepatide LP transport integration", () => {
     expect(page).not.toMatch(/static\.hotjar|connect\.facebook|fbq\(|hj\(["']identify/);
   });
   it("strips the resume fragment before checking API availability", () => {
-    const resume = page.slice(page.indexOf('var token=location.hash.slice(1)'));
+    const resume = page.slice(page.indexOf('var token=window.MmdTirzepatideLpTakeResumeEntry'));
+    expect(page.indexOf('var resumeToken = window.location.pathname')).toBeLessThan(page.indexOf('window.history.replaceState'));
+    expect(page.indexOf('window.history.replaceState')).toBeLessThan(page.indexOf('/assets/tirzepatide-lp-transport.js'));
+    expect(resume).toContain('window.MmdTirzepatideLpTakeResumeEntry()');
     expect(resume.indexOf('history.replaceState(null,"","/resume")')).toBeLessThan(resume.indexOf('if(token&&api)'));
     expect(resume).toContain('goTo(flow.indexOf("p2-intro"))');
     expect(resume).not.toContain('goTo(flow.length-1)');

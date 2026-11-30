@@ -45,6 +45,7 @@ export function createTirzepatideDemoSimulationTransport({rpc, randomUUID}: {
       snapshot ??= freeze(validateTirzepatidePhase1(phase1 ?? dependencies.getPhase1()));
       checkoutUUID ??= randomUUID();
       if (!UUID.test(checkoutUUID)) throw new Error();
+      notify(() => dependencies?.onPaymentAttempt?.("started"));
       const result = await rpc.demoCheckout.mutate({checkout_uuid: checkoutUUID, phase1: snapshot});
       const r = result?.receipt, a = result?.auth;
       if (!r || !a || r.status !== "COMPLETED" || r.mode !== "sandbox" || r.is_test !== true ||
@@ -60,6 +61,7 @@ export function createTirzepatideDemoSimulationTransport({rpc, randomUUID}: {
       return Object.freeze({status: "verified", orderID: "DEMONOPAYMENT"});
     } catch {
       // Keep the UUID and snapshot on lost acknowledgements: no duplicate demo order.
+      notify(() => dependencies?.onPaymentAttempt?.("failed"));
       showError(); return Object.freeze({status: "error"});
     } finally { setBusy(false); }
   };

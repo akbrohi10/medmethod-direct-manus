@@ -92,6 +92,8 @@ export interface TirzepatideLpInitializeDependencies {
   onBusy(busy: boolean): void;
   onError(message: string): void;
   onVerified(receipt: Readonly<TirzepatideLpReceipt>): void;
+  /** Local neutral instrumentation only; never pass fields, errors or receipts. */
+  onPaymentAttempt?(status: "started" | "failed"): void;
 }
 export interface TirzepatideLpApi {
   getDemoInfo(): Promise<Readonly<{enabled: true; mode: "sandbox"; checkout: "paypal_sandbox" | "simulated"; expires_at: number}> | null>;
@@ -562,17 +564,21 @@ export function createTirzepatideLpTransport({
       }
       snapshot = nextSnapshot;
       confirmedDecline = false;
+      notify(() => dependencies?.onPaymentAttempt?.("started"));
       const result = await controller.submit();
       if (result.status === "uncertain" || blockedUncertain) {
         blockedUncertain = true;
         return Object.freeze({ status: "uncertain" });
       }
+      if (result.status === "declined" || result.status === "error")
+        notify(() => dependencies?.onPaymentAttempt?.("failed"));
       return result;
     } catch {
       if (reconciliationStarted || creation) {
         uncertain();
         return Object.freeze({ status: "uncertain" });
       }
+      notify(() => dependencies?.onPaymentAttempt?.("failed"));
       error(TIRZEPATIDE_LP_CARD_ERROR_MESSAGE);
       return Object.freeze({ status: "error" });
     } finally {

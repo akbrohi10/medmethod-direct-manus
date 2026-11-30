@@ -4062,3 +4062,14 @@ No real payment, booking, live patient submission, external clinical/tracking me
 - Tirzepatide LP transport script URL versioned (?v=f47de704) so browsers that cached the pre-open-demo script for up to 90 days fetch the new one.
 
 - Demo `&keragon=1` option added (signed-token links only): sends fixed dummy TEST- events to Keragon; actual run returned 204/204. Checkpoint only.
+
+## 2026-11-30 — Tirzepatide LP privacy preparation (checkpoint only)
+- [x] Owner-confirmed Hotjar site6736717; capture and forwarding hard OFF until owner masking confirmation. No duplicate loader/dashboard access/activation.
+- [x] Initial and generated legacy Hotjar + Contentsquare masks: whole funnel/screens/answer groups/plan-card and radio parents/checkbox rows/inputs+labels/summaries+totals/shipping/medical/consents/signature/echoes; masked secure PayPal parents; no own card inputs/iframe-recording/unmask exceptions.
+- [x] 40 fixed LOCAL event names only; immutable OFF helper; no tracker/network/storage/data-layer/identify calls. Fixed payment callbacks cover secure-frame Enter without changing payment verification/retry/busy behavior; uncertain is not definitive failure; successful completion once.
+- [x] Early one-shot demo/resume capture and URL scrubbing. Route-scoped normal-document tracker-blocking CSP retains app/fonts/PayPal; stricter demo CSP unchanged. Other pages/shared GTM/global payment mode/clinical payloads unchanged.
+- [x] All971focusedtests/20files,wholeTypeScript,productionbuild/whitespace passed;static copy/design parity except masks/new-script whitespace;exactCSS/all14media;generated/builtfilesmatch.
+- [x] Actual390x844open/1440x900signed dummy flows complete28applicable screens;148maskednodes;Back/validation/plan/unserved/payment/submission sequence;zero provider/clinical/ad/trackerrequests ortrackerAPIcalls. Simulation only,noKeragon-sendoption/noactualpayment.
+- [x] NormalemptyfieldsexistingLivePayPalSDK initialized3visiblecrossoriginsecurefields+3hiddenblankhelperframes;zeroorder/capture/trackerrequests;nocarddataentered/modeunchanged. PreviewCSPblocksoneevalattempt,noapp errors;policy notweakened.
+- [x] Usage/eventmap/localsequence/vendorreferences/limitations in docs/tirzepatide-lp-privacy.md;openpreview ?prefill=demo handoff. No maskedrecording claimed:capture/forwardingOFF;ordinarydemoexcludedfromfuturecapture;recordeddummyQA requiresseparate explicitauthorization.
+- [ ] Owner review/confirmation and separate activation pending. No publication;existingworker/mapping/businesspendingitemsunchanged.

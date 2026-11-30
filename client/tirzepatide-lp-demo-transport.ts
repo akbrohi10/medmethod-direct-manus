@@ -247,12 +247,13 @@ export function createTirzepatideLpDemoTransport({
   }
   function callbacks(input?: TirzepatideLpInitializeDependencies) {
     if (!input) return undefined;
-    const { getPhase1, onBusy, onError, onVerified } = input;
+    const { getPhase1, onBusy, onError, onVerified, onPaymentAttempt } = input;
     return Object.freeze({
       containers: Object.freeze({ ...input.containers }),
       getPhase1: () => structuredClone(getPhase1()),
       onBusy,
       onError,
+      onPaymentAttempt,
       onVerified(value: Readonly<TirzepatideLpReceipt>) {
         // Core verification calls the HTML paidScreen before submit resolves.
         // Capture synchronously and preserve that callback; never replace its UI.

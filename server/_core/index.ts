@@ -23,6 +23,7 @@ import { serveQuizPreviewResults } from "../hormoneQuizPreviewResults";
 import { intakeTextPaymentSweep } from "../intakeTextPaymentWorker";
 import { registerTirzepatideLpRoutes } from "../tirzepatideLpRoutes";
 import { allowTirzepatideDemoPage } from "../tirzepatideLpDemoHttp";
+import { applyTirzepatideLpPrivacy } from "../tirzepatideLpPrivacy";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -221,6 +222,7 @@ async function startServer() {
     res.setHeader("Cache-Control", "no-store, private");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    applyTirzepatideLpPrivacy(res);
     if (!allowTirzepatideDemoPage(req, res)) return;
     res.sendFile(tirzepatideLandingHtml);
   });

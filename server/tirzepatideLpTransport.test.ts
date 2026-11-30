@@ -189,12 +189,14 @@ function harness(
   const onBusy = vi.fn();
   const onError = vi.fn();
   const onVerified = vi.fn();
+  const onPaymentAttempt = vi.fn();
   const dependencies = {
     containers: { number: "#cardNum", expiry: "#cardExp", cvc: "#cardCvc" },
     getPhase1: vi.fn(() => input),
     onBusy,
     onError,
     onVerified,
+    onPaymentAttempt,
   };
   const api = createTirzepatideLpTransport({
     rpc: rpc satisfies TirzepatideLpRpc,
@@ -219,6 +221,7 @@ function harness(
     onBusy,
     onError,
     onVerified,
+    onPaymentAttempt,
     initialize,
     get callbacks() {
       return s.callbacks;
@@ -235,6 +238,7 @@ describe("tirzepatide standalone typed payment transport", () => {
   it("is dormant until initialized and freezes its public API", () => {
     const h = harness();
     expect(Object.isFrozen(h.api)).toBe(true);
+    expect(h.onPaymentAttempt).not.toHaveBeenCalled();
     expect(h.appendChild).not.toHaveBeenCalled();
     expect(h.rpc.config.query).not.toHaveBeenCalled();
     expect(h.rpc.createOrder.mutate).not.toHaveBeenCalled();
@@ -384,6 +388,7 @@ describe("tirzepatide standalone typed payment transport", () => {
       status: "blocked",
       reason: "verified",
     });
+    expect(h.onPaymentAttempt.mock.calls).toEqual([["started"]]);
   });
 
   it("locks clicks and secure-frame Enter while async capture and SDK settlement remain pending", async () => {
@@ -422,6 +427,7 @@ describe("tirzepatide standalone typed payment transport", () => {
     expect((await first).status).toBe("verified");
     expect(h.onBusy.mock.calls).toEqual([[true], [false]]);
     expect(h.onVerified).toHaveBeenCalledOnce();
+    expect(h.onPaymentAttempt.mock.calls).toEqual([["started"]]);
   });
 
   it("secure-frame Enter acquires the parent's current phase1 snapshot", async () => {
@@ -431,6 +437,7 @@ describe("tirzepatide standalone typed payment transport", () => {
     await vi.waitFor(() => expect(h.onVerified).toHaveBeenCalledOnce());
     expect(h.dependencies.getPhase1).toHaveBeenCalledOnce();
     expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.onPaymentAttempt.mock.calls).toEqual([["started"]]);
   });
 
   it.each([
@@ -473,6 +480,7 @@ describe("tirzepatide standalone typed payment transport", () => {
     expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
     expect(h.rpc.status.mutate).not.toHaveBeenCalled();
     expect(h.rpc.retryDeclined.mutate).not.toHaveBeenCalled();
+    expect(h.onPaymentAttempt.mock.calls).toEqual([["started"]]);
   });
 
   it("sanitizes lost create responses and retains the UUID without a second create", async () => {
@@ -532,6 +540,7 @@ describe("tirzepatide standalone typed payment transport", () => {
       paymentToken: TOKEN,
       paypalOrderId: ORDER.paypalOrderId,
     });
+    expect(h.onPaymentAttempt.mock.calls).toEqual([["started"], ["failed"], ["started"]]);
   });
 
   it("reconciles a raw SDK decline before any server capture or new provider order", async () => {

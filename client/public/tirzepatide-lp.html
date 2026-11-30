@@ -11,8 +11,16 @@
         var keragon = params.get("keragon") === "1";
         var requested = entries.length > 0 || legacy.indexOf("demo") !== -1;
         var token = entries.length === 1 && legacy.length <= 1 && entries[0].trim() ? entries[0] : (entries.length === 0 && legacy.length === 1 && legacy[0] === "demo" ? "open" : null);
+        // Cache app-owned entries before scrubbing. Tokens never enter DOM/storage/analytics.
+        var resumeToken = window.location.pathname === "/resume" ? window.location.hash.slice(1) : null;
+        if (resumeToken !== null) {
+          window.MmdTirzepatideLpTakeResumeEntry = function () {
+            delete window.MmdTirzepatideLpTakeResumeEntry;
+            var value = resumeToken; resumeToken = null; return value;
+          };
+        }
+        if (window.location.search || window.location.hash) window.history.replaceState(null, "", window.location.pathname);
         if (requested) {
-          window.history.replaceState(null, "", window.location.pathname);
           // A non-secret UI flag survives transport consumption; never expose the capability.
           document.documentElement.setAttribute("data-demo-requested", "");
         }
@@ -639,9 +647,9 @@
               </div></div></div>
             </div>
 
-            <div class="plan-card">
-              <div role="radiogroup" aria-label="Choose your plan">
-                <button class="plan selected" type="button" role="radio" aria-checked="true" data-plan>
+            <div class="plan-card" data-hj-suppress data-cs-mask>
+              <div role="radiogroup" aria-label="Choose your plan" data-hj-suppress data-cs-mask>
+                <button class="plan selected" type="button" role="radio" aria-checked="true" data-plan data-hj-suppress data-cs-mask>
                   <span class="radio" aria-hidden="true"></span>
                   <span class="plan-main">
                     <span class="plan-eyebrow">Monthly Plan</span>
@@ -650,10 +658,10 @@
                   </span>
                   <span class="plan-price">
                     <span class="amt">$149</span>
-                    <span class="per" style="display:block;"><span class="shipping-per">+ shipping</span> · 1 month payment at checkout</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 1 month payment at checkout</span>
                   </span>
                 </button>
-                <button class="plan" type="button" role="radio" aria-checked="false" data-plan>
+                <button class="plan" type="button" role="radio" aria-checked="false" data-plan data-hj-suppress data-cs-mask>
                   <span class="radio" aria-hidden="true"></span>
                   <span class="plan-main">
                     <span class="plan-eyebrow">3-Month Plan</span>
@@ -662,7 +670,7 @@
                   </span>
                   <span class="plan-price">
                     <span class="amt">$299</span>
-                    <span class="per" style="display:block;"><span class="shipping-per">+ shipping</span> · 3 month payment at checkout</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 3 month payment at checkout</span>
                   </span>
                 </button>
               </div>
@@ -1041,214 +1049,214 @@
     </section>
 
     <!-- ============ FUNNEL OVERLAY ============ -->
-    <div class="fn-overlay" id="funnel" data-hj-suppress hidden role="dialog" aria-modal="true" aria-label="MedMethod Direct intake">
-      <div class="fn-top">
+    <div class="fn-overlay" id="funnel" data-hj-suppress hidden role="dialog" aria-modal="true" aria-label="MedMethod Direct intake" data-cs-mask>
+      <div class="fn-top" data-hj-suppress data-cs-mask>
         <div id="demoFunnelBanner" class="demo-banner" role="status" hidden>DEMO DATA — SANDBOX</div>
-        <div class="fn-top-inner">
-          <span class="fn-brand">MedMethod Direct</span>
-          <button class="fn-close" id="fnClose" type="button" aria-label="Close and return to the page">&times;</button>
+        <div class="fn-top-inner" data-hj-suppress data-cs-mask>
+          <span class="fn-brand" data-hj-suppress data-cs-mask>MedMethod Direct</span>
+          <button class="fn-close" id="fnClose" type="button" aria-label="Close and return to the page" data-hj-suppress data-cs-mask>&times;</button>
         </div>
-        <div class="fn-progress-wrap">
-          <div class="fn-progress-meta">
+        <div class="fn-progress-wrap" data-hj-suppress data-cs-mask>
+          <div class="fn-progress-meta" data-hj-suppress data-cs-mask>
             <span id="fnStepLabel">Phase 1 &middot; Question 1 of 14</span>
-            <button class="fn-back" id="fnBack" type="button">&larr; Back</button>
+            <button class="fn-back" id="fnBack" type="button" data-hj-suppress data-cs-mask>&larr; Back</button>
           </div>
-          <div class="fn-progress"><div class="fn-progress-bar" id="fnBar"></div></div>
+          <div class="fn-progress" data-hj-suppress data-cs-mask><div class="fn-progress-bar" id="fnBar" data-hj-suppress data-cs-mask></div></div>
         </div>
       </div>
 
-      <div class="fn-body" id="fnBody">
-        <div class="fn-card">
+      <div class="fn-body" id="fnBody" data-hj-suppress data-cs-mask>
+        <div class="fn-card" data-hj-suppress data-cs-mask>
 
           <!-- ===== PHASE 1 · QUIZ ===== -->
 
-          <section class="fn-screen" data-screen="q-goal">
-            <h2 class="fn-q" tabindex="-1">What&rsquo;s your primary goal?</h2>
-            <p class="fn-sub">Choose the one that matters most to you right now.</p>
-            <div class="fn-opts" data-field="goal">
-              <button class="fn-opt" type="button" data-value="Sustainable Weight Loss"><span class="fn-opt-main">Sustainable Weight Loss</span></button>
-              <button class="fn-opt" type="button" data-value="Rapid Weight Loss"><span class="fn-opt-main">Rapid Weight Loss</span></button>
-              <button class="fn-opt" type="button" data-value="Improve Metabolic Health"><span class="fn-opt-main">Improve Metabolic Health</span></button>
-              <button class="fn-opt" type="button" data-value="Lower My Blood Sugar"><span class="fn-opt-main">Lower My Blood Sugar</span></button>
-              <button class="fn-opt" type="button" data-value="Increase Energy Levels"><span class="fn-opt-main">Increase Energy Levels</span></button>
+          <section class="fn-screen" data-screen="q-goal" data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your primary goal?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Choose the one that matters most to you right now.</p>
+            <div class="fn-opts" data-field="goal" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Sustainable Weight Loss" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Sustainable Weight Loss</span></button>
+              <button class="fn-opt" type="button" data-value="Rapid Weight Loss" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Rapid Weight Loss</span></button>
+              <button class="fn-opt" type="button" data-value="Improve Metabolic Health" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Improve Metabolic Health</span></button>
+              <button class="fn-opt" type="button" data-value="Lower My Blood Sugar" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Lower My Blood Sugar</span></button>
+              <button class="fn-opt" type="button" data-value="Increase Energy Levels" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Increase Energy Levels</span></button>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-sex" hidden>
-            <h2 class="fn-q" tabindex="-1">What&rsquo;s your biological sex?</h2>
-            <p class="fn-sub">This helps our doctors evaluate which treatment is safe and appropriate for you.</p>
-            <div class="fn-opts" data-field="sex">
-              <button class="fn-opt" type="button" data-value="Female"><span class="fn-opt-main">Female</span></button>
-              <button class="fn-opt" type="button" data-value="Male"><span class="fn-opt-main">Male</span></button>
+          <section class="fn-screen" data-screen="q-sex" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your biological sex?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>This helps our doctors evaluate which treatment is safe and appropriate for you.</p>
+            <div class="fn-opts" data-field="sex" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Female" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Female</span></button>
+              <button class="fn-opt" type="button" data-value="Male" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Male</span></button>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-preg" hidden>
-            <h2 class="fn-q" tabindex="-1">Are you currently pregnant or breastfeeding?</h2>
-            <p class="fn-sub">Tirzepatide is not used during pregnancy or while breastfeeding, so we ask this up front.</p>
-            <div class="fn-opts" data-field="preg">
-              <button class="fn-opt" type="button" data-value="Yes"><span class="fn-opt-main">Yes</span></button>
-              <button class="fn-opt" type="button" data-value="No"><span class="fn-opt-main">No</span></button>
+          <section class="fn-screen" data-screen="q-preg" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Are you currently pregnant or breastfeeding?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Tirzepatide is not used during pregnancy or while breastfeeding, so we ask this up front.</p>
+            <div class="fn-opts" data-field="preg" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-bmi" hidden>
-            <h2 class="fn-q" tabindex="-1">Your height &amp; current weight</h2>
-            <p class="fn-sub">We&rsquo;ll calculate your BMI from these numbers.</p>
-            <div class="fn-row3">
-              <div class="fn-field">
-                <label for="fFt">Height — feet</label>
-                <input class="fn-input" id="fFt" type="number" inputmode="numeric" min="3" max="8" placeholder="5" />
+          <section class="fn-screen" data-screen="q-bmi" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Your height &amp; current weight</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>We&rsquo;ll calculate your BMI from these numbers.</p>
+            <div class="fn-row3" data-hj-suppress data-cs-mask>
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="fFt" data-hj-suppress data-cs-mask>Height — feet</label>
+                <input class="fn-input" id="fFt" type="number" inputmode="numeric" min="3" max="8" placeholder="5"  data-hj-suppress  data-cs-mask />
               </div>
-              <div class="fn-field">
-                <label for="fIn">Inches</label>
-                <input class="fn-input" id="fIn" type="number" inputmode="numeric" min="0" max="11" placeholder="6" />
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="fIn" data-hj-suppress data-cs-mask>Inches</label>
+                <input class="fn-input" id="fIn" type="number" inputmode="numeric" min="0" max="11" placeholder="6"  data-hj-suppress  data-cs-mask />
               </div>
-              <div class="fn-field">
-                <label for="fWt">Weight (lbs)</label>
-                <input class="fn-input" id="fWt" type="number" inputmode="decimal" min="50" max="900" placeholder="200" />
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="fWt" data-hj-suppress data-cs-mask>Weight (lbs)</label>
+                <input class="fn-input" id="fWt" type="number" inputmode="decimal" min="50" max="900" placeholder="200"  data-hj-suppress  data-cs-mask />
               </div>
             </div>
-            <div class="fn-bmi-box" id="bmiBox" hidden>
+            <div class="fn-bmi-box" id="bmiBox" hidden data-hj-suppress data-cs-mask>
               <div class="bmi-num">Your BMI is <span id="bmiVal">—</span></div>
               <div class="bmi-cat" id="bmiCat"></div>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-goalweight" hidden>
-            <h2 class="fn-q" tabindex="-1">What&rsquo;s your goal weight?</h2>
-            <p class="fn-sub">We&rsquo;ll build your projection from the numbers you just entered.</p>
-            <div class="fn-field">
-              <label for="fGoalWt">Goal weight (lbs)</label>
-              <input class="fn-input" id="fGoalWt" type="number" inputmode="decimal" min="50" max="900" placeholder="160" />
+          <section class="fn-screen" data-screen="q-goalweight" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your goal weight?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>We&rsquo;ll build your projection from the numbers you just entered.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="fGoalWt" data-hj-suppress data-cs-mask>Goal weight (lbs)</label>
+              <input class="fn-input" id="fGoalWt" type="number" inputmode="decimal" min="50" max="900" placeholder="160"  data-hj-suppress  data-cs-mask />
             </div>
-            <div class="fn-proj" id="projBox" hidden>
+            <div class="fn-proj" id="projBox" hidden data-hj-suppress data-cs-mask>
               <p id="projText"></p>
               <div id="projChart"></div>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-conditions" hidden>
-            <h2 class="fn-q" tabindex="-1">Have you ever been diagnosed with any of the following?</h2>
-            <p class="fn-sub">Select everything that applies. Some conditions mean tirzepatide isn&rsquo;t safe for you — Our doctors review every answer.</p>
-            <div class="fn-checks" id="condList">
-              <label class="fn-check"><input type="checkbox" name="cond" value="Medullary thyroid cancer (MTC)" /><span>Medullary thyroid cancer (MTC)</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Family history of MTC" /><span>Family history of MTC</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Multiple Endocrine Neoplasia Syndrome Type 2 (MEN 2)" /><span>Multiple Endocrine Neoplasia Syndrome Type 2 (MEN 2)</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Active cancer" /><span>Active cancer</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Active drug or alcohol misuse" /><span>Active drug or alcohol misuse</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Eating disorders" /><span>Eating disorders</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Bipolar disorder" /><span>Bipolar disorder</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Schizophrenia" /><span>Schizophrenia</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Pancreatitis" /><span>Pancreatitis</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Type 1 diabetes" /><span>Type 1 diabetes</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Insulin dependent Type 2 diabetes" /><span>Insulin dependent Type 2 diabetes</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Any known liver disease" /><span>Any known liver disease</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Active gallbladder disease" /><span>Active gallbladder disease</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="Chronic or persistent low blood sugar" /><span>Chronic or persistent low blood sugar</span></label>
-              <label class="fn-check"><input type="checkbox" name="cond" value="None of these" id="condNone" /><span><strong>None of these</strong></span></label>
+          <section class="fn-screen" data-screen="q-conditions" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Have you ever been diagnosed with any of the following?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Select everything that applies. Some conditions mean tirzepatide isn&rsquo;t safe for you — Our doctors review every answer.</p>
+            <div class="fn-checks" id="condList" data-hj-suppress data-cs-mask>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Medullary thyroid cancer (MTC)"  data-hj-suppress  data-cs-mask /><span>Medullary thyroid cancer (MTC)</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Family history of MTC"  data-hj-suppress  data-cs-mask /><span>Family history of MTC</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Multiple Endocrine Neoplasia Syndrome Type 2 (MEN 2)"  data-hj-suppress  data-cs-mask /><span>Multiple Endocrine Neoplasia Syndrome Type 2 (MEN 2)</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Active cancer"  data-hj-suppress  data-cs-mask /><span>Active cancer</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Active drug or alcohol misuse"  data-hj-suppress  data-cs-mask /><span>Active drug or alcohol misuse</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Eating disorders"  data-hj-suppress  data-cs-mask /><span>Eating disorders</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Bipolar disorder"  data-hj-suppress  data-cs-mask /><span>Bipolar disorder</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Schizophrenia"  data-hj-suppress  data-cs-mask /><span>Schizophrenia</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Pancreatitis"  data-hj-suppress  data-cs-mask /><span>Pancreatitis</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Type 1 diabetes"  data-hj-suppress  data-cs-mask /><span>Type 1 diabetes</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Insulin dependent Type 2 diabetes"  data-hj-suppress  data-cs-mask /><span>Insulin dependent Type 2 diabetes</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Any known liver disease"  data-hj-suppress  data-cs-mask /><span>Any known liver disease</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Active gallbladder disease"  data-hj-suppress  data-cs-mask /><span>Active gallbladder disease</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="Chronic or persistent low blood sugar"  data-hj-suppress  data-cs-mask /><span>Chronic or persistent low blood sugar</span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" name="cond" value="None of these" id="condNone"  data-hj-suppress  data-cs-mask /><span><strong>None of these</strong></span></label>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-surgery" hidden>
-            <h2 class="fn-q" tabindex="-1">Any recent surgeries or procedures — or any scheduled in the next 3 months?</h2>
-            <p class="fn-sub">Tirzepatide slows digestion, which can matter around anesthesia and recovery.</p>
-            <div class="fn-opts" data-field="surgery">
-              <button class="fn-opt" type="button" data-value="Yes"><span class="fn-opt-main">Yes</span></button>
-              <button class="fn-opt" type="button" data-value="No"><span class="fn-opt-main">No</span></button>
+          <section class="fn-screen" data-screen="q-surgery" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Any recent surgeries or procedures — or any scheduled in the next 3 months?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Tirzepatide slows digestion, which can matter around anesthesia and recovery.</p>
+            <div class="fn-opts" data-field="surgery" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
             </div>
-            <div class="fn-field" id="surgDetailsWrap" hidden style="margin-top:16px;">
-              <label for="fSurgDetails">Tell us what and when</label>
-              <textarea class="fn-input" id="fSurgDetails" placeholder="e.g. Knee surgery, scheduled for next month"></textarea>
-            </div>
-          </section>
-
-          <section class="fn-screen" data-screen="q-glp1" hidden>
-            <h2 class="fn-q" tabindex="-1">Have you ever taken a GLP-1 medication?</h2>
-            <p class="fn-sub">For example tirzepatide, semaglutide, or similar weekly injections.</p>
-            <div class="fn-opts" data-field="glp1">
-              <button class="fn-opt" type="button" data-value="Never Taken"><span class="fn-opt-main">Never Taken</span></button>
-              <button class="fn-opt" type="button" data-value="Currently taking"><span class="fn-opt-main">Currently taking</span></button>
-              <button class="fn-opt" type="button" data-value="Taken in the past"><span class="fn-opt-main">Taken in the past</span></button>
+            <div class="fn-field" id="surgDetailsWrap" hidden style="margin-top:16px;" data-hj-suppress data-cs-mask>
+              <label for="fSurgDetails" data-hj-suppress data-cs-mask>Tell us what and when</label>
+              <textarea class="fn-input" id="fSurgDetails" placeholder="e.g. Knee surgery, scheduled for next month" data-hj-suppress data-cs-mask></textarea>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-state" hidden>
-            <h2 class="fn-q" tabindex="-1">What state do you live in?</h2>
-            <p class="fn-sub">We ask early so we can confirm one of our doctors can treat you where you live — before you pay anything.</p>
-            <div class="fn-field">
-              <label for="fState">State</label>
-              <select class="fn-input fn-states" id="fState"><option value="">Select your state</option></select>
-              <p id="residenceQuoteMessage" class="quote-message" role="status" hidden></p>
+          <section class="fn-screen" data-screen="q-glp1" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Have you ever taken a GLP-1 medication?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>For example tirzepatide, semaglutide, or similar weekly injections.</p>
+            <div class="fn-opts" data-field="glp1" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Never Taken" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Never Taken</span></button>
+              <button class="fn-opt" type="button" data-value="Currently taking" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Currently taking</span></button>
+              <button class="fn-opt" type="button" data-value="Taken in the past" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Taken in the past</span></button>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-name" hidden>
-            <h2 class="fn-q" tabindex="-1">What&rsquo;s your name?</h2>
-            <p class="fn-sub">Use your legal name — it goes on your medical file and prescription.</p>
-            <div class="fn-row">
-              <div class="fn-field">
-                <label for="fFirst">First name</label>
-                <input class="fn-input" id="fFirst" type="text" autocomplete="given-name" placeholder="First name" />
+          <section class="fn-screen" data-screen="q-state" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What state do you live in?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>We ask early so we can confirm one of our doctors can treat you where you live — before you pay anything.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="fState" data-hj-suppress data-cs-mask>State</label>
+              <select class="fn-input fn-states" id="fState" data-hj-suppress data-cs-mask><option value="">Select your state</option></select>
+              <p id="residenceQuoteMessage" class="quote-message" role="status" hidden data-hj-suppress data-cs-mask></p>
+            </div>
+          </section>
+
+          <section class="fn-screen" data-screen="q-name" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your name?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Use your legal name — it goes on your medical file and prescription.</p>
+            <div class="fn-row" data-hj-suppress data-cs-mask>
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="fFirst" data-hj-suppress data-cs-mask>First name</label>
+                <input class="fn-input" id="fFirst" type="text" autocomplete="given-name" placeholder="First name"  data-hj-suppress  data-cs-mask />
               </div>
-              <div class="fn-field">
-                <label for="fLast">Last name</label>
-                <input class="fn-input" id="fLast" type="text" autocomplete="family-name" placeholder="Last name" />
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="fLast" data-hj-suppress data-cs-mask>Last name</label>
+                <input class="fn-input" id="fLast" type="text" autocomplete="family-name" placeholder="Last name"  data-hj-suppress  data-cs-mask />
               </div>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-email" hidden>
-            <h2 class="fn-q" tabindex="-1">What&rsquo;s your email?</h2>
-            <p class="fn-sub">Your order confirmation and care updates go here.</p>
-            <div class="fn-field">
-              <label for="fEmail">Email address</label>
-              <input class="fn-input" id="fEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+          <section class="fn-screen" data-screen="q-email" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your email?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Your order confirmation and care updates go here.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="fEmail" data-hj-suppress data-cs-mask>Email address</label>
+              <input class="fn-input" id="fEmail" type="email" autocomplete="email" placeholder="you@example.com"  data-hj-suppress  data-cs-mask />
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-phone" hidden>
-            <h2 class="fn-q" tabindex="-1">What&rsquo;s your mobile number?</h2>
-            <p class="fn-sub">One of our doctors reviews your file and texts you here if they have any questions.</p>
-            <div class="fn-field">
-              <label for="fPhone">Mobile phone</label>
-              <input class="fn-input" id="fPhone" type="tel" autocomplete="tel" placeholder="(555) 555-5555" />
+          <section class="fn-screen" data-screen="q-phone" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your mobile number?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>One of our doctors reviews your file and texts you here if they have any questions.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="fPhone" data-hj-suppress data-cs-mask>Mobile phone</label>
+              <input class="fn-input" id="fPhone" type="tel" autocomplete="tel" placeholder="(555) 555-5555"  data-hj-suppress  data-cs-mask />
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-dob" hidden>
-            <h2 class="fn-q" tabindex="-1">What&rsquo;s your date of birth?</h2>
-            <p class="fn-sub">Required for your medical file and prescription.</p>
-            <div class="fn-field">
-              <label for="fDob">Date of birth</label>
-              <input class="fn-input" id="fDob" type="date" />
+          <section class="fn-screen" data-screen="q-dob" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your date of birth?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Required for your medical file and prescription.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="fDob" data-hj-suppress data-cs-mask>Date of birth</label>
+              <input class="fn-input" id="fDob" type="date"  data-hj-suppress  data-cs-mask />
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="q-medchoice" hidden>
-            <h2 class="fn-q" tabindex="-1">Which medication are you interested in?</h2>
-            <p class="fn-sub">Your provider makes the final call after reviewing your file — this just tells us where to start.</p>
-            <div class="fn-opts" data-field="med">
-              <button class="fn-opt" type="button" data-value="Tirzepatide"><span class="fn-opt-main">Tirzepatide<span class="fn-opt-desc">Dual GLP-1 + GIP action — the strongest average weight loss in head-to-head studies.</span></span><span class="fn-badge">Most effective option for weight loss</span></button>
-              <button class="fn-opt" type="button" data-value="Semaglutide"><span class="fn-opt-main">Semaglutide<span class="fn-opt-desc">GLP-1 only, once-weekly injection.</span></span></button>
-              <button class="fn-opt" type="button" data-value="Not Sure"><span class="fn-opt-main">Not Sure — we&rsquo;ll help you decide<span class="fn-opt-desc">Your doctor will recommend the right option after reviewing your file.</span></span></button>
+          <section class="fn-screen" data-screen="q-medchoice" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Which medication are you interested in?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Your provider makes the final call after reviewing your file — this just tells us where to start.</p>
+            <div class="fn-opts" data-field="med" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Tirzepatide" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Tirzepatide<span class="fn-opt-desc" data-hj-suppress data-cs-mask>Dual GLP-1 + GIP action — the strongest average weight loss in head-to-head studies.</span></span><span class="fn-badge" data-hj-suppress data-cs-mask>Most effective option for weight loss</span></button>
+              <button class="fn-opt" type="button" data-value="Semaglutide" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Semaglutide<span class="fn-opt-desc" data-hj-suppress data-cs-mask>GLP-1 only, once-weekly injection.</span></span></button>
+              <button class="fn-opt" type="button" data-value="Not Sure" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Not Sure — we&rsquo;ll help you decide<span class="fn-opt-desc" data-hj-suppress data-cs-mask>Your doctor will recommend the right option after reviewing your file.</span></span></button>
             </div>
           </section>
 
           <!-- ===== PLAN / PRE-APPROVAL ===== -->
 
-          <section class="fn-screen" data-screen="v-plan" hidden>
+          <section class="fn-screen" data-screen="v-plan" hidden data-hj-suppress data-cs-mask>
             <p class="eyebrow">Based on Your Answers</p>
-            <h2 class="fn-q" tabindex="-1">Your GLP-1 Prescription Plan Pre-Approval</h2>
-            <p class="fn-sub" id="planPersonal">Your quiz answers suggest you may be a candidate. Final eligibility is confirmed by your provider after reviewing your complete medical file in Phase 2.</p>
-            <div class="fn-proj" style="margin-top:0;">
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Your GLP-1 Prescription Plan Pre-Approval</h2>
+            <p class="fn-sub" id="planPersonal" data-hj-suppress data-cs-mask>Your quiz answers suggest you may be a candidate. Final eligibility is confirmed by your provider after reviewing your complete medical file in Phase 2.</p>
+            <div class="fn-proj" style="margin-top:0;" data-hj-suppress data-cs-mask>
               <p id="planProjText"></p>
               <div id="planChart"></div>
             </div>
-            <p class="fn-seclabel">Choose Your Plan</p>
-            <div class="plan-card" style="box-shadow:0 10px 28px rgba(6,38,59,.12);">
-              <div role="radiogroup" aria-label="Choose your plan">
-                <button class="plan selected" type="button" role="radio" aria-checked="true" data-fnplan="monthly">
+            <p class="fn-seclabel" data-hj-suppress data-cs-mask>Choose Your Plan</p>
+            <div class="plan-card" style="box-shadow:0 10px 28px rgba(6,38,59,.12);" data-hj-suppress data-cs-mask>
+              <div role="radiogroup" aria-label="Choose your plan" data-hj-suppress data-cs-mask>
+                <button class="plan selected" type="button" role="radio" aria-checked="true" data-fnplan="monthly" data-hj-suppress data-cs-mask>
                   <span class="radio" aria-hidden="true"></span>
                   <span class="plan-main">
                     <span class="plan-eyebrow">1-Month Supply</span>
@@ -1257,10 +1265,10 @@
                   </span>
                   <span class="plan-price">
                     <span class="amt">$149</span>
-                    <span class="per" style="display:block;"><span class="shipping-per">+ shipping</span> · 1 month payment at checkout</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 1 month payment at checkout</span>
                   </span>
                 </button>
-                <button class="plan" type="button" role="radio" aria-checked="false" data-fnplan="quarter">
+                <button class="plan" type="button" role="radio" aria-checked="false" data-fnplan="quarter" data-hj-suppress data-cs-mask>
                   <span class="radio" aria-hidden="true"></span>
                   <span class="plan-main">
                     <span class="plan-eyebrow">3-Month Supply</span>
@@ -1269,62 +1277,62 @@
                   </span>
                   <span class="plan-price">
                     <span class="amt">$299</span>
-                    <span class="per" style="display:block;"><span class="shipping-per">+ shipping</span> · 3 month payment at checkout</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 3 month payment at checkout</span>
                   </span>
                 </button>
               </div>
             </div>
-            <div class="fn-guarantee">
+            <div class="fn-guarantee" data-hj-suppress data-cs-mask>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00756B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.8v5.4c0 4.6-3 7.9-7 9.3-4-1.4-7-4.7-7-9.3V5.8z"/><path d="M9 11.8l2.2 2.2 4-4.2"/></svg>
               <span><strong>Our guarantee:</strong> if your provider determines you are not eligible after reviewing your file, you receive a full refund.</span>
             </div>
-            <p class="fn-plan-note">Payment does not guarantee a prescription. Medication is prescribed only if your provider determines it is clinically appropriate for you.</p>
+            <p class="fn-plan-note" data-hj-suppress data-cs-mask>Payment does not guarantee a prescription. Medication is prescribed only if your provider determines it is clinically appropriate for you.</p>
           </section>
 
           <!-- ===== CHECKOUT ===== -->
 
-          <section class="fn-screen" data-screen="v-checkout" hidden>
-            <h2 class="fn-q" tabindex="-1">Checkout</h2>
-            <p class="fn-sub">Where should we ship your medication if your provider approves your file?</p>
-            <p class="fn-seclabel" style="margin-top:0;">Shipping Address</p>
-            <div class="fn-field">
-              <label for="shipStreet">Street address</label>
-              <input class="fn-input" id="shipStreet" type="text" autocomplete="street-address" placeholder="123 Main St, Apt 4" />
+          <section class="fn-screen" data-screen="v-checkout" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Checkout</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Where should we ship your medication if your provider approves your file?</p>
+            <p class="fn-seclabel" style="margin-top:0;" data-hj-suppress data-cs-mask>Shipping Address</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="shipStreet" data-hj-suppress data-cs-mask>Street address</label>
+              <input class="fn-input" id="shipStreet" type="text" autocomplete="street-address" placeholder="123 Main St, Apt 4"  data-hj-suppress  data-cs-mask />
             </div>
-            <div class="fn-row3" style="grid-template-columns:1.4fr 1fr 1fr;">
-              <div class="fn-field">
-                <label for="shipCity">City</label>
-                <input class="fn-input" id="shipCity" type="text" autocomplete="address-level2" placeholder="City" />
+            <div class="fn-row3" style="grid-template-columns:1.4fr 1fr 1fr;" data-hj-suppress data-cs-mask>
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="shipCity" data-hj-suppress data-cs-mask>City</label>
+                <input class="fn-input" id="shipCity" type="text" autocomplete="address-level2" placeholder="City"  data-hj-suppress  data-cs-mask />
               </div>
-              <div class="fn-field">
-                <label for="shipState">State</label>
-                <select class="fn-input fn-states" id="shipState"><option value="">State</option></select>
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="shipState" data-hj-suppress data-cs-mask>State</label>
+                <select class="fn-input fn-states" id="shipState" data-hj-suppress data-cs-mask><option value="">State</option></select>
               </div>
-              <div class="fn-field">
-                <label for="shipZip">ZIP code</label>
-                <input class="fn-input" id="shipZip" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="ZIP" />
+              <div class="fn-field" data-hj-suppress data-cs-mask>
+                <label for="shipZip" data-hj-suppress data-cs-mask>ZIP code</label>
+                <input class="fn-input" id="shipZip" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="ZIP"  data-hj-suppress  data-cs-mask />
               </div>
             </div>
-            <p id="quoteMessage" class="quote-message" role="status" hidden></p>
-            <p class="fn-seclabel">Payment</p>
-            <div class="fn-field">
-              <label>Card number</label><div class="securecontainer" id="cardNum" aria-label="Secure card number"></div>
+            <p id="quoteMessage" class="quote-message" role="status" hidden data-hj-suppress data-cs-mask></p>
+            <p class="fn-seclabel" data-hj-suppress data-cs-mask>Payment</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label data-hj-suppress data-cs-mask>Card number</label><div class="securecontainer" id="cardNum" aria-label="Secure card number" data-hj-suppress data-cs-mask></div>
             </div>
-            <div class="fn-row">
-              <div class="fn-field"><label>Expiry (MM/YY)</label><div class="securecontainer" id="cardExp" aria-label="Secure card expiry"></div></div>
-              <div class="fn-field"><label>CVC</label><div class="securecontainer" id="cardCvc" aria-label="Secure card security code"></div></div>
+            <div class="fn-row" data-hj-suppress data-cs-mask>
+              <div class="fn-field" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>Expiry (MM/YY)</label><div class="securecontainer" id="cardExp" aria-label="Secure card expiry" data-hj-suppress data-cs-mask></div></div>
+              <div class="fn-field" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>CVC</label><div class="securecontainer" id="cardCvc" aria-label="Secure card security code" data-hj-suppress data-cs-mask></div></div>
             </div>
             <p id="demoCheckoutNote" class="demo-note" role="note" hidden></p>
-            <p class="fn-seclabel">Order Summary</p>
-            <div class="fn-summary">
+            <p class="fn-seclabel" data-hj-suppress data-cs-mask>Order Summary</p>
+            <div class="fn-summary" data-hj-suppress data-cs-mask>
               <dl style="margin:0;">
-                <div class="fn-dl-row"><dt id="sumPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="sumPlanPrice">$149</dd></div>
-                <div class="fn-dl-row"><dt id="sumShippingLabel">Overnight shipping</dt><dd id="sumShipping">$—</dd></div>
-                <div class="fn-dl-row total"><dt>Total due today</dt><dd id="sumTotal">$149 + shipping</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="sumPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="sumPlanPrice">$149</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="sumShippingLabel">Overnight shipping</dt><dd id="sumShipping">$—</dd></div>
+                <div class="fn-dl-row total" data-hj-suppress data-cs-mask><dt>Total due today</dt><dd id="sumTotal">$149 + shipping</dd></div>
               </dl>
-              <p id="sumFormula" class="fn-plan-note" style="margin-bottom:0;" hidden></p>
+              <p id="sumFormula" class="fn-plan-note" style="margin-bottom:0;" hidden data-hj-suppress data-cs-mask></p>
             </div>
-            <div class="fn-guarantee">
+            <div class="fn-guarantee" data-hj-suppress data-cs-mask>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00756B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.8v5.4c0 4.6-3 7.9-7 9.3-4-1.4-7-4.7-7-9.3V5.8z"/><path d="M9 11.8l2.2 2.2 4-4.2"/></svg>
               <span>Covered by the eligibility guarantee: if your provider determines you are not eligible, you receive a full refund.</span>
             </div>
@@ -1332,190 +1340,194 @@
 
           <!-- ===== PHASE 2 · COMPLETE YOUR MEDICAL FILE ===== -->
 
-          <section class="fn-screen" data-screen="p2-intro" data-hj-suppress hidden>
-            <div class="fn-received">
+          <section class="fn-screen" data-screen="p2-intro" data-hj-suppress hidden data-cs-mask>
+            <div class="fn-received" data-hj-suppress data-cs-mask>
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#00756B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/></svg>
               <div>
                 <div class="r-title"><span id="p2PaymentStatus">Payment received — thank you</span><span id="p2NameEcho"></span>.</div>
                 <div class="r-sub">One last step before one of our doctors reviews your file.</div>
               </div>
             </div>
-            <h2 class="fn-q" tabindex="-1">Complete your medical file</h2>
-            <p class="fn-sub">Your Phase 1 answers are already saved below — you won&rsquo;t be asked any of them again. Phase 2 covers only the additional information our doctors need to review you safely. It takes about 5 minutes.</p>
-            <p class="fn-seclabel">Already answered in Phase 1</p>
-            <div class="fn-summary">
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Complete your medical file</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Your Phase 1 answers are already saved below — you won&rsquo;t be asked any of them again. Phase 2 covers only the additional information our doctors need to review you safely. It takes about 5 minutes.</p>
+            <p class="fn-seclabel" data-hj-suppress data-cs-mask>Already answered in Phase 1</p>
+            <div class="fn-summary" data-hj-suppress data-cs-mask>
               <dl style="margin:0;">
-                <div class="fn-dl-row"><dt>Name</dt><dd id="sumName">—</dd></div>
-                <div class="fn-dl-row"><dt>Date of birth</dt><dd id="sumDob">—</dd></div>
-                <div class="fn-dl-row"><dt>Height / weight</dt><dd id="sumHw">—</dd></div>
-                <div class="fn-dl-row"><dt>Goal weight</dt><dd id="sumGoal">—</dd></div>
-                <div class="fn-dl-row"><dt>Primary goal</dt><dd id="sumGoalType">—</dd></div>
-                <div class="fn-dl-row"><dt>Conditions</dt><dd id="sumConds">—</dd></div>
-                <div class="fn-dl-row"><dt>GLP-1 history</dt><dd id="sumGlp1">—</dd></div>
-                <div class="fn-dl-row"><dt>Medication interest</dt><dd id="sumMed">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Name</dt><dd id="sumName">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Date of birth</dt><dd id="sumDob">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Height / weight</dt><dd id="sumHw">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Goal weight</dt><dd id="sumGoal">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Primary goal</dt><dd id="sumGoalType">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Conditions</dt><dd id="sumConds">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>GLP-1 history</dt><dd id="sumGlp1">—</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Medication interest</dt><dd id="sumMed">—</dd></div>
               </dl>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="p2-meds" hidden>
-            <h2 class="fn-q" tabindex="-1">What medications do you currently take?</h2>
-            <p class="fn-sub">Include prescriptions, over-the-counter medicines, and supplements — with the dosage if you know it. Some medications interact with tirzepatide, so your care team needs the full list.</p>
-            <div id="medRows"></div>
-            <button class="fn-add" id="medAdd" type="button">+ Add another medication</button>
-            <label class="fn-check"><input type="checkbox" id="medNone" /><span>I don&rsquo;t take any medications</span></label>
+          <section class="fn-screen" data-screen="p2-meds" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What medications do you currently take?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Include prescriptions, over-the-counter medicines, and supplements — with the dosage if you know it. Some medications interact with tirzepatide, so your care team needs the full list.</p>
+            <div id="medRows" data-hj-suppress data-cs-mask></div>
+            <button class="fn-add" id="medAdd" type="button" data-hj-suppress data-cs-mask>+ Add another medication</button>
+            <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" id="medNone"  data-hj-suppress  data-cs-mask /><span>I don&rsquo;t take any medications</span></label>
           </section>
 
-          <section class="fn-screen" data-screen="p2-allergies" hidden>
-            <h2 class="fn-q" tabindex="-1">Do you have any allergies?</h2>
-            <p class="fn-sub">Medication allergies especially — and what reaction you had, if you remember it.</p>
-            <div class="fn-field">
-              <label for="allergyText">Allergies</label>
-              <input class="fn-input" id="allergyText" type="text" placeholder="e.g. Penicillin — rash" />
+          <section class="fn-screen" data-screen="p2-allergies" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Do you have any allergies?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Medication allergies especially — and what reaction you had, if you remember it.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="allergyText" data-hj-suppress data-cs-mask>Allergies</label>
+              <input class="fn-input" id="allergyText" type="text" placeholder="e.g. Penicillin — rash"  data-hj-suppress  data-cs-mask />
             </div>
-            <label class="fn-check"><input type="checkbox" id="allergyNone" /><span>No known allergies</span></label>
+            <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" id="allergyNone"  data-hj-suppress  data-cs-mask /><span>No known allergies</span></label>
           </section>
 
-          <section class="fn-screen" data-screen="p2-gastro" hidden>
-            <h2 class="fn-q" tabindex="-1">Do you have severe stomach or digestion problems, or gastroparesis?</h2>
-            <p class="fn-sub">Gastroparesis means your stomach empties too slowly. Tirzepatide also slows digestion, so this changes whether it&rsquo;s right for you.</p>
-            <div class="fn-opts" data-field="gastro">
-              <button class="fn-opt" type="button" data-value="Yes"><span class="fn-opt-main">Yes</span></button>
-              <button class="fn-opt" type="button" data-value="No"><span class="fn-opt-main">No</span></button>
-            </div>
-          </section>
-
-          <section class="fn-screen" data-screen="p2-kidney" hidden>
-            <h2 class="fn-q" tabindex="-1">Do you have kidney disease?</h2>
-            <p class="fn-sub">Including reduced kidney function or dialysis.</p>
-            <div class="fn-opts" data-field="kidney">
-              <button class="fn-opt" type="button" data-value="Yes"><span class="fn-opt-main">Yes</span></button>
-              <button class="fn-opt" type="button" data-value="No"><span class="fn-opt-main">No</span></button>
+          <section class="fn-screen" data-screen="p2-gastro" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Do you have severe stomach or digestion problems, or gastroparesis?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Gastroparesis means your stomach empties too slowly. Tirzepatide also slows digestion, so this changes whether it&rsquo;s right for you.</p>
+            <div class="fn-opts" data-field="gastro" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="p2-eye" hidden>
-            <h2 class="fn-q" tabindex="-1">Do you have diabetic eye disease or retinopathy?</h2>
-            <p class="fn-sub">Rapid blood-sugar improvement can temporarily affect diabetic eye disease, so your provider needs to know.</p>
-            <div class="fn-opts" data-field="eye">
-              <button class="fn-opt" type="button" data-value="Yes"><span class="fn-opt-main">Yes</span></button>
-              <button class="fn-opt" type="button" data-value="No"><span class="fn-opt-main">No</span></button>
+          <section class="fn-screen" data-screen="p2-kidney" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Do you have kidney disease?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Including reduced kidney function or dialysis.</p>
+            <div class="fn-opts" data-field="kidney" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="p2-wlsurgery" hidden>
-            <h2 class="fn-q" tabindex="-1">Have you had weight-loss surgery?</h2>
-            <p class="fn-sub">For example gastric bypass, gastric sleeve, or a lap band.</p>
-            <div class="fn-opts" data-field="wlsurgery">
-              <button class="fn-opt" type="button" data-value="Yes"><span class="fn-opt-main">Yes</span></button>
-              <button class="fn-opt" type="button" data-value="No"><span class="fn-opt-main">No</span></button>
+          <section class="fn-screen" data-screen="p2-eye" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Do you have diabetic eye disease or retinopathy?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Rapid blood-sugar improvement can temporarily affect diabetic eye disease, so your provider needs to know.</p>
+            <div class="fn-opts" data-field="eye" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
+            </div>
+          </section>
+
+          <section class="fn-screen" data-screen="p2-wlsurgery" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Have you had weight-loss surgery?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>For example gastric bypass, gastric sleeve, or a lap band.</p>
+            <div class="fn-opts" data-field="wlsurgery" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
             </div>
             <div id="wlWrap" hidden style="margin-top:16px;">
-              <div class="fn-row">
-                <div class="fn-field">
-                  <label for="wlWhich">Which surgery?</label>
-                  <input class="fn-input" id="wlWhich" type="text" placeholder="e.g. Gastric sleeve" />
+              <div class="fn-row" data-hj-suppress data-cs-mask>
+                <div class="fn-field" data-hj-suppress data-cs-mask>
+                  <label for="wlWhich" data-hj-suppress data-cs-mask>Which surgery?</label>
+                  <input class="fn-input" id="wlWhich" type="text" placeholder="e.g. Gastric sleeve"  data-hj-suppress  data-cs-mask />
                 </div>
-                <div class="fn-field">
-                  <label for="wlWhen">When?</label>
-                  <input class="fn-input" id="wlWhen" type="text" placeholder="e.g. 2021" />
+                <div class="fn-field" data-hj-suppress data-cs-mask>
+                  <label for="wlWhen" data-hj-suppress data-cs-mask>When?</label>
+                  <input class="fn-input" id="wlWhen" type="text" placeholder="e.g. 2021"  data-hj-suppress  data-cs-mask />
                 </div>
               </div>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="p2-pregplan" hidden>
-            <h2 class="fn-q" tabindex="-1">Pregnancy plans &amp; contraception</h2>
-            <p class="fn-sub">Tirzepatide isn&rsquo;t used during pregnancy, and it can make birth control pills less effective because it slows digestion.</p>
-            <p class="fn-seclabel" style="margin-top:0;">Are you planning to become pregnant in the next year?</p>
-            <div class="fn-opts" data-field="pregplan">
-              <button class="fn-opt" type="button" data-value="Yes"><span class="fn-opt-main">Yes</span></button>
-              <button class="fn-opt" type="button" data-value="No"><span class="fn-opt-main">No</span></button>
+          <section class="fn-screen" data-screen="p2-pregplan" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Pregnancy plans &amp; contraception</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Tirzepatide isn&rsquo;t used during pregnancy, and it can make birth control pills less effective because it slows digestion.</p>
+            <p class="fn-seclabel" style="margin-top:0;" data-hj-suppress data-cs-mask>Are you planning to become pregnant in the next year?</p>
+            <div class="fn-opts" data-field="pregplan" data-hj-suppress data-cs-mask>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
             </div>
-            <div class="fn-field" style="margin-top:18px;">
-              <label for="contraText">What contraception do you currently use, if any? <span style="font-weight:400;color:var(--slate);">(optional)</span></label>
-              <input class="fn-input" id="contraText" type="text" placeholder="e.g. Birth control pill, IUD, none" />
-            </div>
-          </section>
-
-          <section class="fn-screen" data-screen="p2-details" hidden>
-            <h2 class="fn-q" tabindex="-1">Tell us a little more</h2>
-            <p class="fn-sub">You flagged a few things in Phase 1. A sentence or two on each gives your doctor what they need — no need to repeat anything you&rsquo;ve already told us elsewhere.</p>
-            <div id="detailFields"></div>
-          </section>
-
-          <section class="fn-screen" data-screen="p2-more" hidden>
-            <h2 class="fn-q" tabindex="-1">Anything else your care team should know?</h2>
-            <p class="fn-sub">Anything about your health, history, or goals that hasn&rsquo;t come up yet. This one is optional.</p>
-            <div class="fn-field">
-              <label for="moreText">Anything else <span style="font-weight:400;color:var(--slate);">(optional)</span></label>
-              <textarea class="fn-input" id="moreText" placeholder="Type here — or just press Continue to skip"></textarea>
+            <div class="fn-field" style="margin-top:18px;" data-hj-suppress data-cs-mask>
+              <label for="contraText" data-hj-suppress data-cs-mask>What contraception do you currently use, if any? <span style="font-weight:400;color:var(--slate);">(optional)</span></label>
+              <input class="fn-input" id="contraText" type="text" placeholder="e.g. Birth control pill, IUD, none"  data-hj-suppress  data-cs-mask />
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="p2-consents" hidden>
-            <h2 class="fn-q" tabindex="-1">Consents &amp; agreements</h2>
-            <p class="fn-sub">Your visit starts as soon as one of our doctors reviews this file, so these need to be agreed before you submit. Please read and check each one.</p>
-            <div class="fn-checks">
-              <label class="fn-check"><input type="checkbox" id="consentTele" /><span><strong>Telehealth consent.</strong> I consent to receive medical care from MedMethod Direct by telehealth, including by text message and virtual visits, and I understand telehealth has the same standard of care as an in-person visit.<small>Required to begin your visit.</small></span></label>
-              <label class="fn-check"><input type="checkbox" id="consentComp" /><span><strong>Compounded medication acknowledgment.</strong> I understand that if medication is prescribed, it is a compounded medication prepared by a licensed pharmacy. Compounded medications are not FDA-approved and have not been evaluated by the FDA for safety or effectiveness.<small>Required if medication is prescribed.</small></span></label>
-              <label class="fn-check"><input type="checkbox" id="consentTerms" /><span><strong>Terms &amp; Privacy.</strong> I have read and agree to MedMethod Direct&rsquo;s Terms of Service and Privacy Policy, including how my health information is used for my care.<small>Required to submit your file.</small></span></label>
+          <section class="fn-screen" data-screen="p2-details" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Tell us a little more</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>You flagged a few things in Phase 1. A sentence or two on each gives your doctor what they need — no need to repeat anything you&rsquo;ve already told us elsewhere.</p>
+            <div id="detailFields" data-hj-suppress data-cs-mask></div>
+          </section>
+
+          <section class="fn-screen" data-screen="p2-more" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Anything else your care team should know?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Anything about your health, history, or goals that hasn&rsquo;t come up yet. This one is optional.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="moreText" data-hj-suppress data-cs-mask>Anything else <span style="font-weight:400;color:var(--slate);">(optional)</span></label>
+              <textarea class="fn-input" id="moreText" placeholder="Type here — or just press Continue to skip" data-hj-suppress data-cs-mask></textarea>
             </div>
           </section>
 
-          <section class="fn-screen" data-screen="p2-sign" hidden>
-            <h2 class="fn-q" tabindex="-1">Sign your medical file</h2>
-            <p class="fn-sub">Your electronic signature confirms your answers are accurate and that you agree to the consents on the previous screen.</p>
-            <div class="fn-field">
-              <label for="sigName">Electronic signature</label>
-              <input class="fn-input fn-sig" id="sigName" type="text" autocomplete="name" placeholder="Your full name" />
+          <section class="fn-screen" data-screen="p2-consents" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Consents &amp; agreements</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Your visit starts as soon as one of our doctors reviews this file, so these need to be agreed before you submit. Please read and check each one.</p>
+            <div class="fn-checks" data-hj-suppress data-cs-mask>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" id="consentTele"  data-hj-suppress  data-cs-mask /><span><strong>Telehealth consent.</strong> I consent to receive medical care from MedMethod Direct by telehealth, including by text message and virtual visits, and I understand telehealth has the same standard of care as an in-person visit.<small>Required to begin your visit.</small></span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" id="consentComp"  data-hj-suppress  data-cs-mask /><span><strong>Compounded medication acknowledgment.</strong> I understand that if medication is prescribed, it is a compounded medication prepared by a licensed pharmacy. Compounded medications are not FDA-approved and have not been evaluated by the FDA for safety or effectiveness.<small>Required if medication is prescribed.</small></span></label>
+              <label class="fn-check" data-hj-suppress data-cs-mask><input type="checkbox" id="consentTerms"  data-hj-suppress  data-cs-mask /><span><strong>Terms &amp; Privacy.</strong> I have read and agree to MedMethod Direct&rsquo;s Terms of Service and Privacy Policy, including how my health information is used for my care.<small>Required to submit your file.</small></span></label>
+            </div>
+          </section>
+
+          <section class="fn-screen" data-screen="p2-sign" hidden data-hj-suppress data-cs-mask>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Sign your medical file</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Your electronic signature confirms your answers are accurate and that you agree to the consents on the previous screen.</p>
+            <div class="fn-field" data-hj-suppress data-cs-mask>
+              <label for="sigName" data-hj-suppress data-cs-mask>Electronic signature</label>
+              <input class="fn-input fn-sig" id="sigName" type="text" autocomplete="name" placeholder="Your full name"  data-hj-suppress  data-cs-mask />
             </div>
             <p style="font-size:14.5px;color:var(--slate);">Type your first and last name — this is your electronic signature.</p>
-            <p style="font-size:14.5px;color:var(--slate);margin-top:10px;">Date: <strong style="color:var(--navy);" id="sigDate">—</strong></p>
+            <p style="font-size:14.5px;color:var(--slate);margin-top:10px;">Date: <strong style="color:var(--navy);" id="sigDate" data-hj-suppress data-cs-mask>—</strong></p>
           </section>
 
           <!-- ===== CONFIRMATION ===== -->
 
-          <section class="fn-screen" data-screen="v-confirm" hidden>
+          <section class="fn-screen" data-screen="v-confirm" hidden data-hj-suppress data-cs-mask>
             <p id="demoConfirmationNote" class="demo-note" role="note" hidden>Walkthrough complete. No payment, prescription, message, or medical submission was made.</p>
-            <div class="fn-received">
+            <div class="fn-received" data-hj-suppress data-cs-mask>
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#00756B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/></svg>
               <div>
                 <div class="r-title">Your medical file is complete<span id="confNameEcho"></span>.</div>
                 <div class="r-sub">Phase 1 and Phase 2 are both in — nothing else is needed from you right now.</div>
               </div>
             </div>
-            <h2 class="fn-q" tabindex="-1">What happens next</h2>
-            <ol class="fn-next">
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What happens next</h2>
+            <ol class="fn-next" data-hj-suppress data-cs-mask>
               <li><span class="n-num">1</span><span><strong>One of our doctors reviews your file</strong> — your quiz answers, your Phase 2 medical history, and your signed consents.</span></li>
               <li><span class="n-num">2</span><span><strong>Your doctor will text you if they have questions</strong> — at the mobile number you provided<span id="confPhoneEcho"></span>, right in the same conversation.</span></li>
               <li><span class="n-num">3</span><span><strong>If approved, your prescription goes to the pharmacy</strong> and your medication is shipped directly to your door, with tracking by text.</span></li>
               <li><span class="n-num">4</span><span><strong>If you&rsquo;re not eligible, you get a full refund</strong> — that&rsquo;s the guarantee, no forms to file.</span></li>
             </ol>
-            <p class="fn-seclabel">Order Recap</p>
-            <div class="fn-summary">
+            <p class="fn-seclabel" data-hj-suppress data-cs-mask>Order Recap</p>
+            <div class="fn-summary" data-hj-suppress data-cs-mask>
               <dl style="margin:0;">
-                <div class="fn-dl-row"><dt id="confPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="confPlanPrice">$149</dd></div>
-                <div class="fn-dl-row"><dt>Overnight shipping</dt><dd id="confShipping">$—</dd></div>
-                <div class="fn-dl-row total"><dt>Total</dt><dd id="confTotal">$149 + shipping</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="confPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="confPlanPrice">$149</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Overnight shipping</dt><dd id="confShipping">$—</dd></div>
+                <div class="fn-dl-row total" data-hj-suppress data-cs-mask><dt>Total</dt><dd id="confTotal">$149 + shipping</dd></div>
               </dl>
             </div>
           </section>
 
-          <p class="fn-error" id="fnError" role="alert" hidden></p>
+          <p class="fn-error" id="fnError" role="alert" hidden data-hj-suppress data-cs-mask></p>
         </div>
       </div>
 
-      <div class="fn-footer">
-        <div class="fn-footer-inner">
-          <button class="btn teal fn-continue" id="fnContinue" type="button">Continue <span class="arr">&rarr;</span></button>
-          <p class="fn-foot-note" id="fnFootNote">Takes about 2 minutes &middot; Reviewed by one of our doctors</p>
+      <div class="fn-footer" data-hj-suppress data-cs-mask>
+        <div class="fn-footer-inner" data-hj-suppress data-cs-mask>
+          <button class="btn teal fn-continue" id="fnContinue" type="button" data-hj-suppress data-cs-mask>Continue <span class="arr">&rarr;</span></button>
+          <p class="fn-foot-note" id="fnFootNote" data-hj-suppress data-cs-mask>Takes about 2 minutes &middot; Reviewed by one of our doctors</p>
         </div>
       </div>
     </div>
 
-    <script src="/assets/tirzepatide-lp-transport.js?v=48dc06b3"></script>
+    <script src="/assets/tirzepatide-lp-transport.js?v=f5dacfd2"></script>
+    <script src="/assets/tirzepatide-lp-neutral-events.js?v=20261201-1"></script>
     <script>
       (function () {
+        // Local QA notifications only: recording/Hotjar forwarding remain OFF.
+        function emitNeutral(name) { if (window.MmdTirzepatideLpNeutralEvents) window.MmdTirzepatideLpNeutralEvents.emit(name); }
+        emitNeutral("lp_viewed");
         // Accordions: standalone toggles + single-open groups.
         function setOpen(acc, open) {
           acc.classList.toggle("open", open);
@@ -1559,6 +1571,7 @@
             });
             plan.classList.add("selected");
             plan.setAttribute("aria-checked", "true");
+            emitNeutral("plan_selected");
           });
         });
       })();
@@ -1590,6 +1603,9 @@
         var paymentReady = false, paymentInitializing = false, paymentBusy = false, orderVerified = false, completed = false;
         var api = window.MmdTirzepatideLpApi;
         var resumeRestored = false;
+        var formStarted = false, submittedEvent = false;
+        var neutralEvents = window.MmdTirzepatideLpNeutralEvents;
+        function emitNeutral(name) { if (neutralEvents) neutralEvents.emit(name); }
         var demoRequested = document.documentElement.hasAttribute("data-demo-requested");
         document.documentElement.removeAttribute("data-demo-requested");
         var demoEnabled = false, demoPending = true, demoFailed = false, demoInfo = null;
@@ -1810,7 +1826,7 @@
             quotes={monthly:results[0],quarter:results[1]}; renderQuote();
             if(!results[0].served){
               if(demoEnabled) console.info('[demo] would send Hotjar lp_state_unserved');
-              else if(!demoRequested && !demoEnabled && typeof window.hj==="function") window.hj("event","lp_state_unserved");
+              emitNeutral("lp_state_unserved");
             }
           }).catch(function(){if(seq===quoteSequence){quotes={};quote=null;renderQuote();if(demoRequested) demoUnavailable();else showError("Shipping could not be calculated. Please try again.");}});
         }
@@ -1819,11 +1835,15 @@
         function setBusy(b){ paymentBusy=b; syncDemoControls(); }
         function paidScreen(){
           if(!demoAccessAllowed()) return;
+          if (!orderVerified) emitNeutral("payment_success");
           orderVerified=true; paymentReady=true;
           if(!phase2Added){ flow=flow.concat(P2,["v-confirm"]);phase2Added=true;buildDetails(); }
           goTo(flow.indexOf("p2-intro"));
         }
-        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
+        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen,onPaymentAttempt:function(status){
+          if(status==="started") emitNeutral("payment_started");
+          else if(status==="failed") emitNeutral("payment_failed");
+        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
 
         /* ---------------- Progress / chrome ---------------- */
         function segInfo(id) {
@@ -1882,6 +1902,7 @@
           if (id === "p2-sign") $("sigDate").textContent = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
           if (id === "v-confirm") fillConfirm();
           syncPaymentButton();
+          if (!overlay.hidden && neutralEvents) neutralEvents.screen(id);
           var h = screens[id].querySelector(".fn-q");
           if (h) h.focus({ preventScroll: true });
         }
@@ -1897,7 +1918,9 @@
           if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
           var i = idx - 1;
           while (i > 0 && skip(flow[i])) i--;
+          var previous = idx;
           idx = Math.max(0, i);
+          if (idx !== previous) emitNeutral("form_back");
           show();
         }
 
@@ -2070,16 +2093,16 @@
           });
           var html = "";
           if (S.conditions.length) {
-            html += '<div class="fn-field"><label>You selected: ' + S.conditions.join("; ") + '</label>' +
-              '<textarea data-detail="conditions" class="fn-input fn-detail-ta" placeholder="When were you diagnosed, and how is it being treated or managed?"></textarea></div>';
+            html += '<div class="fn-field" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>You selected: ' + S.conditions.join("; ") + '</label>' +
+              '<textarea data-detail="conditions" class="fn-input fn-detail-ta" placeholder="When were you diagnosed, and how is it being treated or managed?" data-hj-suppress data-cs-mask></textarea></div>';
           }
           if (S.surgery === "Yes") {
-            html += '<div class="fn-field"><label>Your surgery or procedure' + (S.surgeryDetails ? ' — you told us: \u201C' + escapeText(S.surgeryDetails) + '\u201D' : '') + '</label>' +
-              '<textarea data-detail="surgery" class="fn-input fn-detail-ta" placeholder="Anything else about it — exact date, surgeon\u2019s guidance, how recovery went?"></textarea></div>';
+            html += '<div class="fn-field" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>Your surgery or procedure' + (S.surgeryDetails ? ' — you told us: \u201C' + escapeText(S.surgeryDetails) + '\u201D' : '') + '</label>' +
+              '<textarea data-detail="surgery" class="fn-input fn-detail-ta" placeholder="Anything else about it — exact date, surgeon\u2019s guidance, how recovery went?" data-hj-suppress data-cs-mask></textarea></div>';
           }
           if (S.glp1 && S.glp1 !== "Never Taken") {
-            html += '<div class="fn-field"><label>Your GLP-1 history (' + S.glp1.toLowerCase() + ')</label>' +
-              '<textarea data-detail="glp1" class="fn-input fn-detail-ta" placeholder="Which medication, what dose, and when did you last take it? Any side effects?"></textarea></div>';
+            html += '<div class="fn-field" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>Your GLP-1 history (' + S.glp1.toLowerCase() + ')</label>' +
+              '<textarea data-detail="glp1" class="fn-input fn-detail-ta" placeholder="Which medication, what dose, and when did you last take it? Any side effects?" data-hj-suppress data-cs-mask></textarea></div>';
           }
           wrap.innerHTML = html;
           if (demoEnabled) wrap.querySelectorAll(".fn-detail-ta").forEach(function (el) {
@@ -2162,7 +2185,7 @@
             p.setAttribute("aria-checked", on ? "true" : "false");
           });
         }
-        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy)return; S.plan=p.getAttribute("data-fnplan"); syncFnPlans(); refreshQuote(); }); });
+        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy)return; S.plan=p.getAttribute("data-fnplan"); syncFnPlans(); emitNeutral("plan_selected"); refreshQuote(); }); });
         $("fState").addEventListener("change", refreshQuote);
         $("shipState").addEventListener("change", function(){shippingChosen=true;refreshQuote();});
 
@@ -2172,8 +2195,9 @@
           if (medRows.querySelectorAll(".fn-med-row").length >= 6) return;
           var row = document.createElement("div");
           row.className = "fn-med-row";
-          row.innerHTML = '<input class="fn-input med-name" type="text" placeholder="Medication name" />' +
-            '<input class="fn-input med-dose" type="text" placeholder="Dosage" />' +
+          row.setAttribute("data-hj-suppress", ""); row.setAttribute("data-cs-mask", "");
+          row.innerHTML = '<input class="fn-input med-name" type="text" placeholder="Medication name" data-hj-suppress data-cs-mask />' +
+            '<input class="fn-input med-dose" type="text" placeholder="Dosage" data-hj-suppress data-cs-mask />' +
             '<button class="fn-med-remove" type="button" aria-label="Remove this medication">&times;</button>';
           row.querySelector(".fn-med-remove").addEventListener("click", function () {
             if (medRows.querySelectorAll(".fn-med-row").length > 1) row.remove();
@@ -2201,7 +2225,7 @@
           var id = flow[idx];
           collect(id);
           var msg = validate(id);
-          if (msg) { showError(msg); return; }
+          if (msg) { emitNeutral("form_validation_error"); showError(msg); return; }
           hideError();
           if (id === "v-confirm") { closeFunnel(); return; }
           if (id === "v-checkout") {
@@ -2215,7 +2239,7 @@
           }
           if (id === "p2-sign") {
             if (!orderVerified) return showError("Please complete payment before submitting your medical file.");
-            setBusy(true); api.complete(medical()).then(function(){setBusy(false);if(!demoAccessAllowed())return;completed=true;goTo(idx+1);}).catch(function(){setBusy(false);if(demoRequested)demoUnavailable();}); return;
+            setBusy(true); api.complete(medical()).then(function(){setBusy(false);if(!demoAccessAllowed())return;completed=true;if(!submittedEvent){submittedEvent=true;emitNeutral("form_submitted");}goTo(idx+1);}).catch(function(){setBusy(false);if(demoRequested)demoUnavailable();}); return;
           }
           goTo(idx + 1);
         }
@@ -2231,6 +2255,7 @@
           if(!orderVerified) landing.forEach(function (p, i) { if (p.classList.contains("selected")) S.plan = i === 1 ? "quarter" : "monthly"; });
           syncFnPlans();
           overlay.hidden = false;
+          if(!formStarted){formStarted=true;emitNeutral("form_started");}
           document.body.style.overflow = "hidden";
           goTo(idx);
         }
@@ -2240,7 +2265,7 @@
         }
         var ctaSelectors = ".header-cta, .hero-cta, .mid-cta .btn, .how .btn, .final .btn";
         document.querySelectorAll(ctaSelectors).forEach(function (a) {
-          a.addEventListener("click", function (e) { e.preventDefault(); openFunnel(); });
+          a.addEventListener("click", function (e) { e.preventDefault(); if(demoAccessAllowed()&&!paymentBusy)emitNeutral("lp_cta_clicked"); openFunnel(); });
         });
         $("fnClose").addEventListener("click", closeFunnel);
         document.addEventListener("keydown", function (e) {
@@ -2248,7 +2273,7 @@
         });
         syncDemoControls();
         initializeDemo();
-        var token=location.hash.slice(1);
+        var token=window.MmdTirzepatideLpTakeResumeEntry ? window.MmdTirzepatideLpTakeResumeEntry() : location.hash.slice(1);
         if(location.pathname==="/resume" && !demoRequested){
           history.replaceState(null,"","/resume");
           if(token&&api) api.resume(token).then(function(r){

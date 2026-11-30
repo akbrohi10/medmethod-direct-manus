@@ -126,6 +126,7 @@ function harness(url = "https://example.test/tirzepatide-lp?demo=secret", author
   };
   h.context.MmdTirzepatideLpApi = api;
   h.context.hj = vi.fn();
+  h.context.MmdTirzepatideLpNeutralEvents = { emit: vi.fn(), screen: vi.fn() };
   runInContext(funnelScript, h.context);
   const screen = () => h.document.querySelectorAll(".fn-screen").find(element => !element.hidden)?.getAttribute("data-screen");
   const next = async () => { h.$("fnContinue").fire("click"); await flush(); };
@@ -304,12 +305,13 @@ describe("tirzepatide LP secret-gated HTML demo", () => {
     expect(h.screen()).toBe("p2-details"); await h.next(); expect(h.screen()).toBe("p2-more");
   });
 
-  it("leaves the normal path blank and preserves real checkout presentation and unserved analytics", async () => {
+  it("leaves the normal path blank and uses local-only unserved events without Hotjar forwarding", async () => {
     const h = harness("https://example.test/tirzepatide-lp"); await flush();
     expect(h.$("funnel").hidden).toBe(true); expect(h.$("fFirst").value).toBe(""); expect(h.$("demoLandingBanner").hidden).toBe(true); expect(h.$("demoFunnelBanner").hidden).toBe(true); expect(h.$("demoCheckoutNote").hidden).toBe(true);
     h.document.querySelector(".header-cta")!.fire("click");
     h.$("fState").value = "Alaska"; h.$("fState").fire("change"); await flush();
-    expect(h.context.hj).toHaveBeenCalledWith("event", "lp_state_unserved"); expect(h.context.console.info).not.toHaveBeenCalled();
+    expect(h.context.MmdTirzepatideLpNeutralEvents.emit).toHaveBeenCalledWith("lp_state_unserved");
+    expect(h.context.hj).not.toHaveBeenCalled(); expect(h.context.console.info).not.toHaveBeenCalled();
     expect(h.$("cardNum").textContent).toBe(""); expect(h.api.init).not.toHaveBeenCalled();
   });
 
@@ -324,5 +326,41 @@ describe("tirzepatide LP secret-gated HTML demo", () => {
     expect(page).not.toMatch(/(?:localStorage|sessionStorage|document\.cookie)/);
     expect(page).not.toMatch(/<input[^>]*id="card(?:Num|Exp|Cvc)"/);
     expect(page).not.toContain('params.get("prefill")==="demo"');
+  });
+  it("masks whole initial answer groups, checkbox rows, plan-card parents, summaries and secure card containers", () => {
+    const h = entryHarness("https://example.test/Tirzepatide-LP");
+    for (const selector of ["#funnel", ".fn-screen", ".fn-opts", ".fn-checks", ".fn-check", ".plan-card", '[role="radiogroup"]', ".fn-summary", ".securecontainer", ".shipping-per", "input", "select", "textarea", "label"]) {
+      const nodes = h.document.querySelectorAll(selector);
+      expect(nodes.length, selector).toBeGreaterThan(0);
+      for (const node of nodes) {
+        expect(node.hasAttribute("data-hj-suppress"), `${selector}/${node.id}`).toBe(true);
+        expect(node.hasAttribute("data-cs-mask"), `${selector}/${node.id}`).toBe(true);
+      }
+    }
+    expect(page).not.toMatch(/data-hj-allow|data-cs-unmask/);
+  });
+  it("masks generated medication rows and detail labels/fields before insertion", async () => {
+    const h = harness(); await flush();
+    const condition = h.document.querySelector('input[name="cond"][value="Pancreatitis"]')!;
+    condition.checked = true; condition.fire("change");
+    await h.checkout(); await h.next();
+    for (const node of [...h.$("medRows").querySelectorAll(".fn-med-row, input"), ...h.$("detailFields").querySelectorAll(".fn-field, label, textarea")]) {
+      expect(node.hasAttribute("data-hj-suppress")).toBe(true);
+      expect(node.hasAttribute("data-cs-mask")).toBe(true);
+    }
+    expect(h.$("detailFields").querySelectorAll("textarea").length).toBeGreaterThan(0);
+  });
+  it("maps only fixed payment status strings and emits successful submission once", async () => {
+    const h = harness(); await h.checkout();
+    h.initialization().onPaymentAttempt("started");
+    h.initialization().onPaymentAttempt("failed");
+    h.initialization().onPaymentAttempt("private card details");
+    expect(h.context.MmdTirzepatideLpNeutralEvents.emit.mock.calls.filter(([name]: [string]) => name.startsWith("payment_"))).toEqual([["payment_started"], ["payment_failed"]]);
+    await h.next();
+    for (let i = 0; i < 20 && h.screen() !== "v-confirm"; i++) await h.next();
+    expect(h.screen()).toBe("v-confirm");
+    expect(h.context.MmdTirzepatideLpNeutralEvents.emit.mock.calls.filter(([name]: [string]) => name === "payment_success")).toEqual([["payment_success"]]);
+    expect(h.context.MmdTirzepatideLpNeutralEvents.emit.mock.calls.filter(([name]: [string]) => name === "form_submitted")).toEqual([["form_submitted"]]);
+    expect(h.context.hj).not.toHaveBeenCalled();
   });
 });
