@@ -13,18 +13,30 @@ import { issueTirzepatideDemoCapability, validateTirzepatideDemoHeader, assertTi
 import { TIRZEPATIDE_LP_KERAGON_HEADER } from "../tirzepatideLpDemo";
 import { randomUUID } from "node:crypto";
 import { createTirzepatideDemoSimulation } from "../tirzepatideLpDemoSimulation";
+import { validateTirzepatideHotjarTestHeader } from "../tirzepatideLpHotjarTest";
+import { validateTirzepatidePhase1 } from "../tirzepatideLpModel";
+import { tirzepatideMedicalSchema } from "../tirzepatideLpMedical";
 
 const auth = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
 const capability = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const simulation = createTirzepatideDemoSimulation({store: tirzepatideLpStore});
 const denied = () => new TRPCError({code: "FORBIDDEN", message: "This demo link is unavailable or expired. Request a new link from an administrator."});
-const patient = publicProcedure.use(async ({ctx, next}) => {
+const hotjarSimulationRoutes = new Set(["hotjarTestInfo", "demoInfo", "demoCheckout", "demoComplete", "quote"]);
+const patient = publicProcedure.use(async ({ctx, next, path}) => {
   ctx.res.setHeader("Cache-Control", "no-store, private"); ctx.res.setHeader("Referrer-Policy", "no-referrer");
   try { tirzepatideLpOrigin(ctx.req); } catch { throw new TRPCError({code: "FORBIDDEN", message: "Checkout origin is unavailable."}); }
+  const tirzHotjarTest = validateTirzepatideHotjarTestHeader(ctx.req);
   let tirzDemo: ReturnType<typeof validateTirzepatideDemoHeader>;
   try { tirzDemo = validateTirzepatideDemoHeader(ctx.req); } catch { throw denied(); }
   const tirzOpenDemo = !tirzDemo && isTirzepatideOpenDemoHeader(ctx.req);
-  return next({ctx: {...ctx, tirzDemo, tirzOpenDemo}});
+  if (tirzHotjarTest && (!tirzDemo || tirzOpenDemo || !hotjarSimulationRoutes.has(path.split(".").at(-1)!))) throw denied();
+  const tirzDemoKeragon = !tirzHotjarTest && !!tirzDemo && ctx.req.headers[TIRZEPATIDE_LP_KERAGON_HEADER] === "1";
+  return next({ctx: {...ctx, tirzDemo, tirzOpenDemo, tirzHotjarTest, tirzDemoKeragon}});
+});
+// Even an authenticated administrator cannot mix QA recording with provider/admin workflows.
+const admin = superAdminOrAdminProcedure.use(({ctx, next}) => {
+  if (validateTirzepatideHotjarTestHeader(ctx.req)) throw denied();
+  return next();
 });
 async function safe<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } catch (e) {
@@ -39,8 +51,32 @@ async function guardProviderOrder(value: TirzepatideLpCaptureInput, demo: boolea
     if (demo) assertTirzepatideDemoOrder(record);
   });
 }
+const DUMMY_NOTE = "Demo data only — no clinical submission.";
+/** QA recordings are restricted to the existing dummy identity; normal demo edits remain unchanged. */
+function assertHotjarDummyPhase1(raw: unknown): void {
+  let p: ReturnType<typeof validateTirzepatidePhase1>;
+  try { p = validateTirzepatidePhase1(raw); } catch { throw denied(); }
+  const expected = {first_name: "Demo", last_name: "Patient", email: "demo.patient@example.com", phone: "+14045550123", date_of_birth: "1985-01-15",
+    state: "Georgia", shipping_address_line1: "123 Demo St", shipping_address_line2: "", shipping_city: "Atlanta", shipping_state: "Georgia", shipping_zip: "30301"};
+  if (Object.entries(expected).some(([key, value]) => p[key as keyof typeof p] !== value) ||
+      !["", `Demo procedure — January 2025. ${DUMMY_NOTE}`].includes(p.surgery_details)) throw denied();
+}
+function assertHotjarDummyMedical(raw: unknown): void {
+  const parsed = tirzepatideMedicalSchema.safeParse(raw);
+  if (!parsed.success) throw denied();
+  const m = parsed.data;
+  if (m.signature_typed_name !== "Demo Patient" || !["", DUMMY_NOTE].includes(m.optional_notes) ||
+      !["", "None"].includes(m.contraception) || !["", "None"].includes(m.allergies_text) ||
+      !["", "Demo gastric sleeve"].includes(m.weight_loss_surgery_type) || !["", "2021 (demo)"].includes(m.weight_loss_surgery_when) ||
+      Object.values(m.flagged_details).some(value => value !== DUMMY_NOTE) ||
+      m.current_medications.some(med => !((med.name === "Metformin" && med.dosage === "500 mg") || (med.name === "Vitamin D" && med.dosage === "1000 IU")) || med.directions !== "")) throw denied();
+}
 export const tirzepatideLpRouter = router({
-  issueDemoLink: superAdminOrAdminProcedure.mutation(() => issueTirzepatideDemoCapability()),
+  issueDemoLink: admin.mutation(() => issueTirzepatideDemoCapability()),
+  hotjarTestInfo: patient.query(({ctx}) => {
+    if (!ctx.tirzHotjarTest || !ctx.tirzDemo || ctx.tirzOpenDemo || ctx.tirzDemoKeragon) throw denied();
+    return ctx.tirzHotjarTest;
+  }),
   demoInfo: patient.query(({ctx}) => {
     if (!ctx.tirzDemo && !ctx.tirzOpenDemo) throw denied();
     return {enabled: true as const, mode: "sandbox" as const, checkout: "simulated" as const, expires_at: ctx.tirzDemo ? ctx.tirzDemo.expires_at : Date.now() + 24 * 60 * 60_000};
@@ -48,15 +84,23 @@ export const tirzepatideLpRouter = router({
   demoCheckout: patient.input(z.object({checkout_uuid: z.string().uuid(), phase1: z.unknown()}).strict()).mutation(({input, ctx}) => {
     if (!ctx.tirzDemo && !ctx.tirzOpenDemo) throw denied();
     if (ctx.tirzOpenDemo && !openDemoRateLimitOk(String(ctx.req.ip ?? ctx.req.headers["x-forwarded-for"] ?? "unknown"))) throw new TRPCError({code: "TOO_MANY_REQUESTS", message: "Too many demo runs from this connection. Please try again later."});
+    if (ctx.tirzHotjarTest) assertHotjarDummyPhase1(input.phase1);
     return safe(() => simulation.checkout(input, tirzepatideLpOrigin(ctx.req)));
   }),
   demoComplete: patient.input(z.object({auth, medical: z.unknown()}).strict()).mutation(({input, ctx}) => {
     if (!ctx.tirzDemo && !ctx.tirzOpenDemo) throw denied();
+    if (ctx.tirzHotjarTest) assertHotjarDummyMedical(input.medical);
     return safe(async () => {
+      if (ctx.tirzHotjarTest) await tirzepatideLpStore.withRecord(input.auth.clientCheckoutUUID, async locked => {
+        const record = await locked.read();
+        assertTirzepatideDemoOrder(record);
+        if (!(record as {demoSimulation?: unknown}).demoSimulation) throw denied();
+        assertHotjarDummyPhase1((record as unknown as {snapshot: unknown}).snapshot);
+      });
       const result = await simulation.complete(input);
       // Opt-in ?demo=<token>&keragon=1: signed-token links only (never the open link).
       // Sends FIXED dummy Test Tirzepatide events (TEST- order id), never what the demo user typed.
-      if (ctx.tirzDemo && ctx.req.headers[TIRZEPATIDE_LP_KERAGON_HEADER] === "1") {
+      if (ctx.tirzDemoKeragon) {
         try {
           const sent = await sendTirzepatideAdminSamples(randomUUID(), tirzepatideLpOrigin(ctx.req), {testOrderPrefix: true});
           console.info(`[demo] keragon test events host=${sent.keragon_host} paid=${sent.paid_http_status} medical=${sent.medical_http_status}`);
@@ -107,18 +151,18 @@ export const tirzepatideLpRouter = router({
     if (ctx.tirzDemo) throw denied();
     return safe(() => resumeTirzepatideFile(input.token));
   }),
-  getShippingConfig: superAdminOrAdminProcedure.query(() => safe(getTirzepatideShippingConfig)),
-  updateShippingConfig: superAdminOrAdminProcedure.input(z.object({config: z.unknown()}).strict()).mutation(({input}) => safe(() => updateTirzepatideShippingConfig(input.config))),
-  getOrders: superAdminOrAdminProcedure.query(() => safe(async () => (await tirzepatideLpStore.list(100)).filter(r => !r.adminSample).map(r => ({
+  getShippingConfig: admin.query(() => safe(getTirzepatideShippingConfig)),
+  updateShippingConfig: admin.input(z.object({config: z.unknown()}).strict()).mutation(({input}) => safe(() => updateTirzepatideShippingConfig(input.config))),
+  getOrders: admin.query(() => safe(async () => (await tirzepatideLpStore.list(100)).filter(r => !r.adminSample).map(r => ({
     order_id: r.internalOrderUUID, name: `${r.snapshot.first_name} ${r.snapshot.last_name}`, email: r.snapshot.email,
     plan: r.plan === "monthly" ? "Monthly" : "3-Month", amount: (r.totalCents / 100).toFixed(2), pharmacy_route: r.shipping?.pharmacy_route,
     status: r.demoSimulation ? "Demo — no payment or clinical submission" : r.completedAt ? "ready_for_review" : r.verifiedPayment ? "paid_medical_file_pending" : r.state,
     is_test: r.is_test, keragon_failed: r.keragonFailed === true,
     delivery_status: [r.deliveries?.paid?.status, r.deliveries?.medical?.status].filter(Boolean).join(" / ") || "Not sent",
   })))),
-  resendKeragon: superAdminOrAdminProcedure.input(z.object({order_id: z.string().uuid()}).strict()).mutation(({input}) => safe(async () => {
+  resendKeragon: admin.input(z.object({order_id: z.string().uuid()}).strict()).mutation(({input}) => safe(async () => {
     const uuid = await tirzepatideLpStore.findByOrderUUID(input.order_id); if (!uuid) throw new Error();
     await (await getTirzepatideDelivery()).resendFailed(uuid); return {queued: true};
   })),
-  sendTestEvents: superAdminOrAdminProcedure.input(z.object({request_id: z.string().uuid()}).strict()).mutation(({input, ctx}) => safe(() => sendTirzepatideAdminSamples(input.request_id, tirzepatideLpOrigin(ctx.req)))),
+  sendTestEvents: admin.input(z.object({request_id: z.string().uuid()}).strict()).mutation(({input, ctx}) => safe(() => sendTirzepatideAdminSamples(input.request_id, tirzepatideLpOrigin(ctx.req)))),
 });

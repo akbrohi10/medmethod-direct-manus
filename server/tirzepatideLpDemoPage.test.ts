@@ -102,7 +102,7 @@ function entryHarness(url: string) {
   document.getElementById = id => document.querySelector(`#${id}`);
   document.createElement = tag => new Element(tag);
   const history = { replaceState: vi.fn((_state, _title, path: string) => { location.href = new URL(path, location).href; }) };
-  const context = createContext({ document, location, history, URLSearchParams, console: { info: vi.fn() }, setTimeout: vi.fn(() => 1), clearTimeout: vi.fn(), Date, window: undefined as any });
+  const context = createContext({ document, location, history, URLSearchParams, Event, dispatchEvent: vi.fn(), console: { info: vi.fn() }, setTimeout: vi.fn(() => 1), clearTimeout: vi.fn(), Date, window: undefined as any });
   context.window = context;
   runInContext(bootstrap, context);
   return { context, document, location, history, $: (id: string) => document.getElementById(id)! };

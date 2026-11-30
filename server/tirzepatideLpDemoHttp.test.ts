@@ -62,7 +62,8 @@ describe("demo-only Keragon test option", () => {
     const html = readFileSync(new URL("../client/public/tirzepatide-lp.html", import.meta.url), "utf8");
     expect(html).toContain('token !== "open") entry.keragon = true');
     const router = readFileSync(new URL("./routers/tirzepatideLp.ts", import.meta.url), "utf8");
-    expect(router).toContain("ctx.tirzDemo && ctx.req.headers[TIRZEPATIDE_LP_KERAGON_HEADER] === \"1\"");
+    expect(router).toContain("const tirzDemoKeragon = !tirzHotjarTest && !!tirzDemo && ctx.req.headers[TIRZEPATIDE_LP_KERAGON_HEADER] === \"1\"");
+    expect(router).toContain("if (ctx.tirzDemoKeragon)");
     expect(router).toContain("testOrderPrefix: true");
   });
 });

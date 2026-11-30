@@ -133,6 +133,8 @@ declare global {
   interface Window {
     MmdTirzepatideLpApi: Readonly<TirzepatideLpApi>;
     MmdTirzepatideLpTakeDemoEntry?: () => {requested: boolean; token: string | null; keragon?: boolean};
+    MmdTirzepatideLpTakeHotjarTestEntry?: () => {requested: boolean; token: string | null};
+    MmdTirzepatideLpGetHotjarTestInfo?: () => Promise<Readonly<{enabled: true; site_id: 6736717; mode: "sandbox"; checkout: "simulated"; expires_at: number}> | null>;
   }
 }
 
@@ -721,19 +723,28 @@ export function createTirzepatideLpTransport({
 // parent's tRPC HTTP adapter, keeping even state/plan input out of request URLs.
 const demoEntry = typeof window !== "undefined" && window.MmdTirzepatideLpTakeDemoEntry
   ? window.MmdTirzepatideLpTakeDemoEntry() : {requested: false, token: null};
+const hotjarTestEntry = typeof window !== "undefined" && window.MmdTirzepatideLpTakeHotjarTestEntry
+  ? window.MmdTirzepatideLpTakeHotjarTestEntry() : {requested: false, token: null};
 const client = createTRPCProxyClient<AppRouter>({
   links: [
     httpLink({
       url: "/api/tirzepatide-lp/trpc",
       transformer: superjson,
       methodOverride: "POST",
-      headers: () => demoEntry.token ? ({"x-mmd-tirz-demo": demoEntry.token, ...(demoEntry.keragon && demoEntry.token !== "open" ? {"x-mmd-tirz-keragon": "1"} : {})}) : {},
+      headers: () => demoEntry.token ? ({"x-mmd-tirz-demo": demoEntry.token,
+        ...(hotjarTestEntry.requested && hotjarTestEntry.token ? {"x-mmd-tirz-hjtest": hotjarTestEntry.token} : {}),
+        ...(!hotjarTestEntry.requested && demoEntry.keragon && demoEntry.token !== "open" ? {"x-mmd-tirz-keragon": "1"} : {})}) : {},
     }),
   ],
 });
 const payment = (client as unknown as { tirzepatideLp: TirzepatideLpRpc })
   .tirzepatideLp;
 if (typeof window !== "undefined") {
+  Object.defineProperty(window, "MmdTirzepatideLpGetHotjarTestInfo", {
+    value: () => hotjarTestEntry.requested && hotjarTestEntry.token && demoEntry.token && demoEntry.token !== "open"
+      ? client.tirzepatideLp.hotjarTestInfo.query() : Promise.resolve(null),
+    enumerable: false, configurable: false, writable: false,
+  });
   Object.defineProperty(window, "MmdTirzepatideLpApi", {
     value: createTirzepatideLpDemoTransport({
       requested: demoEntry.requested,

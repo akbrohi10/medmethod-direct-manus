@@ -757,7 +757,7 @@ describe("tirzepatide standalone typed payment transport", () => {
     );
     expect(source).toContain("createTRPCProxyClient<AppRouter>");
     expect(source).toMatch(
-      /httpLink\(\{\s*url: "\/api\/tirzepatide-lp\/trpc",\s*transformer: superjson,\s*methodOverride: "POST",\s*headers: \(\) => demoEntry\.token \? \(\{"x-mmd-tirz-demo": demoEntry\.token, \.\.\.\(demoEntry\.keragon && demoEntry\.token !== "open" \? \{"x-mmd-tirz-keragon": "1"\} : \{\}\)\}\) : \{\},\s*\}\)/
+      /httpLink\(\{\s*url: "\/api\/tirzepatide-lp\/trpc",\s*transformer: superjson,\s*methodOverride: "POST",\s*headers: \(\) => demoEntry\.token \? \(\{"x-mmd-tirz-demo": demoEntry\.token,\s*\.\.\.\(hotjarTestEntry\.requested && hotjarTestEntry\.token \? \{"x-mmd-tirz-hjtest": hotjarTestEntry\.token\} : \{\}\),\s*\.\.\.\(!hotjarTestEntry\.requested && demoEntry\.keragon && demoEntry\.token !== "open" \? \{"x-mmd-tirz-keragon": "1"\} : \{\}\)\}\) : \{\},\s*\}\)/
     );
     expect(source).toContain('"https://www.paypal.com/sdk/js"');
     expect(source).not.toMatch(

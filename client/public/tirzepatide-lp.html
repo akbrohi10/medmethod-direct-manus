@@ -8,7 +8,10 @@
         var params = new URLSearchParams(window.location.search);
         var entries = params.getAll("demo");
         var legacy = params.getAll("prefill");
-        var keragon = params.get("keragon") === "1";
+        var qaEntries = params.getAll("hjtest");
+        var qaRequested = qaEntries.length > 0;
+        var qaToken = qaEntries.length === 1 ? qaEntries[0] : null;
+        var keragon = !qaRequested && params.get("keragon") === "1";
         var requested = entries.length > 0 || legacy.indexOf("demo") !== -1;
         var token = entries.length === 1 && legacy.length <= 1 && entries[0].trim() ? entries[0] : (entries.length === 0 && legacy.length === 1 && legacy[0] === "demo" ? "open" : null);
         // Cache app-owned entries before scrubbing. Tokens never enter DOM/storage/analytics.
@@ -19,6 +22,11 @@
             var value = resumeToken; resumeToken = null; return value;
           };
         }
+        window.MmdTirzepatideLpTakeHotjarTestEntry = function () {
+          delete window.MmdTirzepatideLpTakeHotjarTestEntry;
+          var entry = {requested: qaRequested, token: qaToken};
+          qaRequested = false; qaToken = null; return entry;
+        };
         if (window.location.search || window.location.hash) window.history.replaceState(null, "", window.location.pathname);
         if (requested) {
           // A non-secret UI flag survives transport consumption; never expose the capability.
@@ -1521,8 +1529,9 @@
       </div>
     </div>
 
-    <script src="/assets/tirzepatide-lp-transport.js?v=f5dacfd2"></script>
+    <script src="/assets/tirzepatide-lp-transport.js?v=2ef2913e"></script>
     <script src="/assets/tirzepatide-lp-neutral-events.js?v=20261201-1"></script>
+    <script src="/assets/tirzepatide-lp-hotjar-test.js?v=69769543"></script>
     <script>
       (function () {
         // Local QA notifications only: recording/Hotjar forwarding remain OFF.
@@ -1738,6 +1747,7 @@
             fillDemoForm(); renderDemoCheckout();
             $("demoLandingBanner").hidden = false; $("demoFunnelBanner").hidden = false;
             syncDemoControls(); refreshQuote(); idx = 0; openFunnel();
+            if (info.checkout === "simulated") window.dispatchEvent(new Event("mmd-tirzepatide-demo-ready"));
           } catch (_) { demoUnavailable(); }
         }
 

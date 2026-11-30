@@ -1,38 +1,44 @@
-# Tirzepatide LP privacy preparation — capture OFF
+# Tirzepatide LP privacy safeguards and controlled QA
 
-The standalone `/Tirzepatide-LP` funnel is prepared with initial and dynamic masks and fixed-name local navigation/action events. **Hotjar recording and event forwarding remain OFF.** Site ID **6736717** is owner-confirmed for medmethoddirect.com. No duplicate loader was installed, no dashboard settings were changed, and this update is checkpoint-only, not published.
+**Recording remains OFF for normal visitors and ordinary demo/test/admin sessions.** The owner explicitly authorized a single exception: a double-secret, dummy-only simulated Sandbox browser document can request recording from existing site **6736717**. No dashboard settings or other pages changed. This update is checkpoint-only, not published.
 
-## Open the dummy walkthrough
+## Open a walkthrough or controlled test
 
-[Open the fully prefilled preview demo](https://3000-iwgocu23tbk4fbm4omk8n-541ff8d3.sg2.manus.computer/Tirzepatide-LP?prefill=demo).
+[The open preview walkthrough](https://3000-iwgocu23tbk4fbm4omk8n-541ff8d3.sg2.manus.computer/Tirzepatide-LP?prefill=demo) is fully prefilled and **does not record**. It preserves the ordinary “DEMO DATA — SANDBOX” banner and simulated, no-charge checkout. Reopen it to start again.
 
-The page automatically opens with dummy answers, contact/shipping details, medications, consents and signature. Click Continue through the funnel; simulated checkout makes no PayPal transaction or charge. The “DEMO DATA — SANDBOX” banner remains visible. Reopen the same link to start again. The query disappears after the application reads it; that is intentional.
+For recording review, use the separate private preview link delivered to the owner. Its shape is `/Tirzepatide-LP?demo=<signed capability>&hjtest=<separate signed capability>`. Actual capabilities are not stored in this project or guide. The second capability is HMAC-bound to the exact signed demo capability, uses a separate signing domain and expires after at most seven days. Missing QA means OFF. Invalid, expired, duplicate, open-demo, resume or Keragon combinations fail closed. Do not add `keragon=1`: any such combination is rejected.
 
-This link **does not create a Hotjar recording**. Recording is OFF, and ordinary demo/test/admin sessions must remain excluded even after any future patient-mode activation. Reviewing a recorded dummy session will require separate explicit authorization for a tightly controlled QA capture. No such exception or enabling parameter exists in this checkpoint. The signed demo link is preserved privately, but it is not needed for this walkthrough. Do not add the separately supported Keragon test-send option for privacy QA.
+The controlled link opens the prefilled simulated walkthrough automatically. All free-text, contact, measurement, date and signature controls are read-only before the loader starts. Fixed dummy options, checkboxes and state choices remain interactive for review. Only the approved Demo Patient identity, dummy address and medical free text are accepted at QA simulation endpoints. No real PayPal fields, transaction or charge occurs.
 
-After the owner publishes the checkpoint separately, the same `/Tirzepatide-LP?prefill=demo` path on medmethoddirect.com will contain these privacy changes. The live site has not been updated by this task.
+The link enables only that loaded document, not a site-wide setting. Each test has a fixed maximum **30-minute** browser deadline. Use **End Hotjar test**, reload, or leave the document to end it; the fresh ordinary demo has no tracker. Reopen the original private link while it remains valid to start another run. Keep it private: anyone possessing both bearer capabilities can open a dummy test during its lifetime. The query disappears after the application reads it; that is intentional.
 
-## Masking and request protection
+The new code is available on the unpublished preview. A live-domain version would require a separate owner publication. This task does not publish.
 
-Both `data-hj-suppress` and `data-cs-mask` cover the entire funnel, individual screens, whole option groups, option cards, checkbox rows and their parent containers. Full plan-card/radio-group parents are masked on the landing page as well as in the funnel. Inputs and labels are individually masked too. This redundancy prevents reliance on text-only masking of a selected child.
+## Access and integration isolation
 
-Order summaries, totals, calculated shipping/state text, health carryover, medication/allergy controls, consents, typed signatures/previews and next-step echoes sit inside masked parents. Generated medication rows and flagged-detail controls are masked before insertion. No upload UI was added; any future upload must receive equivalent initial parent and preview/file-name protection.
+Both capabilities are consumed from one-shot closures before query/hash removal, then sent only in private headers through the existing POST tRPC transport. Neither enters markup, storage, event payloads, captured URLs or referrers. The public `hotjarTestInfo` response contains only enabled/site/Sandbox/simulated values and a capture deadline. Ordinary documents do not make this authorization RPC.
 
-The normal standalone document now has a route-scoped Content Security Policy that permits its own assets/RPC, Google Fonts and existing PayPal resources, but blocks external tracker scripts, connections, pixels and frames. The stricter existing demo policy still wins and excludes PayPal as well as trackers. No CSP reporting endpoint was added, avoiding sensitive URL disclosure in violation reports. This does not alter shared GTM, other pages, payment settings, or server-side clinical integrations.
+QA may use only `hotjarTestInfo`, `demoInfo`, `quote`, `demoCheckout` and `demoComplete`. Provider-backed configuration, order, capture, status, retry, restore, resume, clinical completion and admin operations are rejected in QA before service work. The optional signed-demo Keragon send is forcibly disabled. QA completion verifies the stored simulated order and dummy snapshot. **No Keragon, GHL, Spruce, Meta or PayPal send occurs in this mode.** Normal payment/clinical behavior, global mode and other pages remain unchanged.
 
-Card fields remain the existing PayPal Advanced Card Fields. Their parents are masked, no `data-hj-allow-iframe` or unmask exception was added, and no application-owned card inputs were introduced. With capture OFF and tracker endpoints blocked, they are unrecorded in this checkpoint. This is not a claim that a future active tracker configuration has passed recorded-session review.
+The normal standalone Content Security Policy permits its own assets/RPC, Google Fonts and existing PayPal resources but blocks external trackers. The ordinary-demo policy remains unchanged and also excludes PayPal. Only a validated controlled QA document gets a separate policy permitting the existing Hotjar HTTPS/WSS origins and the exact `t.contentsquare.net` migrated-library fallback. No broad external origin, unsafe-eval or CSP reporting endpoint was added. Shared GTM and tags on other pages are untouched. [5]
 
-Legacy Hotjar suppression covers text/image content, but is not a verified guarantee that selected-state styling or click locations disappear. Contentsquare documents removal of a masked element’s content/children, while preserving some attributes/styles of the marked root. That is why masks include whole answer-group parents and the entire funnel rather than just selected buttons. Active-recording privacy remains unverified until a controlled recording and request review passes. [1] [2]
+## Masks and card fields
 
-## Neutral events
+Both `data-hj-suppress` and `data-cs-mask` cover the whole funnel, individual screens, complete option groups/cards, checkbox rows, plan-card/radio-group parents on both landing and funnel, inputs and labels. Order summaries/totals, shipping/state echoes, medication/allergy controls, consents, signature previews and next-step echoes sit inside masked parents. Generated medication rows and flagged-detail controls are masked before insertion. No upload interface was added; future uploads need equivalent initial parent and preview/file-name protection.
 
-`client/public/assets/tirzepatide-lp-neutral-events.js` emits only a local browser `mmd-tirzepatide-neutral-event` notification whose frozen detail is `{event: "fixed_name"}`. It never calls `hj`, `_uxa`, `identify`, a data layer, storage or a network API, even if a tracker is already present. Unknown names and extra arguments are rejected. `MmdTirzepatideLpNeutralEvents.status()` reports `{siteId: 6736717, recording: false, forwarding: false}`; the API/status are immutable and there is no URL or global switch to enable forwarding.
+Normal card fields remain existing PayPal Advanced Card Fields. Their parents are masked; no recording-allow or unmask exception and no application-owned card input was introduced. With ordinary capture OFF, they remain unrecorded. Controlled QA instead uses the masked dummy display and loads no provider fields.
 
-The 24 stable step markers map as follows. Phase 1 uses `screen_step_01` through `screen_step_14` in this order: goal, biological sex, pregnancy/breastfeeding, measurements/BMI, goal weight, conditions, surgery, GLP-1 history, state, name, email, phone, DOB, medication preference. Phase 2 uses `screen_step_15` through `screen_step_24`: introduction, medications, allergies, gastrointestinal history, kidney history, eye history, weight-loss surgery, pregnancy plans, flagged details, optional notes. These descriptions are for this guide only; they are not event payloads.
+Legacy Hotjar suppression is not a verified guarantee that selected-state styling or click locations disappear. Contentsquare full masking removes a marked element’s content/children while preserving some root attributes/styles. This is why masks include whole answer parents and the entire funnel. Root masking alone is not approval for clinical recording. [1] [2]
 
-The other screen markers are `screen_plan`, `screen_checkout`, `screen_consents`, `screen_signature` and `screen_next_steps`. Conditional screens retain stable IDs and emit only if visited. Re-showing the same current screen does not emit again; returning to a previously visited screen after Back does.
+## Fixed events and the separate recorder
 
-The fixed action names are:
+`tirzepatide-lp-neutral-events.js` remains unchanged and local-only. Its frozen notification detail is `{event: "fixed_name"}`. It never calls `hj`, `_uxa`, identify, a data layer, storage or a network API, even if a tracker is present. Its immutable status remains `{siteId:6736717, recording:false, forwarding:false}`. There is no local helper switch for activation.
+
+`tirzepatide-lp-hotjar-test.js` is separate. It requires server authorization, simulated-demo readiness, exact dummy identity, the initially masked funnel and a cleaned URL. It refuses a pre-existing tracker and loads existing site 6736717 once. It forwards only the 40 fixed neutral names plus **`qa_masking_test`**, with exactly two API arguments and no properties. An event-only API guard blocks non-event calls, including the migrated vendor’s automatic replay-link identity call and API replacements. Startup events wait for legacy or migrated queue activation so the QA tag is not lost during initialization. [3]
+
+Phase 1 stable markers `screen_step_01`–`screen_step_14` map to goal, biological sex, pregnancy/breastfeeding, measurements/BMI, goal weight, conditions, surgery, GLP-1 history, state, name, email, phone, DOB and medication preference. Phase 2 `screen_step_15`–`screen_step_24` map to introduction, medications, allergies, gastrointestinal history, kidney history, eye history, weight-loss surgery, pregnancy plans, flagged details and optional notes. These descriptions are guide text only, never event payloads. Conditional screens emit only when visited, using their stable ID.
+
+Other screen markers are `screen_plan`, `screen_checkout`, `screen_consents`, `screen_signature` and `screen_next_steps`. Action names are:
 
 ```text
 lp_viewed
@@ -48,45 +54,30 @@ form_submitted
 lp_state_unserved
 ```
 
-No answer, plan choice, error message, price, contact data, medical data, signature, order/capture ID or other identifier accompanies an event. Payment attempts include secure-frame Enter and obey existing busy/retry guards. Uncertain payment outcomes are not labeled definitive failures. Normal payment success follows strict server receipt verification; submission follows successful completion and fires once. Simulation emits the same local navigation markers solely for QA, never a Hotjar conversion or verified real-payment claim. Hotjar’s documented event API takes fixed event names; no user attributes or custom parameters are prepared. [3]
+Custom events never include answers, plan choice, errors, prices, contact/medical data, signatures, order/capture IDs or other identifiers. Payment callbacks preserve verification, busy/retry behavior and secure-frame Enter support; uncertain results are not labeled definitive failure. Normal success follows server verification and submission follows successful completion once. In QA, simulated payment/submission markers are not claims of real payment or clinical submission. Even neutral conditional screen sequences may reveal branches: only dummy QA sequences are sent, and patient recording stays OFF.
 
-Even opaque screen sequences can reveal conditional branches when an active tracker records which screens were skipped. Whole-container masking therefore must not be treated as sufficient clinical privacy clearance by itself. This must be addressed in any later activation review; nothing is transmitted now.
+## Actual controlled browser and request inspection
 
-## URL and flow preservation
+A 390×844 Chromium dummy run completed all **28 applicable screens**. It sent **11 tracker requests** only to `static.hotjar.com` and `content.hotjar.io`. The existing property loader dynamically routed through its Contentsquare one-app library; no second tag was installed. [4]
 
-The early head bootstrap caches existing demo parameters and the `/resume` fragment in one-shot closures before removing query/hash content from the visible URL. The resume token is consumed by the existing secure resume API. Tokens are not placed into DOM attributes, storage or neutral events. Normal parameters that the application does not use are removed as unnecessary. The existing clinical/payment submission flow, shipping calculations, demo authorization, routing and other pages remain unchanged.
+Three script downloads and the settings response were HTTP 200. The pageview and observed event responses were 204; the initial recording upload and resource-existence response were 200. Other final beacons were observed at document exit; not every exit response was awaited. Gzip, base64-gzip and plain JSON payloads were inspected. `qa_masking_test` appeared **once** in the transmitted event batch. The recorded funnel root retained its generic attributes but had **no child pointer or patient controls/content**.
 
-## QA completed on November 30, 2026 UTC
+Both capabilities and the tested dummy email, name/signature, DOB, contact/address and medication strings were absent from inspected tracker URLs, referrers and bodies. The automatic `contentsquare_replay_link` user attribute was absent after the event-only guard. End test returned to a fresh ordinary demo with no `hj` and capture OFF. Actual normal, open-demo and signed-demo documents made no tracker/provider request; six invalid/conflicting QA combinations returned 403. No real charge, booking, clinical webhook or marketing send occurred.
 
-All **971 focused tests across 20 files** passed, including 86 neutral-helper tests, 18 scoped CSP tests, mask-parent/dynamic-field tests, payment callbacks and existing Tirzepatide integration tests. Whole-project TypeScript, production build and whitespace checks passed. Generated bundle and built HTML/helper match source. Static markup/copy/design match the starting page after removing only mask attributes and the added script/its whitespace; CSS and all 14 embedded media assets match exactly. No full historical-site test-suite claim is made.
+These requests are **not events-only**. Recording also carries public page markup/CSS, the clean URL/title, viewport/device timing, vendor session IDs and interaction/focus metadata. The inspected DOM omitted the whole funnel’s children, but this does not prove that every interaction selector or inferred choice is concealed in the replay interface. The owner’s actual recording review is still required; no dashboard login, recording screenshot or masking approval is claimed. Look in the current **Contentsquare Session Replay/Recordings** interface if the legacy Hotjar dashboard has no session, and filter by `qa_masking_test`.
 
-Actual Chromium walkthroughs at **390×844** with open demo and **1440×900** with signed demo completed all 28 applicable screens. They checked 148 marked controls/containers, exercised Back, missing-name validation, generic plan changes and an unsupported shipping state, and reached simulated checkout, medical completion and next steps. Each sent requests only to the preview and Google Fonts: **zero PayPal, Keragon, GHL, Spruce, Meta, Hotjar or Contentsquare requests**. Pre-existing tracker API sentinels were not called.
+One eval attempt stayed blocked by CSP. Recording uploads and the dummy flow worked without allowing eval; there were no application page errors. The code has no switch to enable recording for real visitors. That remains a separate owner decision after review.
 
-Both browser runs produced this local sequence, with intentional repeats caused by Back and plan clicks:
+## Regression checks and prior OFF-state QA
 
-```text
-lp_viewed, form_started, screen_step_01, lp_cta_clicked,
-screen_step_02, form_back, screen_step_01, screen_step_02,
-screen_step_03, screen_step_04, screen_step_05, screen_step_06,
-screen_step_07, screen_step_08, screen_step_09, screen_step_10,
-form_validation_error, screen_step_11, screen_step_12,
-screen_step_13, screen_step_14, screen_plan, screen_checkout,
-lp_state_unserved, form_back, screen_plan, plan_selected,
-plan_selected, screen_checkout, payment_started, payment_success,
-screen_step_15, screen_step_16, screen_step_17, screen_step_18,
-screen_step_19, screen_step_20, screen_step_21, screen_step_22,
-screen_step_24, screen_consents, screen_signature,
-form_submitted, screen_next_steps
-```
+All **1,087 focused tests across 23 files**, whole-project TypeScript, production build, source/bundle cache-version parity and whitespace checks passed. CSS and all **14 embedded media assets** are byte-identical to privacy checkpoint `d08aa5f1`. Only controlled-QA notices and read-only behavior change in that document; ordinary design/flow and all other pages remain unchanged. The final 1440×900 compact notice/read-only/End-OFF check also passed with no application errors or horizontal overflow. No full historical-site suite claim is made.
 
-`screen_step_23` is conditional and was correctly skipped in these dummy runs; its mapping and generated masked fields were tested locally. `payment_failed` was checked with mocked decline/failure callbacks, not a fresh transaction. There were no real bookings, charges, patient submissions, webhook sends or schedule changes.
-
-A separate normal-page, empty-field check confirmed query cleanup and actual existing PayPal SDK initialization. The server-selected mode was **Live**, unchanged. No card data was entered and **no order/capture request was made**. Each field had one visible cross-origin `www.paypal.com/smart/card-field` iframe plus a hidden blank SDK helper frame, with no recording-allow attribute. Requests were limited to the preview, fonts and existing PayPal SDK/telemetry hosts, with zero tracker requests. These normal-page checks did not process a Live or Sandbox payment.
-
-Screenshots were inspected as patient-interface QA only, not Hotjar recordings. The preview CSP blocked one eval attempt per run; the flow and secure fields still initialized, and no application page errors occurred. The policy was not weakened to allow eval. No masked recording screenshot or successful recorded-session privacy review is claimed, because capture stayed OFF throughout.
+The preceding privacy checkpoint passed 971 focused tests across 20 files. Actual 390×844 open and 1440×900 signed dummy runs completed 28 screens, checked 148 masked nodes and exercised Back, validation, plan changes and unserved shipping with zero provider, clinical, advertising or tracker requests. A separate empty-field normal-page check initialized three visible secure PayPal fields in the existing Live mode, without card entry or any order/capture. Those prior screenshots were interface QA, not recordings. These historical results are not substituted for the controlled recording review.
 
 ## References
 
 [1]: https://help.hotjar.com/hc/en-us/articles/115012439167-How-to-Suppress-Text-Images-and-Elements "Hotjar suppression of text, images and elements"
 [2]: https://docs.contentsquare.com/en/web/personal-data-handling/ "Contentsquare personal data handling and full masking"
 [3]: https://help.hotjar.com/hc/en-us/articles/4405109971095-Events-API-Reference "Hotjar Events API reference"
+[4]: https://static.hotjar.com/c/hotjar-6736717.js?sv=6 "Current owner-confirmed property tracking loader"
+[5]: https://help.hotjar.com/hc/en-us/articles/115011640307-Content-Security-Policies "Hotjar Content Security Policy requirements"
