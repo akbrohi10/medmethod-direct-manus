@@ -19,15 +19,18 @@ describe("care-team discovery-call confirmation", () => {
     expect(appSource).toContain('<Route path="/care-team-booking" component={CareTeamBooking} />');
   });
 
-  it("uses the shortened scheduled-call headline and keeps both plain-text reminders", () => {
+  it("keeps the scheduled-call headline with the approved gradient and replaces both plain reminders", () => {
     expect(pageSource).not.toContain("Your Free Call Is Confirmed.");
-    expect(pageSource).toContain('<h1 className="mt-3 font-serif text-4xl font-bold leading-[1.04] tracking-[-0.035em] text-[#35152f] sm:text-5xl">');
+    expect(pageSource).toContain('<h1 className="care-team-gradient-text mt-3 font-serif text-4xl font-bold leading-[1.04] tracking-[-0.035em] sm:text-5xl">');
     expect(pageSource).toContain("Your Free 15-Minute Call Is Scheduled.");
     expect(pageSource).not.toContain("Your free 15-minute call with the MedMethod Direct Care Team has been scheduled.");
     expect(pageSource).toContain("data-care-team-text-confirmation-reminder");
-    expect(pageSource).toContain("Please reply to the text message you&apos;ll receive to confirm your spot.");
+    expect(pageSource).toContain("One quick step to lock in your spot: reply 1 to the text message we just sent you to confirm your appointment.");
+    expect(pageSource).not.toContain("Please reply to the text message you&apos;ll receive to confirm your spot.");
     expect(pageSource).toContain("data-care-team-calendar-reminder");
-    expect(pageSource).toContain("Don&apos;t forget to add this appointment to your calendar.");
+    expect(pageSource).toContain("Add to Google Calendar");
+    expect(pageSource).toContain("Add to Apple Calendar");
+    expect(pageSource).not.toContain("Don&apos;t forget to add this appointment to your calendar.");
     expect(pageSource).toContain("This free call provides general information only.");
     expect(pageSource).toContain("It does not provide medical advice, diagnosis, or treatment recommendations.");
     expect(pageSource).toContain("Please refer to your appointment confirmation for the scheduled date, time, and call details.");
@@ -45,7 +48,7 @@ describe("care-team discovery-call confirmation", () => {
     expect(metaPixelBootstrapSource).toContain('"fbq(\'track\', \'Lead\');"');
   });
 
-  it("keeps the paused Add to Calendar feature completely off the confirmation page", () => {
+  it("does not restore the paused provider-dependent Add to Calendar component", () => {
     expect(pageSource).not.toContain("CareTeamAddToCalendar");
     expect(pageSource).not.toContain("Preparing calendar options");
     expect(pageSource).not.toContain("Calendar details are still processing");
