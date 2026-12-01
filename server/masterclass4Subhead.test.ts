@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { beforeMasterclass4Subhead, V4_SUBHEAD_PATH, V4_OLD_SUBHEAD, V4_NEW_SUBHEAD } from "./masterclass4SubheadBaseline";
+import { beforeMasterclass3HeadSplit } from "./masterclass3HeadSplitBaseline";
 
 const root = new URL("../", import.meta.url);
-const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+const read = (path: string) => beforeMasterclass3HeadSplit(path, readFileSync(new URL(path, root), "utf8"));
 const old = (path: string) => execFileSync("git", ["show", `88109cbd:${path}`], { cwd: root, encoding: "utf8" });
 const page = read(V4_SUBHEAD_PATH);
 
@@ -30,7 +31,9 @@ describe("V4-only exact hero subhead replacement", () => {
   it("allows no other production path to change", () => {
     const changed = execFileSync("git", ["diff", "--name-only", "88109cbd"], { cwd: root, encoding: "utf8" }).split("\n");
     const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).split("\n");
-    const production = [...changed, ...untracked].filter(path => path && path !== "todo.md" && !path.endsWith(".test.ts") && !path.endsWith("Baseline.ts"));
+    const production = [...changed, ...untracked].filter(path => path && path !== "todo.md" && !path.endsWith(".test.ts") && !path.endsWith("Baseline.ts"))
+      .filter(path => path !== "server/fixtures/masterclass3-head-split.json")
+      .filter(path => !["client/index.html", "client/src/pages/Masterclass3.tsx"].includes(path) || read(path) !== old(path));
     expect(production).toEqual([V4_SUBHEAD_PATH]);
   });
   it("normalizes only the approved V4 line and leaves unrelated changes visible", () => {

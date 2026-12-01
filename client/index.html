@@ -2,6 +2,34 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- BEGIN MASTERCLASS3 HEAD SPLIT -->
+    <script id="mmd-masterclass3-split">
+      (function () {
+        if (window.location.pathname !== "/masterclass3") return;
+        if (new URLSearchParams(window.location.search).getAll("split").indexOf("off") !== -1) return;
+
+        var bucket = "";
+        try {
+          var match = document.cookie.match(/(?:^|;)\s*mc_split=([^;]*)/);
+          bucket = match ? match[1] : "";
+        } catch (error) {
+          // Unavailable cookie reads behave like a missing assignment.
+        }
+        if (bucket === "a") return;
+        if (bucket !== "b") {
+          bucket = Math.random() < 0.5 ? "a" : "b";
+          try {
+            document.cookie = "mc_split=" + bucket + "; Path=/; Max-Age=2592000; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
+          } catch (error) {
+            // Saving the assignment must never prevent a B redirect.
+          }
+        }
+        if (bucket === "b") {
+          window.location.replace("/masterclass4" + window.location.search + window.location.hash);
+        }
+      })();
+    </script>
+    <!-- END MASTERCLASS3 HEAD SPLIT -->
     <!-- Google Tag Manager -->
     <script>
       (function (w, d, s, l, i) {

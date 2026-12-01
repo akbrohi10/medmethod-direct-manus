@@ -1,0 +1,22 @@
+{
+  "baseline": "79eda93e",
+  "headBlock": "    <!-- BEGIN MASTERCLASS3 HEAD SPLIT -->\n    <script id=\"mmd-masterclass3-split\">\n      (function () {\n        if (window.location.pathname !== \"/masterclass3\") return;\n        if (new URLSearchParams(window.location.search).getAll(\"split\").indexOf(\"off\") !== -1) return;\n\n        var bucket = \"\";\n        try {\n          var match = document.cookie.match(/(?:^|;)\\s*mc_split=([^;]*)/);\n          bucket = match ? match[1] : \"\";\n        } catch (error) {\n          // Unavailable cookie reads behave like a missing assignment.\n        }\n        if (bucket === \"a\") return;\n        if (bucket !== \"b\") {\n          bucket = Math.random() < 0.5 ? \"a\" : \"b\";\n          try {\n            document.cookie = \"mc_split=\" + bucket + \"; Path=/; Max-Age=2592000; SameSite=Lax\" + (window.location.protocol === \"https:\" ? \"; Secure\" : \"\");\n          } catch (error) {\n            // Saving the assignment must never prevent a B redirect.\n          }\n        }\n        if (bucket === \"b\") {\n          window.location.replace(\"/masterclass4\" + window.location.search + window.location.hash);\n        }\n      })();\n    </script>\n    <!-- END MASTERCLASS3 HEAD SPLIT -->\n",
+  "htmlBeforeSha256": "8b4f1f3442ed8065ebdcdbcbc017ca10d26d7abf8f2aa90e0d486dc75abc81fc",
+  "htmlAfterSha256": "552916020af9626a0a6cf433b111f479fffb74ea340353b7589dbbc446df3bb3",
+  "v3BeforeSha256": "3cb96dfe8a78d0444bb5c8802a10196d825c172e6f4964196af77040ac82f240",
+  "v3AfterSha256": "70a2fd28c0ab1714b7b2c4acedc873d17ee20ea599e9871e68c490f21738b20d",
+  "v3Deletions": [
+    {
+      "removed": "// BEGIN MASTERCLASS3 SPLIT\n// This lazy page module runs before its content renders; no other route assigns a bucket.\nconst masterclass3SplitRedirecting = (() => {\n  if (typeof window === \"undefined\" || window.location.pathname !== \"/masterclass3\") return false;\n  try {\n    if (new URLSearchParams(window.location.search).getAll(\"split\").includes(\"off\")) return false;\n    let bucket = document.cookie.split(\";\").map(value => value.trim()).find(value => value.startsWith(\"mc_split=\"))?.slice(\"mc_split=\".length);\n    if (bucket !== \"a\" && bucket !== \"b\") {\n      bucket = Math.random() < 0.5 ? \"a\" : \"b\";\n      document.cookie = `mc_split=${bucket}; Path=/; Max-Age=${30 * 24 * 60 * 60}; SameSite=Lax${window.location.protocol === \"https:\" ? \"; Secure\" : \"\"}`;\n    }\n    if (bucket === \"b\") {\n      // Do not parse/reserialize attribution: keep its original ordering and encoding.\n      window.location.replace(\"/masterclass4\" + window.location.search + window.location.hash);\n      return true;\n    }\n  } catch {\n    // Cookie restrictions or unavailable browser APIs must not break the landing page.\n  }\n  return false;\n})();\n// END MASTERCLASS3 SPLIT\n\n",
+      "anchor": "const LOGO ="
+    },
+    {
+      "removed": "    if (masterclass3SplitRedirecting) return;\n",
+      "anchor": "    let cancelled = false;"
+    },
+    {
+      "removed": "  if (masterclass3SplitRedirecting) return null;\n\n",
+      "anchor": "  return (\n    <main"
+    }
+  ]
+}
