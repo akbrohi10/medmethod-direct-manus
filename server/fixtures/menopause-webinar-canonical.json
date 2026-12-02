@@ -1,0 +1,25 @@
+{
+  "approval": "Keep /menopause-webinar; remove only the duplicate slash route entry and permanently redirect the slash alias. Page/video/registration unchanged. No publishing.",
+  "files": {
+    "client/src/App.tsx": {
+      "beforeSha256": "934ad08ceb01af2874ee56e8eb933aefc8dce357492de7f88c08e9090ed78eac",
+      "afterSha256": "de0338355430abc2fa6d40b372ef12138a0f8ab1647d4288df6e440c65e9cffb",
+      "deltas": [
+        {
+          "before": "        <Route path=\"/feeling-stuck/\" component={FeelingStuckQuizStandaloneRedirect} />\n        <Route path=\"/Tirzepatide-LP\" component={TirzepatideLandingStandaloneRedirect} />\n        <Route path=\"/menopause-webinar\" component={MenopauseWebinarStandaloneRedirect} />\n        <Route path=\"/menopause-webinar/\" component={MenopauseWebinarStandaloneRedirect} />\n        <Route path=\"/intake/thank-you\" component={IntakeThankYouStandaloneRedirect} />\n        <Route path=\"/intake/\" component={IntakeStandaloneRedirect} />\n        <Route path=\"/weight-loss-menopause\" component={WeightLossMenopause} />\n",
+          "after": "        <Route path=\"/feeling-stuck/\" component={FeelingStuckQuizStandaloneRedirect} />\n        <Route path=\"/Tirzepatide-LP\" component={TirzepatideLandingStandaloneRedirect} />\n        <Route path=\"/menopause-webinar\" component={MenopauseWebinarStandaloneRedirect} />\n        <Route path=\"/intake/thank-you\" component={IntakeThankYouStandaloneRedirect} />\n        <Route path=\"/intake/\" component={IntakeStandaloneRedirect} />\n        <Route path=\"/weight-loss-menopause\" component={WeightLossMenopause} />\n"
+        }
+      ]
+    },
+    "server/menopauseWebinarRoutes.ts": {
+      "beforeSha256": "f75dcc4de1011766ad89d45f75aaa20892baf6bde686ae109a1ce7940a7e1709",
+      "afterSha256": "d49f0a710759b3936048b42c8eaa3a5825c38920868e491db81969c218da3ece",
+      "deltas": [
+        {
+          "before": "    : path.resolve(import.meta.dirname, \"public/menopause-webinar/index.html\"));\n\n  app.get(/^\\/menopause-webinar(?:\\/index\\.html)?\\/?$/, (req, res) => {\n    if (req.path.includes(\"/index.html\")) {\n      const query = req.originalUrl.includes(\"?\") ? req.originalUrl.slice(req.originalUrl.indexOf(\"?\")) : \"\";\n      res.redirect(308, \"/menopause-webinar\" + query);\n      return;\n",
+          "after": "    : path.resolve(import.meta.dirname, \"public/menopause-webinar/index.html\"));\n\n  app.get(/^\\/menopause-webinar(?:\\/index\\.html)?\\/?$/, (req, res) => {\n    if (req.path !== \"/menopause-webinar\") {\n      const query = req.originalUrl.includes(\"?\") ? req.originalUrl.slice(req.originalUrl.indexOf(\"?\")) : \"\";\n      res.redirect(308, \"/menopause-webinar\" + query);\n      return;\n"
+        }
+      ]
+    }
+  }
+}

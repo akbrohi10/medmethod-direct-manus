@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
@@ -163,7 +164,10 @@ function fixture(options: FixtureOptions = {}) {
     body = new LocalElement("BODY");
   const funnel = new LocalElement("DIV");
   funnel.id = "funnel";
-  if (options.masked !== false) funnel.setAttribute("data-cs-mask", "");
+  if (options.masked !== false) {
+    funnel.setAttribute("data-cs-mask", "");
+    funnel.setAttribute("data-hj-suppress", "");
+  }
   body.appendChild(funnel);
   const banner = new LocalElement("DIV");
   banner.id = "demoFunnelBanner";
@@ -403,7 +407,7 @@ function fixture(options: FixtureOptions = {}) {
       expect(typeof commands[0][1]).toBe("function");
     } else expect(uxaWrite).not.toHaveBeenCalled();
   };
-  const assertNoTracker = () => {
+  const assertNoTracker = (startup: "none" | "waiting" | "finished" = "none") => {
     expect(loaderScripts()).toEqual([]);
     expect(head.appendChild).not.toHaveBeenCalled();
     expect(document.createElement).not.toHaveBeenCalled();
@@ -414,7 +418,12 @@ function fixture(options: FixtureOptions = {}) {
       configurable: true,
     });
     expect(settingsWrite).not.toHaveBeenCalled();
-    expect(setTimeout).not.toHaveBeenCalled();
+    if (startup === "none") expect(setTimeout).not.toHaveBeenCalled();
+    else {
+      expect(setTimeout).toHaveBeenCalled();
+      expect(setTimeout.mock.calls.every(([, delay]) => delay > 0 && delay <= 100)).toBe(true);
+      expect(timers.size).toBe(startup === "waiting" ? 1 : 0);
+    }
     expect(observers).toEqual([]);
     assertNoForbiddenAccess();
   };
@@ -505,7 +514,7 @@ const invalidAuthorization: [string, unknown][] = [
   ["missing checkout", { ...authInfo(), checkout: undefined }],
   ["expired", { ...authInfo(), expires_at: NOW - 1 }],
   ["expires now", { ...authInfo(), expires_at: NOW }],
-  ["over 30 minutes", authInfo(NOW, MAX_DURATION + 1)],
+  ["over 30 minutes plus five-minute clock tolerance", authInfo(NOW, MAX_DURATION + 5 * 60 * 1000 + 1)],
   ["string expiry", { ...authInfo(), expires_at: String(NOW + 1_000) }],
   ["fractional expiry", { ...authInfo(), expires_at: NOW + 0.5 }],
   ["NaN expiry", { ...authInfo(), expires_at: NaN }],
@@ -514,6 +523,17 @@ const invalidAuthorization: [string, unknown][] = [
 ];
 
 describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
+  it("versions the corrected asset and changes no other byte of the preceding standalone document", () => {
+    const html = readFileSync(resolve(import.meta.dirname, "../client/public/tirzepatide-lp.html"), "utf8");
+    const version = createHash("sha256").update(recorderSource).digest("hex").slice(0, 8);
+    const current = `/assets/tirzepatide-lp-hotjar-test.js?v=${version}`;
+    expect(html.split(current)).toHaveLength(2);
+    const immediateBefore = html.replace(current, "/assets/tirzepatide-lp-hotjar-test.js?v=5c1b71cb");
+    expect(createHash("sha256").update(immediateBefore).digest("hex")).toBe("b410b52f066367ab19df8f5f62454d3f8c5d84996eee115a52213d30057a852d");
+    const before = html.replace(current, "/assets/tirzepatide-lp-hotjar-test.js?v=546dbcd4");
+    expect(createHash("sha256").update(before).digest("hex")).toBe("70beb902f97365389bf22243f4acd9c462e06dda7f8d2a3ed4def1bfc213fdcd");
+  });
+
   it("remains inert without the server authorization query, including late fake activation flags", async () => {
     const h = fixture({ query: false });
     Object.assign(h.context, {
@@ -644,10 +664,10 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
     expect(h.api.status()).toMatchObject({
       authorized: true,
       recordingRequested: false,
-      state: "authorized",
+      state: "waiting_for_demo",
     });
     h.emit({ event: "form_started" });
-    h.assertNoTracker();
+    h.assertNoTracker("waiting");
     h.ready();
     expect(h.calls()).toEqual([]);
     h.sdkReady();
@@ -670,13 +690,16 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
         const h = fixture({ identity: { [id]: value } });
         h.ready();
         await flushAuthorization();
+        expect(h.api.status()).toMatchObject({ authorized: true, state: "waiting_for_demo" });
+        h.assertNoTracker("waiting");
+        h.advance(10000);
         expect(h.api.status(), `${id}=${value}`).toMatchObject({
           authorized: false,
           recordingRequested: false,
-          state: "refused",
+          state: "readiness_timeout",
         });
         h.ready();
-        h.assertNoTracker();
+        h.assertNoTracker("finished");
       }
     }
   );
@@ -688,11 +711,13 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
       h.funnel.children.splice(h.funnel.children.indexOf(h.fields[id]), 1);
       h.ready();
       await flushAuthorization();
+      h.assertNoTracker("waiting");
+      h.advance(10000);
       expect(h.api.status()).toMatchObject({
-        state: "refused",
+        state: "readiness_timeout",
         recordingRequested: false,
       });
-      h.assertNoTracker();
+      h.assertNoTracker("finished");
     }
   );
 
@@ -717,17 +742,133 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
     ["hash", "", "#SYNTHETIC_PRIVATE"],
     ["query and hash", "?demo=SYNTHETIC_CAPABILITY", "#SYNTHETIC_PRIVATE"],
   ])(
-    "requires an already-clean URL: rejects %s",
+    "does not load while URL cleanup is pending: %s",
     async (_name, search, hash) => {
       const h = fixture({ search, hash });
       h.ready();
       await flushAuthorization();
       h.ready();
-      expect(h.api.status()).toMatchObject({ recordingRequested: false });
+      expect(h.api.status()).toMatchObject({ recordingRequested: false, state: "waiting_for_demo" });
       expect(h.location.replace).not.toHaveBeenCalled();
-      h.assertNoTracker();
+      h.assertNoTracker("waiting");
+      h.advance(10000);
+      expect(h.api.status()).toMatchObject({ authorized: false, state: "readiness_timeout" });
+      h.assertNoTracker("finished");
     }
   );
+
+  it.each(["authorization first", "ready first"])(
+    "recovers the reported prefill and URL race without a second ready event: %s",
+    async order => {
+      const h = fixture({ search: "?demo=SYNTHETIC&hjtest=SYNTHETIC", hash: "#pending",
+        identity: { fFirst: "", fLast: "", fEmail: "", sigName: "" } });
+      h.emit({ event: "lp_viewed" });
+      if (order === "ready first") h.ready();
+      await flushAuthorization();
+      if (order === "authorization first") h.ready();
+      h.assertNoTracker("waiting");
+      h.advance(3000);
+      h.assertNoTracker("waiting");
+      h.location.search = ""; h.location.hash = "";
+      h.advance(100);
+      h.assertNoTracker("waiting");
+      for (const id of Object.keys(DUMMY) as (keyof typeof DUMMY)[]) h.fields[id].value = DUMMY[id];
+      h.advance(100);
+      expect(h.loaderScripts()).toHaveLength(1);
+      expect(h.api.status()).toMatchObject({ authorized: true, state: "recording_requested" });
+      h.sdkReady();
+      expect(h.api.status()).toMatchObject({ state: "recording" });
+      expect(h.calls()).toEqual([["event", "qa_masking_test"], ["event", "lp_viewed"]]);
+      h.loaderScripts()[0].dispatchEvent({ type: "load" });
+      expect(h.api.status()).toMatchObject({ state: "recording" });
+      h.ready(); h.load(); h.advance(500);
+      expect(h.loaderScripts()).toHaveLength(1);
+      expect(h.calls()).toHaveLength(2);
+      h.assertNoForbiddenAccess();
+    }
+  );
+
+  it.each([9999, 10000])("enforces the original 10-second readiness deadline at %sms", async delay => {
+    const h = fixture({ identity: { sigName: "" } });
+    h.ready(); await flushAuthorization();
+    h.fields.sigName.value = DUMMY.sigName;
+    h.advance(delay);
+    if (delay < 10000) {
+      expect(h.loaderScripts()).toHaveLength(1);
+      h.sdkReady();
+      expect(h.api.status()).toMatchObject({ state: "recording" });
+    } else {
+      expect(h.api.status()).toMatchObject({ state: "readiness_timeout", authorized: false });
+      h.ready(); h.advance(100);
+      h.assertNoTracker("finished");
+    }
+  });
+
+  it("expires authorization while waiting and cannot restart after a late ready event", async () => {
+    const h = fixture({ info: authInfo(NOW, 500), identity: { sigName: "" } });
+    h.ready(); await flushAuthorization();
+    h.assertNoTracker("waiting");
+    h.advance(500);
+    expect(h.api.status()).toMatchObject({ state: "refused", authorized: false });
+    h.fields.sigName.value = DUMMY.sigName; h.ready(); h.advance(100);
+    h.assertNoTracker("finished");
+  });
+
+  it.each(["data-hj-suppress", "data-cs-mask"])("refuses immediately for missing root mask %s even during prefill", async mask => {
+    const h = fixture({ identity: { sigName: "" } });
+    h.funnel.attributes.delete(mask);
+    h.ready(); await flushAuthorization();
+    expect(h.api.status()).toMatchObject({ state: "refused", authorized: false });
+    h.funnel.setAttribute(mask, ""); h.fields.sigName.value = DUMMY.sigName; h.ready();
+    h.assertNoTracker();
+  });
+
+  it("refuses an unknown tracker appearing during the readiness wait", async () => {
+    const h = fixture({ identity: { sigName: "" } });
+    h.ready(); await flushAuthorization();
+    h.context.hj = vi.fn();
+    h.advance(100);
+    expect(h.api.status()).toMatchObject({ state: "refused", authorized: false });
+    expect(h.loaderScripts()).toEqual([]);
+    expect(h.timers.size).toBe(0);
+    expect(h.context.hj).not.toHaveBeenCalled();
+    h.assertNoForbiddenAccess();
+  });
+
+  it("waits safely for an absent funnel node without throwing and starts only after it arrives masked", async () => {
+    const h = fixture();
+    const body = h.funnel.parentNode!;
+    body.children.splice(body.children.indexOf(h.funnel), 1);
+    h.ready(); await flushAuthorization();
+    h.assertNoTracker("waiting");
+    body.appendChild(h.funnel);
+    h.advance(100);
+    expect(h.loaderScripts()).toHaveLength(1);
+    h.sdkReady();
+    expect(h.api.status()).toMatchObject({ state: "recording" });
+  });
+
+  it("never extends the 10-second deadline or duplicates polls on repeated early ready notifications", async () => {
+    const h = fixture({ identity: { sigName: "" } });
+    await flushAuthorization();
+    for (let i = 0; i < 20; i++) h.ready();
+    h.assertNoTracker("waiting");
+    expect(h.setTimeout).toHaveBeenCalledOnce();
+    h.advance(9900); h.ready();
+    h.advance(100);
+    expect(h.api.status()).toMatchObject({ state: "readiness_timeout", authorized: false });
+    h.assertNoTracker("finished");
+  });
+
+  it("bounds waiting for a missing ready notification even when fields and URL are already safe", async () => {
+    const h = fixture();
+    await flushAuthorization();
+    h.assertNoTracker("waiting");
+    h.advance(10000);
+    expect(h.api.status()).toMatchObject({ state: "readiness_timeout", authorized: false });
+    h.ready(); h.advance(100);
+    h.assertNoTracker("finished");
+  });
 
   it.each([1, MAX_DURATION - 1, MAX_DURATION])(
     "accepts an unexpired simulated sandbox authorization lasting %sms",
@@ -747,6 +888,43 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
       h.assertNoForbiddenAccess();
     }
   );
+
+  it.each([1, 37, 48, 120000, 300000])(
+    "accepts server expiry %sms beyond the client 30-minute limit without extending recording",
+    async skew => {
+      const h = await activated({ info: authInfo(NOW, MAX_DURATION + skew) });
+      expect(h.api.status()).toMatchObject({ state: "recording", authorized: true });
+      expect([...h.timers.values()].map(timer => timer.delay)).toEqual([MAX_DURATION]);
+      h.advance(MAX_DURATION - 1);
+      expect(h.api.status()).toMatchObject({ authorized: true });
+      h.advance(1);
+      expect(h.api.status()).toMatchObject({ state: "ended", authorized: false });
+      expect(h.location.replace).toHaveBeenCalledWith(END_URL);
+      const calls = h.calls(); h.tracker()("event", "payment_success"); h.ready();
+      expect(h.calls()).toEqual(calls);
+      expect(h.timers.size).toBe(0);
+      h.assertNoForbiddenAccess();
+    }
+  );
+
+  it("caps at authorization receipt rather than renewing 30 minutes after delayed prefilling", async () => {
+    const h = fixture({ info: authInfo(NOW, MAX_DURATION + 48), identity: { sigName: "" } });
+    h.ready(); await flushAuthorization();
+    h.advance(3000); h.fields.sigName.value = DUMMY.sigName; h.advance(100);
+    expect(h.loaderScripts()).toHaveLength(1);
+    h.sdkReady();
+    expect([...h.timers.values()].map(timer => timer.delay)).toEqual([MAX_DURATION - 3100]);
+    h.advance(MAX_DURATION - 3100);
+    expect(h.api.status()).toMatchObject({ authorized: false, state: "ended" });
+    expect(h.timers.size).toBe(0);
+  });
+
+  it("does not enlarge a shorter server authorization even with clock tolerance", async () => {
+    const h = await activated({ info: authInfo(NOW, 500) });
+    expect([...h.timers.values()].map(timer => timer.delay)).toEqual([500]);
+    h.advance(500);
+    expect(h.api.status()).toMatchObject({ authorized: false, state: "ended" });
+  });
 
   it("forwards exactly the 40 neutral fixed names plus the one QA marker, using name-only event calls", async () => {
     const h = await activated();
@@ -1083,9 +1261,9 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
         await flushAuthorization();
         expect(h.api.status()).toMatchObject({
           authorized: true,
-          state: "authorized",
+          state: "waiting_for_demo",
         });
-        h.assertNoTracker();
+        h.assertNoTracker("waiting");
         h.ready();
       }
       expect(h.api.status()).toMatchObject({
@@ -1508,6 +1686,7 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
       expect(loader.async).toBe(true);
       expect(h.calls()).toEqual([["event", "qa_masking_test"]]);
       expect(h.setTimeout.mock.calls.map(([, delay]) => delay)).toEqual([
+        ...(order === "authorization first" ? [100] : []),
         MAX_DURATION,
         100,
       ]);
@@ -1826,7 +2005,7 @@ describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
       h.context.MmdTirzepatideLpNeutralEvents.emit(name);
     h.api.status();
     h.loaderScripts()[0].dispatchEvent({ type: "load" });
-    expect(h.api.status()).toMatchObject({ state: "loader_loaded" });
+    expect(h.api.status()).toMatchObject({ state: "recording" });
     expect(
       h
         .calls()

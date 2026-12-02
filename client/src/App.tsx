@@ -276,6 +276,15 @@ function TirzepatideLandingStandaloneRedirect() {
   return <a href="/Tirzepatide-LP">Opening Tirzepatide landing page…</a>;
 }
 
+/** Keep the new webinar's copied layout isolated from the global React theme. */
+function MenopauseWebinarStandaloneRedirect() {
+  useEffect(() => {
+    window.location.replace(window.location.pathname + window.location.search + window.location.hash);
+  }, []);
+
+  return <a href="/menopause-webinar">Opening MedMethod Direct webinar…</a>;
+}
+
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
@@ -437,6 +446,7 @@ function Router() {
         <Route path="/feeling-stuck" component={FeelingStuckQuizStandaloneRedirect} />
         <Route path="/feeling-stuck/" component={FeelingStuckQuizStandaloneRedirect} />
         <Route path="/Tirzepatide-LP" component={TirzepatideLandingStandaloneRedirect} />
+        <Route path="/menopause-webinar" component={MenopauseWebinarStandaloneRedirect} />
         <Route path="/intake/thank-you" component={IntakeThankYouStandaloneRedirect} />
         <Route path="/intake/" component={IntakeStandaloneRedirect} />
         <Route path="/weight-loss-menopause" component={WeightLossMenopause} />
@@ -453,6 +463,7 @@ function SocialProofNotificationsRouter() {
   if (location === "/hormone-symptom-quiz" || location === "/hormone-symptom-quiz/") return null;
   if (location === "/feeling-stuck" || location === "/feeling-stuck/") return null;
   if (location.replace(/\/$/, "") === "/Tirzepatide-LP") return null;
+  if (location === "/menopause-webinar" || location === "/menopause-webinar/") return null;
   if (location === "/weight-loss-menopauseV2" || location === "/weight-loss-menopauseV2/") return null;
   if (location === "/thank-you-video-4799" || location === "/thank-you-video-4799/") return null;
   if (location === "/thank-you-video-97" || location === "/thank-you-video-97/") return null;

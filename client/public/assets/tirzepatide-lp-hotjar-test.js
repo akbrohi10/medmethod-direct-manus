@@ -7,7 +7,7 @@
   if (window.MmdTirzepatideLpHotjarTest) return;
   var authorized = false, ready = false, started = false, deadline = 0, phase = "off";
   var migratedPageReady = false;
-  var timer = null, readyTimer = null, observer = null, queue = [];
+  var timer = null, readyTimer = null, startTimer = null, startDeadline = 0, observer = null, queue = [];
   var allowed = ["lp_viewed", "screen_plan", "screen_checkout", "screen_consents", "screen_signature", "screen_next_steps",
     "lp_cta_clicked", "form_started", "form_back", "form_validation_error", "plan_selected", "payment_started", "payment_success",
     "payment_failed", "form_submitted", "lp_state_unserved"];
@@ -23,6 +23,7 @@
     if (observer) observer.disconnect();
     if (timer) window.clearTimeout(timer);
     if (readyTimer) window.clearTimeout(readyTimer);
+    if (startTimer) window.clearTimeout(startTimer);
     // A new standalone document has no tracker. Nothing survives as an enable flag.
     window.location.replace("/Tirzepatide-LP?prefill=demo");
   }
@@ -39,6 +40,7 @@
   function waitForTracker(attempt) {
     if (!active()) return;
     if (trackerReady()) {
+      phase = "recording";
       var pending = queue; queue = []; pending.forEach(send); return;
     }
     if (attempt < 600) readyTimer = window.setTimeout(function () { waitForTracker(attempt + 1); }, 100);
@@ -63,16 +65,38 @@
     });
   }
   function value(id) { var element = document.getElementById(id); return element ? element.value : ""; }
+  function refuse(state) {
+    phase = state; authorized = false; queue = [];
+    if (startTimer) window.clearTimeout(startTimer);
+    startTimer = null;
+  }
+  function waitForDemo() {
+    phase = "waiting_for_demo";
+    if (!startTimer) startTimer = window.setTimeout(function () {
+      startTimer = null; start();
+    }, Math.max(1, Math.min(100, startDeadline - Date.now(), deadline - Date.now())));
+  }
   function start() {
-    if (started || !active() || !ready || window.location.search || window.location.hash) return;
-    if (value("fFirst") !== "Demo" || value("fLast") !== "Patient" || value("fEmail") !== "demo.patient@example.com" ||
-      value("sigName") !== "Demo Patient" || !document.getElementById("funnel").hasAttribute("data-cs-mask")) {
-      phase = "refused"; authorized = false; return;
+    if (started || !authorized) return;
+    if (!active()) { refuse("refused"); return; }
+    if (Date.now() >= startDeadline) { refuse("readiness_timeout"); return; }
+    if (!ready) { waitForDemo(); return; }
+    var funnel = document.getElementById("funnel");
+    if (funnel && (!funnel.hasAttribute("data-cs-mask") || !funnel.hasAttribute("data-hj-suppress"))) {
+      refuse("refused"); return;
     }
     // Refuse to adopt a pre-existing unknown tracker or duplicate the property loader.
     if (window.hj || window._uxa || document.querySelector('script[src*="hotjar.com/"],script[src*="contentsquare.net/"],script[src*="/uxa/"]')) {
-      phase = "refused"; authorized = false; return;
+      refuse("refused"); return;
     }
+    // The ready notification can precede URL scrubbing or completion of prefilling.
+    // Retry these transient conditions; never load a tracker before every gate passes.
+    if (!funnel || window.location.search || window.location.hash || value("fFirst") !== "Demo" ||
+      value("fLast") !== "Patient" || value("fEmail") !== "demo.patient@example.com" || value("sigName") !== "Demo Patient") {
+      waitForDemo(); return;
+    }
+    if (startTimer) window.clearTimeout(startTimer);
+    startTimer = null;
     lockDummyText();
     document.addEventListener("beforeinput", function (event) {
       if (active() && event.target && event.target.closest && event.target.closest("#funnel")) event.preventDefault();
@@ -111,7 +135,7 @@
     var script = document.createElement("script"); script.id = "mmd-tirz-hotjar-qa-loader";
     script.async = true; script.src = "https://static.hotjar.com/c/hotjar-6736717.js?sv=6";
     script.addEventListener("error", function () { if (active()) phase = "load_failed"; });
-    script.addEventListener("load", function () { if (active()) phase = "loader_loaded"; });
+    script.addEventListener("load", function () { if (active() && phase !== "recording") phase = "loader_loaded"; });
     started = true; phase = "recording_requested";
     queue.unshift("qa_masking_test");
     document.head.appendChild(script);
@@ -122,10 +146,13 @@
   window.addEventListener("mmd-tirzepatide-demo-ready", function () { ready = true; start(); });
   Promise.resolve().then(query).then(function (info) {
     if (!info) { queue = []; window.removeEventListener("mmd-tirzepatide-neutral-event", neutral); return; }
+    var now = Date.now(), maxDuration = 30 * 60 * 1000, clockSkew = 5 * 60 * 1000;
     if (info.enabled !== true || info.site_id !== 6736717 || info.mode !== "sandbox" || info.checkout !== "simulated" ||
-      !Number.isSafeInteger(info.expires_at) || info.expires_at <= Date.now() || info.expires_at > Date.now() + 30 * 60 * 1000) {
+      !Number.isSafeInteger(info.expires_at) || info.expires_at <= now || info.expires_at > now + maxDuration + clockSkew) {
       phase = "refused"; return;
     }
-    deadline = info.expires_at; authorized = true; phase = "authorized"; start();
+    // Server timestamps allow clock skew, never extra recording time on this device.
+    deadline = Math.min(info.expires_at, now + maxDuration); startDeadline = now + 10000;
+    authorized = true; phase = "authorized"; start();
   }).catch(function () { queue = []; phase = "refused"; });
 })(window, document);

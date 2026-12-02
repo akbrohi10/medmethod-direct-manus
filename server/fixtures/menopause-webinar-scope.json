@@ -1,0 +1,15 @@
+{
+  "client/src/App.tsx": "4b181c82059b5bdf2b3d7a54a800673f89ef67e56fa6f8fc55af65bb7fedc273",
+  "server/_core/index.ts": "3aca65358238fdf0cca131aafbca4fe91847f9af9ade487e39a601636a0a318b",
+  "client/public/replace-9to5/index.html": "fc69c40dbedf980ccce87aa916910e025b58297bb8526f162a67abb3c6118916",
+  "server/franchiseTopPicksRoutes.ts": "6e0b74e2f26dca92877f86be27cab3c0fa47ad970e8f3fa85eff338a9f7c3599",
+  "server/franchiseTopPicksRegistration.ts": "362d39e9938a057ee6a9c1a1f35fac3344d38a6ebad523a0ab6a10aa2477b0fe",
+  "client/src/pages/MasterclassVideoFirst.tsx": "099c311b0147d3947143a000b4b652f3398a60dbde7e89c3c95da71b266bfa88",
+  "client/src/pages/Masterclass2.tsx": "3b81afb6d839677e85f8dcc82874cffbe39cee358cd1dfad777f65c0dbd1a2b3",
+  "client/src/pages/Masterclass3.tsx": "70a2fd28c0ab1714b7b2c4acedc873d17ee20ea599e9871e68c490f21738b20d",
+  "client/src/pages/Masterclass4.tsx": "38867e8597bd65d27d2d15caac5042850000d1a888b7e931927a3d5c02c36f9a",
+  "client/index.html": "552916020af9626a0a6cf433b111f479fffb74ea340353b7589dbbc446df3bb3",
+  "client/src/index.css": "6aafa8bdde734e9cd651c38213e5542fa3cab29ac1d3cf1203dea1eed871088c",
+  "server/routers.ts": "d65c7902fd8ba7e40e1119f1d16009eaaa20f101cda019f1b20d315eda07794b",
+  "client/src/components/WebinarRegistrationDialog.tsx": "211ba3ee82c17dbdf3fb47717b8545c1b535b0238eaccea79a5f47fd06a5bd11"
+}

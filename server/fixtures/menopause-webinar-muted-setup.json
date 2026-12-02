@@ -1,0 +1,53 @@
+{
+  "baselineSha256": "344305a314120f0ad012e649dd510ed0b02165c738afa69f067ea420f4c81bdf",
+  "deltas": [
+    {
+      "before": ".preview-cover:not([hidden])~.preview-sound{align-items:end;padding:8px;background:transparent}\n.preview-cover:not([hidden])~.preview-sound .preview-sound-card{gap:8px;border-radius:10px;padding:6px 10px}\n.preview-cover:not([hidden])~.preview-sound strong{display:none}\n.preview-cover:not([hidden])~.preview-sound small{margin:0;font-size:12px}\n.preview-cover:not([hidden])~.preview-sound svg{width:18px;height:18px}\n",
+      "after": "/* Keep the sound invitation centered over the moving muted preview. */\n"
+    },
+    {
+      "before": ".preview-sound{position:absolute;inset:0;display:grid;place-items:center;border:0;background:rgba(38,24,59,.25);color:#fff;padding:36px 12px 12px;cursor:pointer;font-family:var(--sans);text-align:center}\n.preview-sound-card{max-width:100%;display:flex;align-items:center;gap:10px;background:rgba(36,16,68,.9);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:12px 16px;box-shadow:0 12px 28px rgba(40,16,74,.3)}\n.preview-sound svg{width:24px;height:24px;flex:none}\n.preview-sound strong{display:block;font-size:clamp(14px,1.4vw,17px);line-height:1.25}\n.preview-sound small{display:block;margin-top:4px;font-size:13px;line-height:1.3;color:#fff}\n",
+      "after": ".preview-sound{position:absolute;inset:0;display:grid;place-items:center;border:0;background:rgba(38,24,59,.25);color:#fff;padding:12px;cursor:pointer;font-family:var(--sans);text-align:center}\n.preview-sound-card{width:min(86%,368px);max-width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;background:rgba(36,16,68,.9);border:1px solid rgba(255,255,255,.25);border-radius:clamp(14px,2vw,22px);padding:clamp(10px,2.4vw,24px) 12px;box-shadow:0 12px 28px rgba(40,16,74,.3)}\n.preview-sound-icon{display:grid;place-items:center;width:clamp(32px,7vw,48px);height:clamp(32px,7vw,48px);border-radius:50%;background:rgba(255,255,255,.16)}\n.preview-sound svg{width:24px;height:24px;flex:none}\n.preview-sound strong{display:block;font-size:clamp(14px,2vw,20px);font-weight:700;line-height:1.25}\n.preview-sound small{display:block;margin-top:4px;font-size:clamp(12px,1.5vw,16px);font-weight:600;line-height:1.3;color:#fff}\n"
+    },
+    {
+      "before": ".player:has(.preview-toggle:not([hidden])) .preview-sound{align-items:end;padding:8px;background:transparent}\n.player:has(.preview-toggle:not([hidden])) .preview-sound-card{gap:8px;border-radius:10px;padding:6px 10px}\n.player:has(.preview-toggle:not([hidden])) .preview-sound strong{display:none}\n.player:has(.preview-toggle:not([hidden])) .preview-sound small{margin:0;font-size:12px}\n.player:has(.preview-toggle:not([hidden])) .preview-sound svg{width:18px;height:18px}\n",
+      "after": "/* The centered Play/Pause control is revealed only after the sound invitation. */\n"
+    },
+    {
+      "before": "        <button class=\"preview-sound\" data-preview-sound type=\"button\" aria-label=\"Restart video from the beginning with sound\"><span class=\"preview-sound-card\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m11 5-6 4H2v6h3l6 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span><strong data-preview-title>Ready to watch?</strong><small>Tap to start with sound</small></span></span></button>",
+      "after": "        <button class=\"preview-sound\" data-preview-sound type=\"button\" aria-label=\"Restart video from the beginning with sound\"><span class=\"preview-sound-card\"><span class=\"preview-sound-icon\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m11 5-6 4H2v6h3l6 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span><strong data-preview-title>Ready to watch?</strong><small>Tap to start with sound</small></span></span></button>"
+    },
+    {
+      "before": "  let userPaused = false;\n  function syncPlaybackControl(){\n    const paused = video.paused || video.ended;\n    toggle.hidden = false;",
+      "after": "  let userPaused = false;\n  let soundEnabled = false;\n  let hasPlaybackStarted = false;\n  function syncPlaybackControl(){\n    const paused = video.paused || video.ended;\n    toggle.hidden = !sound.hidden;"
+    },
+    {
+      "before": "  // The first on-camera speaker shot begins at 6.4667s; keep all original audio.\n  function syncCover(){ cover.hidden = video.currentTime >= 6.5; }",
+      "after": "  // Use the real frame only before playback; never conceal a moving opening.\n  function syncCover(){ cover.hidden = hasPlaybackStarted; }"
+    },
+    {
+      "before": "    sound.hidden = userPaused || (!video.muted && !video.paused);",
+      "after": "    sound.hidden = userPaused || soundEnabled;"
+    },
+    {
+      "before": "  // Try audible autoplay here; retain muted playback when browser policy requires it.\n  let playbackAttempt = 0;\n  async function attemptPlayback(){\n    if (userPaused) return;\n    const attempt = ++playbackAttempt;\n    enforceInline();\n    video.muted = false;\n    video.defaultMuted = false;\n    video.volume = 1;\n    sound.hidden = false;\n    try {\n      await video.play();\n      if (attempt === playbackAttempt) syncSound();\n    } catch (_) {\n      if (attempt !== playbackAttempt) return;\n      video.muted = true;\n      video.defaultMuted = true;\n      try {\n        await video.play();\n        if (attempt === playbackAttempt) syncSound();\n      } catch (_) {\n        if (attempt !== playbackAttempt) return;\n        title.textContent = 'Ready to watch?';\n        sound.hidden = false;\n      }\n    }\n  }\n",
+      "after": "  // Muted autoplay is the default; sound starts only after the visitor's gesture.\n  let playbackAttempt = 0;\n  async function attemptPlayback(){\n    if (userPaused) return;\n    if (!video.paused && !video.ended) { syncSound(); return; }\n    const attempt = ++playbackAttempt;\n    enforceInline();\n    if (!soundEnabled) {\n      video.muted = true;\n      video.defaultMuted = true;\n    }\n    try {\n      await video.play();\n      if (attempt === playbackAttempt) syncSound();\n    } catch (_) {\n      if (attempt !== playbackAttempt) return;\n      title.textContent = 'Ready to watch?';\n      sound.hidden = false;\n      syncPlaybackControl();\n    }\n  }\n"
+    },
+    {
+      "before": "  sound.addEventListener('click', async () => {\n    userPaused = false;\n    const attempt = ++playbackAttempt;",
+      "after": "  sound.addEventListener('click', async () => {\n    userPaused = false;\n    soundEnabled = true;\n    const attempt = ++playbackAttempt;"
+    },
+    {
+      "before": "      title.textContent = 'Ready to watch?';\n      sound.hidden = false;\n    }\n  });\n  toggle.addEventListener",
+      "after": "      soundEnabled = false;\n      title.textContent = 'Ready to watch?';\n      sound.hidden = false;\n      syncPlaybackControl();\n    }\n  });\n  toggle.addEventListener"
+    },
+    {
+      "before": "  video.controls = false;\n  video.loop = false;\n  video.muted = false;\n  video.defaultMuted = false;",
+      "after": "  video.controls = false;\n  video.loop = false;\n  video.muted = true;\n  video.defaultMuted = true;"
+    },
+    {
+      "before": "  video.addEventListener('pause', syncPlaybackControl);\n  video.addEventListener('ended', syncPlaybackControl);",
+      "after": "  video.addEventListener('playing', () => {\n    hasPlaybackStarted = true;\n    syncCover();\n    syncSound();\n  });\n  video.addEventListener('emptied', () => {\n    hasPlaybackStarted = false;\n    syncCover();\n  });\n  video.addEventListener('pause', syncPlaybackControl);\n  video.addEventListener('ended', syncPlaybackControl);"
+    }
+  ]
+}

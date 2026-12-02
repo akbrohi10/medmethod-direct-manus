@@ -24,6 +24,8 @@ import { intakeTextPaymentSweep } from "../intakeTextPaymentWorker";
 import { registerTirzepatideLpRoutes } from "../tirzepatideLpRoutes";
 import { allowTirzepatideDemoPage } from "../tirzepatideLpDemoHttp";
 import { applyTirzepatideLpPrivacy } from "../tirzepatideLpPrivacy";
+import { registerRetiredFranchiseTopPicksRoutes } from "../franchiseTopPicksRoutes";
+import { registerMenopauseWebinarRoutes } from "../menopauseWebinarRoutes";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -70,6 +72,8 @@ async function startServer() {
     paypalPaymentWebhookHandler
   );
 
+  registerRetiredFranchiseTopPicksRoutes(app);
+  registerMenopauseWebinarRoutes(app);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));

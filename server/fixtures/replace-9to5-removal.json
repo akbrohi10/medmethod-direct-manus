@@ -1,0 +1,52 @@
+{
+  "approval": "Delete imported /replace-9to5 page and disable its endpoint; preserve all MMD pages and shared media. No publishing.",
+  "deletedPage": {
+    "path": "client/public/replace-9to5/index.html",
+    "sha256": "fc69c40dbedf980ccce87aa916910e025b58297bb8526f162a67abb3c6118916"
+  },
+  "unmodifiedWebinarSha256": "c8d08460ed69c576be7a583291fbe6d58a8384aeaf122cb8c24e4a99c17c39e5",
+  "files": {
+    "client/src/App.tsx": {
+      "beforeSha256": "de2ae22b5807dbca77580cd840a7ea74aa3f21c2ea8c760047b7d0042898677c",
+      "afterSha256": "934ad08ceb01af2874ee56e8eb933aefc8dce357492de7f88c08e9090ed78eac",
+      "deltas": [
+        {
+          "before": "  return <a href=\"/Tirzepatide-LP\">Opening Tirzepatide landing page\u2026</a>;\n}\n\n/** Reload only this new route into its original, isolated HTML document. */\nfunction FranchiseTopPicksStandaloneRedirect() {\n  useEffect(() => {\n    window.location.replace(window.location.pathname + window.location.search + window.location.hash);\n  }, []);\n\n  return <a href=\"/replace-9to5\">Opening Franchise Top Picks\u2026</a>;\n}\n\n/** Keep the new webinar's copied layout isolated from the global React theme. */\nfunction MenopauseWebinarStandaloneRedirect() {\n  useEffect(() => {\n",
+          "after": "  return <a href=\"/Tirzepatide-LP\">Opening Tirzepatide landing page\u2026</a>;\n}\n\n/** Keep the new webinar's copied layout isolated from the global React theme. */\nfunction MenopauseWebinarStandaloneRedirect() {\n  useEffect(() => {\n"
+        },
+        {
+          "before": "        <Route path=\"/feeling-stuck\" component={FeelingStuckQuizStandaloneRedirect} />\n        <Route path=\"/feeling-stuck/\" component={FeelingStuckQuizStandaloneRedirect} />\n        <Route path=\"/Tirzepatide-LP\" component={TirzepatideLandingStandaloneRedirect} />\n        <Route path=\"/replace-9to5\" component={FranchiseTopPicksStandaloneRedirect} />\n        <Route path=\"/replace-9to5/\" component={FranchiseTopPicksStandaloneRedirect} />\n        <Route path=\"/menopause-webinar\" component={MenopauseWebinarStandaloneRedirect} />\n        <Route path=\"/menopause-webinar/\" component={MenopauseWebinarStandaloneRedirect} />\n        <Route path=\"/intake/thank-you\" component={IntakeThankYouStandaloneRedirect} />\n",
+          "after": "        <Route path=\"/feeling-stuck\" component={FeelingStuckQuizStandaloneRedirect} />\n        <Route path=\"/feeling-stuck/\" component={FeelingStuckQuizStandaloneRedirect} />\n        <Route path=\"/Tirzepatide-LP\" component={TirzepatideLandingStandaloneRedirect} />\n        <Route path=\"/menopause-webinar\" component={MenopauseWebinarStandaloneRedirect} />\n        <Route path=\"/menopause-webinar/\" component={MenopauseWebinarStandaloneRedirect} />\n        <Route path=\"/intake/thank-you\" component={IntakeThankYouStandaloneRedirect} />\n"
+        },
+        {
+          "before": "  if (location === \"/hormone-symptom-quiz\" || location === \"/hormone-symptom-quiz/\") return null;\n  if (location === \"/feeling-stuck\" || location === \"/feeling-stuck/\") return null;\n  if (location.replace(/\\/$/, \"\") === \"/Tirzepatide-LP\") return null;\n  if (location === \"/replace-9to5\" || location === \"/replace-9to5/\") return null;\n  if (location === \"/menopause-webinar\" || location === \"/menopause-webinar/\") return null;\n  if (location === \"/weight-loss-menopauseV2\" || location === \"/weight-loss-menopauseV2/\") return null;\n  if (location === \"/thank-you-video-4799\" || location === \"/thank-you-video-4799/\") return null;\n",
+          "after": "  if (location === \"/hormone-symptom-quiz\" || location === \"/hormone-symptom-quiz/\") return null;\n  if (location === \"/feeling-stuck\" || location === \"/feeling-stuck/\") return null;\n  if (location.replace(/\\/$/, \"\") === \"/Tirzepatide-LP\") return null;\n  if (location === \"/menopause-webinar\" || location === \"/menopause-webinar/\") return null;\n  if (location === \"/weight-loss-menopauseV2\" || location === \"/weight-loss-menopauseV2/\") return null;\n  if (location === \"/thank-you-video-4799\" || location === \"/thank-you-video-4799/\") return null;\n"
+        }
+      ]
+    },
+    "server/_core/index.ts": {
+      "beforeSha256": "c6f4f95dcb55429ddab77cb72b87c6c99ff5872539e6ae6f6391363fb40dc7c8",
+      "afterSha256": "b0a0ba0f16de0b6ff641143d8d00227c3769cce5858ed98509770d05577efa00",
+      "deltas": [
+        {
+          "before": "import { registerTirzepatideLpRoutes } from \"../tirzepatideLpRoutes\";\nimport { allowTirzepatideDemoPage } from \"../tirzepatideLpDemoHttp\";\nimport { applyTirzepatideLpPrivacy } from \"../tirzepatideLpPrivacy\";\nimport { registerFranchiseTopPicksRoutes } from \"../franchiseTopPicksRoutes\";\nimport { registerMenopauseWebinarRoutes } from \"../menopauseWebinarRoutes\";\n\nfunction isPortAvailable(port: number): Promise<boolean> {\n",
+          "after": "import { registerTirzepatideLpRoutes } from \"../tirzepatideLpRoutes\";\nimport { allowTirzepatideDemoPage } from \"../tirzepatideLpDemoHttp\";\nimport { applyTirzepatideLpPrivacy } from \"../tirzepatideLpPrivacy\";\nimport { registerRetiredFranchiseTopPicksRoutes } from \"../franchiseTopPicksRoutes\";\nimport { registerMenopauseWebinarRoutes } from \"../menopauseWebinarRoutes\";\n\nfunction isPortAvailable(port: number): Promise<boolean> {\n"
+        },
+        {
+          "before": "    paypalPaymentWebhookHandler\n  );\n\n  registerFranchiseTopPicksRoutes(app);\n  registerMenopauseWebinarRoutes(app);\n  // Configure body parser with larger size limit for file uploads\n  app.use(express.json({ limit: \"50mb\" }));\n",
+          "after": "    paypalPaymentWebhookHandler\n  );\n\n  registerRetiredFranchiseTopPicksRoutes(app);\n  registerMenopauseWebinarRoutes(app);\n  // Configure body parser with larger size limit for file uploads\n  app.use(express.json({ limit: \"50mb\" }));\n"
+        }
+      ]
+    },
+    "server/franchiseTopPicksRoutes.ts": {
+      "beforeSha256": "6e0b74e2f26dca92877f86be27cab3c0fa47ad970e8f3fa85eff338a9f7c3599",
+      "afterSha256": "26762fdbc38605c2adac6cc53a34cc115a3b223e5f9f026c417140e59bc15832",
+      "deltas": [
+        {
+          "before": "import type { Express } from \"express\";\nimport path from \"node:path\";\nimport { registerFranchiseTopPicksRegistration } from \"./franchiseTopPicksRegistration\";\n\n/** The supplied FTP document stays outside MedMethod's React theme and trackers. */\nexport function registerFranchiseTopPicksRoutes(app: Express, htmlPath?: string) {\n  registerFranchiseTopPicksRegistration(app);\n  const documentPath = htmlPath ?? (process.env.NODE_ENV === \"development\"\n    ? path.resolve(import.meta.dirname, \"../client/public/replace-9to5/index.html\")\n    : path.resolve(import.meta.dirname, \"public/replace-9to5/index.html\"));\n\n  app.get(/^\\/replace-9to5(?:\\/index\\.html)?\\/?$/, (req, res) => {\n    if (req.path.includes(\"/index.html\")) {\n      const query = req.originalUrl.includes(\"?\") ? req.originalUrl.slice(req.originalUrl.indexOf(\"?\")) : \"\";\n      res.redirect(308, \"/replace-9to5\" + query);\n      return;\n    }\n    res.setHeader(\"Cache-Control\", \"no-store\");\n    res.setHeader(\"X-Content-Type-Options\", \"nosniff\");\n    res.setHeader(\"Referrer-Policy\", \"no-referrer\");\n    res.sendFile(documentPath);\n  });\n}\n",
+          "after": "import type { Express } from \"express\";\n\n/** Retired import: prevent old page links or cached forms from reaching a provider. */\nexport function registerRetiredFranchiseTopPicksRoutes(app: Express) {\n  const headers = {\n    \"Cache-Control\": \"no-store\",\n    \"X-Content-Type-Options\": \"nosniff\",\n    \"Referrer-Policy\": \"no-referrer\",\n    \"X-Robots-Tag\": \"noindex\",\n  };\n\n  app.all(/^\\/replace-9to5(?:\\/index\\.html)?\\/?$/, (_req, res) => {\n    res.set(headers).status(410).type(\"text/plain\").send(\"This page has been removed.\");\n  });\n  app.all(/^\\/api\\/franchise-top-picks\\/register\\/?$/, (_req, res) => {\n    res.set(headers).status(410).json({\n      ok: false,\n      error: \"This registration page has been removed.\",\n    });\n  });\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "sourceSha256": "77e6d6ee6642ab414eef6665f0d20aec39268a084437d7f9c812a5e47ee702c5",
+  "assets": {
+    "assets/img/award-badges.png": {
+      "url": "/manus-storage/public/award-badges_7913fb2d.png",
+      "sha256": "e15d73d88382bdb811769412c0a8c19721dd122879788d6dc1af9259d9487df6",
+      "bytes": 280078
+    },
+    "assets/img/entrepreneur-cover.png": {
+      "url": "/manus-storage/public/entrepreneur-cover_4ea92be7.png",
+      "sha256": "4a49a044fe6a1bb19363ca5733fb1f7391ad439c46bd4329247b7cc43fe11918",
+      "bytes": 125288
+    },
+    "assets/img/ftp-logo-color.png": {
+      "url": "/manus-storage/public/ftp-logo-color_45671dc0.png",
+      "sha256": "3ee29ab66c42bc83b07cd1b8a19038a1efb42b0cb46702e179599d118b38637e",
+      "bytes": 56095
+    },
+    "assets/img/ftp-logo-white.png": {
+      "url": "/manus-storage/public/ftp-logo-white_86d989b8.png",
+      "sha256": "f2e283badf685b76e0162d93c6e3564b8068fb7c1df51ad104c07c04c0cd4a25",
+      "bytes": 56098
+    },
+    "assets/img/kellogg-logo.png": {
+      "url": "/manus-storage/public/kellogg-logo_0abb57ee.png",
+      "sha256": "84dcc386081876a55b033c997589773060b26b3964a5160f36b5f8580eef3c1d",
+      "bytes": 41688
+    },
+    "assets/img/bary.jpg": {
+      "url": "/manus-storage/public/bary_c4fd4d32.jpg",
+      "sha256": "42bd992cf83654b60d0f4ee82de28fc5c6ea4b88519207c76be7f0d2f425d1e8",
+      "bytes": 52525
+    },
+    "assets/img/muhssin.jpg": {
+      "url": "/manus-storage/public/muhssin_49f1fdc2.jpg",
+      "sha256": "3ae2cf252097c38a55c6f1aa037871e0dbc925d22c61d2cbf3d346373ebb4250",
+      "bytes": 51183
+    },
+    "assets/img/press/collision.png": {
+      "url": "/manus-storage/public/collision_dcb3ccb0.png",
+      "sha256": "137f648dacbc5935ddffb9dde5440e83ee18c46d2232fd9d7c0509d1790e8f08",
+      "bytes": 85081
+    },
+    "assets/img/press/entrepreneur.png": {
+      "url": "/manus-storage/public/entrepreneur_e9d9af65.png",
+      "sha256": "aeaa003f59cd4eba5cfb94b608fc55c4e35d03c85db1cc9f4d594f41af407946",
+      "bytes": 108120
+    },
+    "assets/img/press/msnbc.png": {
+      "url": "/manus-storage/public/msnbc_d2c542ce.png",
+      "sha256": "8d7418c2b302a85667413735914bb03327e13865575e8c723081d63835698807",
+      "bytes": 73419
+    },
+    "assets/img/press/techcrunch.png": {
+      "url": "/manus-storage/public/techcrunch_0e461c80.png",
+      "sha256": "716286e712e6b8f783e3bfd068c3945166004413acd1a379ac4e3b32521a3731",
+      "bytes": 72653
+    },
+    "assets/img/press/washingtonian.png": {
+      "url": "/manus-storage/public/washingtonian_e730ac0e.png",
+      "sha256": "231b9bfdc85aaa2cc3972959290abee909e6c7565592097edb24e438e1e744e4",
+      "bytes": 110966
+    },
+    "assets/img/press/wbj.png": {
+      "url": "/manus-storage/public/wbj_b9d385d4.png",
+      "sha256": "b3ea54e8654a4171f80427564d3872f71fa0a95e8f2e14ccab8e9439538f8db5",
+      "bytes": 147201
+    },
+    "assets/video/webinar-intro-9to5-poster.jpg": {
+      "url": "/manus-storage/public/webinar-intro-9to5-poster_d91d6229.jpg",
+      "sha256": "ab9a1e3089d67e33413d3f5b983d9d1f7ab781e4d43b30b14921e3bd8e559b78",
+      "bytes": 57094
+    },
+    "/manus-storage/muhsin_video_3352719a.mp4": {
+      "url": "/manus-storage/public/muhsin_video_01491d95.mp4",
+      "sha256": "37b6ee9b84c791156ffd75cdd226c814cb5d55e4330af917c9ad6c45fa930840",
+      "bytes": 5373911
+    }
+  },
+  "adaptations": [
+    {
+      "before": "assets/img/award-badges.png",
+      "after": "/manus-storage/public/award-badges_7913fb2d.png",
+      "count": 1
+    },
+    {
+      "before": "assets/img/entrepreneur-cover.png",
+      "after": "/manus-storage/public/entrepreneur-cover_4ea92be7.png",
+      "count": 1
+    },
+    {
+      "before": "assets/img/ftp-logo-color.png",
+      "after": "/manus-storage/public/ftp-logo-color_45671dc0.png",
+      "count": 2
+    },
+    {
+      "before": "assets/img/ftp-logo-white.png",
+      "after": "/manus-storage/public/ftp-logo-white_86d989b8.png",
+      "count": 1
+    },
+    {
+      "before": "assets/img/kellogg-logo.png",
+      "after": "/manus-storage/public/kellogg-logo_0abb57ee.png",
+      "count": 1
+    },
+    {
+      "before": "assets/img/bary.jpg",
+      "after": "/manus-storage/public/bary_c4fd4d32.jpg",
+      "count": 2
+    },
+    {
+      "before": "assets/img/muhssin.jpg",
+      "after": "/manus-storage/public/muhssin_49f1fdc2.jpg",
+      "count": 2
+    },
+    {
+      "before": "assets/img/press/collision.png",
+      "after": "/manus-storage/public/collision_dcb3ccb0.png",
+      "count": 2
+    },
+    {
+      "before": "assets/img/press/entrepreneur.png",
+      "after": "/manus-storage/public/entrepreneur_e9d9af65.png",
+      "count": 2
+    },
+    {
+      "before": "assets/img/press/msnbc.png",
+      "after": "/manus-storage/public/msnbc_d2c542ce.png",
+      "count": 2
+    },
+    {
+      "before": "assets/img/press/techcrunch.png",
+      "after": "/manus-storage/public/techcrunch_0e461c80.png",
+      "count": 2
+    },
+    {
+      "before": "assets/img/press/washingtonian.png",
+      "after": "/manus-storage/public/washingtonian_e730ac0e.png",
+      "count": 2
+    },
+    {
+      "before": "assets/img/press/wbj.png",
+      "after": "/manus-storage/public/wbj_b9d385d4.png",
+      "count": 2
+    },
+    {
+      "before": "assets/video/webinar-intro-9to5-poster.jpg",
+      "after": "/manus-storage/public/webinar-intro-9to5-poster_d91d6229.jpg",
+      "count": 2
+    },
+    {
+      "before": "/manus-storage/muhsin_video_3352719a.mp4",
+      "after": "/manus-storage/public/muhsin_video_01491d95.mp4",
+      "count": 1
+    },
+    {
+      "before": "questionnaireUrl: \"/intake/\"",
+      "after": "questionnaireUrl: \"https://webinar.franchisetoppicks.com/intake/\"",
+      "count": 1
+    },
+    {
+      "before": "/api/register",
+      "after": "/api/franchise-top-picks/register",
+      "count": 3
+    },
+    {
+      "before": "ftp-9to5-first-visit",
+      "after": "ftp-replace-9to5-first-visit",
+      "count": 1
+    },
+    {
+      "before": "ftp-9to5-registered",
+      "after": "ftp-replace-9to5-registered",
+      "count": 2
+    },
+    {
+      "before": "      let saved = false;",
+      "after": "      let saved = false;\n      let unavailable = false;",
+      "count": 1
+    },
+    {
+      "before": "        const result = await response.json();",
+      "after": "        const result = await response.json();\n        unavailable = response.status === 503;",
+      "count": 1
+    },
+    {
+      "before": "        error.textContent = 'We couldn\u2019t confirm your registration. Please try again.';",
+      "after": "        error.textContent = unavailable\n          ? 'Registration is not available yet. The site owner needs to connect the Franchise Top Picks registration service. Please try again later.'\n          : 'We couldn\u2019t confirm your registration. Please try again.';",
+      "count": 1
+    }
+  ]
+}
