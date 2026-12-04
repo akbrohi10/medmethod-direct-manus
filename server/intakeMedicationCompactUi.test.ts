@@ -16,7 +16,7 @@ const cssPath = "client/public/intake/medication-selection.css";
 const selfPath = "server/intakeMedicationCompactUi.test.ts";
 const fixturePath = "server/fixtures/intakeMedicationCompactUi.json";
 const baselineHtmlSHA = "765001224ce1054a41b667bb916d4558c6471667c673a6cd123b4fcdcfd68d9b";
-const approvedRendererSHA = "fc4a7aed2f74543162654406150f261046b4b84eabf0f595e90942de21d3e172";
+const approvedRendererSHA = "af6775ea820070cc39c7bbe64282baa371494647fd470a4c3859440850473c2a";
 const git = (...args: string[]) => execFileSync("git", args, {
   cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
 });
@@ -29,6 +29,7 @@ const catalogSource = read("shared/treatmentCatalog.json");
 const fixture = JSON.parse(read(fixturePath)) as {
   baselineSHA256: string; baselineCommit: string; rendererBefore: string;
   rendererAfter: string; stylesheetInsertion: string; managedImages: Record<string, string>;
+  selectionImages: Record<string, string>;
 };
 
 type Spec = { label: string; value: string };
@@ -284,14 +285,15 @@ describe("compact illustrated GLP-1 medication selection — current source only
     });
   });
 
-  it("uses seven distinct managed illustration paths only in Le without mutating the catalog/review option images", () => {
+  it("uses seven distinct same-origin selection image paths only in Le without mutating the catalog/review option images", () => {
     const map = imageMap();
     expect(map.entries.map(([key]) => key).sort()).toEqual([...ids].sort());
     expect(new Set(map.entries.map(([, path]) => path)).size).toBe(7);
-    expect(Object.fromEntries(map.entries)).toEqual(fixture.managedImages);
+    expect(Object.fromEntries(map.entries)).toEqual(fixture.selectionImages);
     const beforeOptions = JSON.stringify(options);
     for (const [id, path] of map.entries) {
-      expect(path).toMatch(/^\/manus-storage\/public\/[A-Za-z0-9._-]+\.(?:png|webp|jpe?g)$/i);
+      expect(path).toMatch(/^\/api\/intake\/assets\/intake-selection-[A-Za-z0-9._-]+\.webp$/i);
+      expect(path).toBe(fixture.managedImages[id].replace("/manus-storage/public/", "/api/intake/assets/"));
       expect(path).not.toBe(catalog.glp1.options.find(option => option.value === id)!.images.intake);
       const image = nodes(byClass(render("").tree, "medication-card")[ids.indexOf(id)]).find(node => node.type === "img")!;
       expect(image.props.src).toBe(path);
@@ -369,10 +371,13 @@ describe("compact illustrated GLP-1 medication selection — current source only
     // navigation, plan-review renderer, every inline style, and all integrations.
   });
 
-  it("permits only the authorized intake HTML, scoped stylesheet, new reversible fixture, and this QA file, with no media or historical fixture changes", () => {
+  it("permits only the authorized selection UI and exactly pinned same-origin public-image repair, with no media or historical fixture changes", () => {
     const changed = git("diff", "--name-only", baselineCommit).trim().split("\n").filter(Boolean);
     const untracked = git("ls-files", "--others", "--exclude-standard").trim().split("\n").filter(Boolean);
-    const allowed = new Set([htmlPath, cssPath, selfPath, fixturePath]);
+    const imageProxy = "server/intakeMedicationImageAssets.ts";
+    expect(sha256(historical(imageProxy))).toBe("81cd913ff6faec9446fd01b3c1ca395252741fbba9705150f4a98ce46e6e2b1e");
+    expect(sha256(read(imageProxy))).toBe("691e30c2d80a7e0142b574ad23226daf8f2b616147fdd561269f8c1677506f0e");
+    const allowed = new Set([htmlPath, cssPath, selfPath, fixturePath, imageProxy, "server/intakeMedicationSelectionAssets.test.ts"]);
     const paths = [...new Set([...changed, ...untracked])];
     expect(paths.filter(path => !allowed.has(path))).toEqual([]);
     expect(paths.filter(path => /\.(?:png|jpe?g|webp|gif|svg|avif)$/i.test(path))).toEqual([]);
