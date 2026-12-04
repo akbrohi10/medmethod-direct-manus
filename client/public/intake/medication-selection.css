@@ -1,0 +1,131 @@
+/* Existing /intake/ GLP-1 selection only. No global tokens or other steps change. */
+.treatment-interest.glp1-medication-selection {
+  gap: 10px;
+}
+.treatment-interest.glp1-medication-selection .treatment-products {
+  gap: 10px;
+}
+.treatment-interest.glp1-medication-selection .medication-card {
+  border-radius: 14px;
+  scroll-margin-top: 76px;
+  scroll-margin-bottom: calc(var(--mmd-action-clearance, 100px) + 16px);
+}
+.treatment-interest.glp1-medication-selection .treatment-card-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  min-height: 0;
+}
+.treatment-interest.glp1-medication-selection .treatment-product-image {
+  flex: 0 0 clamp(100px, 30vw, 126px);
+  width: clamp(100px, 30vw, 126px);
+  height: clamp(100px, 30vw, 126px);
+  padding: 0;
+  background: transparent;
+  border-radius: 10px;
+}
+.treatment-interest.glp1-medication-selection .treatment-product-image > img {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  object-fit: contain;
+  object-position: center;
+}
+.treatment-interest.glp1-medication-selection .treatment-card-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+.treatment-interest.glp1-medication-selection .glp1-medication-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.treatment-interest.glp1-medication-selection .glp1-medication-heading .choice-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: normal;
+}
+.treatment-interest.glp1-medication-selection .glp1-medication-heading .pill {
+  flex: none;
+  align-self: flex-start;
+  margin: 2px 0 0;
+  padding: 2px 4px;
+  font-size: 10px;
+  line-height: 1.3;
+}
+.treatment-interest.glp1-medication-selection .glp1-medication-source {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+}
+.treatment-interest.glp1-medication-selection .treatment-card-copy .choice-price {
+  align-self: flex-start;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.treatment-interest.glp1-medication-selection .treatment-card-copy .choice-note {
+  margin: 0;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  overflow-wrap: normal;
+}
+.treatment-interest.glp1-medication-selection .treatment-card-copy .medication-dose-note {
+  font-size: 12px !important;
+}
+.treatment-interest.glp1-medication-selection .treatment-unsure {
+  padding: 12px;
+  gap: 10px;
+}
+/* Reuse the existing selected overlay; do not add a recommendation/default. */
+.treatment-interest.glp1-medication-selection .medication-card.selected .treatment-product-image::after {
+  line-height: 1.7;
+}
+@media (max-width: 1023px) {
+  .stage:has(> .treatment-interest.glp1-medication-selection) {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .stage:has(> .treatment-interest.glp1-medication-selection) {
+    padding-inline: 14px;
+  }
+  .treatment-interest.glp1-medication-selection .treatment-card-select {
+    gap: 8px;
+    padding: 10px;
+  }
+  .treatment-interest.glp1-medication-selection .treatment-product-image {
+    flex-basis: 96px;
+    width: 96px;
+    height: 96px;
+  }
+  .treatment-interest.glp1-medication-selection .glp1-medication-heading {
+    gap: 4px;
+  }
+  .treatment-interest.glp1-medication-selection .glp1-medication-heading .choice-title {
+    font-size: 15px;
+  }
+  .treatment-interest.glp1-medication-selection .treatment-card-copy .choice-price {
+    font-size: 14px;
+  }
+}
+@media (forced-colors: active) {
+  .treatment-interest.glp1-medication-selection .medication-card.selected {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
