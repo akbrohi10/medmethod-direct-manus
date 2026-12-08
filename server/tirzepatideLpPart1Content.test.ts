@@ -7,6 +7,7 @@ import { beforeTirzepatideLpPart1Content } from "./fixtures/tirzepatideLpPart1Co
 import { beforeTirzepatideLpFunnelFixes, beforeTirzepatideLpFunnelFixesAsset } from "./fixtures/tirzepatideLpFunnelFixesDelta";
 import { beforeTirzepatideLpPatientReviews } from "./fixtures/tirzepatideLpPatientReviewsDelta";
 import { TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy";
+import { beforeTirzepatideLpFinalCleanupAsset } from "./fixtures/tirzepatideLpFinalCleanupDelta";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
@@ -833,7 +834,8 @@ describe("Tirzepatide LP Part 1: exact content-only inverse and frozen functiona
         "client/tirzepatide-lp-transport.ts",
         "client/public/assets/tirzepatide-lp-phase1-graphics.js",
       ];
-      const source = readFileSync(resolve(root, path));
+      const raw = readFileSync(resolve(root, path));
+      const source = path === "server/_core/index.ts" ? beforeTirzepatideLpFinalCleanupAsset(path, raw.toString("utf8")) : raw;
       expect(sha(changedAssets.includes(path)
         ? beforeTirzepatideLpFunnelFixesAsset(path, source.toString("utf8"))
         : source)).toBe(expected);

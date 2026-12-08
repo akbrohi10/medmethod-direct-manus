@@ -24,6 +24,7 @@ import { intakeTextPaymentSweep } from "../intakeTextPaymentWorker";
 import { registerTirzepatideLpRoutes } from "../tirzepatideLpRoutes";
 import { allowTirzepatideDemoPage } from "../tirzepatideLpDemoHttp";
 import { applyTirzepatideLpPrivacy } from "../tirzepatideLpPrivacy";
+import { renderTirzepatideLpPriceHtml } from "../tirzepatideLpPriceHtml";
 import { registerRetiredFranchiseTopPicksRoutes } from "../franchiseTopPicksRoutes";
 import { registerMenopauseWebinarRoutes } from "../menopauseWebinarRoutes";
 
@@ -228,7 +229,7 @@ async function startServer() {
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
     applyTirzepatideLpPrivacy(res);
     if (!allowTirzepatideDemoPage(req, res)) return;
-    res.sendFile(tirzepatideLandingHtml);
+    res.type("html").send(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, "utf8")));
   });
 
   // Apple Pay / PayPal Live domain validation requires this exact dot-directory

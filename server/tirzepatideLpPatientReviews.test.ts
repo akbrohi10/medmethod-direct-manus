@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { beforeTirzepatideLpPatientReviews } from "./fixtures/tirzepatideLpPatientReviewsDelta";
+import { beforeTirzepatideLpFinalCleanup } from "./fixtures/tirzepatideLpFinalCleanupDelta";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
@@ -12,7 +13,7 @@ const componentSource = asset("tirzepatide-lp-patient-reviews.js");
 const configSource = asset("tirzepatide-lp-patient-reviews-config.js");
 const configJsonSource = asset("tirzepatide-lp-patient-reviews-config.json");
 const css = asset("tirzepatide-lp-patient-reviews.css");
-const html = read("client/public/tirzepatide-lp.html");
+const html = beforeTirzepatideLpFinalCleanup(read("client/public/tirzepatide-lp.html"));
 const sha = (source: string | Buffer) =>
   createHash("sha256").update(source).digest("hex");
 const checkpointSHA256 =

@@ -7,12 +7,15 @@ import {
   applyTirzepatideLpPrivacy,
   TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY as normalPolicy,
 } from "./tirzepatideLpPrivacy";
+import { renderTirzepatideLpPriceHtml } from "./tirzepatideLpPriceHtml";
 
 const source = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8");
 const routes = ["/Tirzepatide-LP", "/tirzepatide-lp.html", "/resume"];
 const registration = source.match(
   /app\.get\(\["\/Tirzepatide-LP", "\/tirzepatide-lp\.html", "\/resume"\], \(req, res\) => \{[\s\S]*?\n  \}\);/
 )?.[0];
+const landingHtml = '<span data-lp-price="monthly">Loading price</span><span data-lp-billed="quarter">Loading billed amount</span>';
+const readLandingHtml = vi.fn(() => landingHtml);
 
 function response() {
   const headers = new Map<string, string>();
@@ -36,8 +39,10 @@ function registeredHandler() {
   const app = { get: vi.fn() };
   new Function(
     "app", "applyTirzepatideLpPrivacy", "allowTirzepatideDemoPage", "tirzepatideLandingHtml",
+    "readFileSync", "renderTirzepatideLpPriceHtml",
     registration,
-  )(app, applyTirzepatideLpPrivacy, allowTirzepatideDemoPage, "/local/tirzepatide-lp.html");
+  )(app, applyTirzepatideLpPrivacy, allowTirzepatideDemoPage, "/local/tirzepatide-lp.html",
+    readLandingHtml, renderTirzepatideLpPriceHtml);
   expect(app.get).toHaveBeenCalledOnce();
   expect(app.get.mock.calls[0][0]).toEqual(routes);
   return app.get.mock.calls[0][1] as (req: Pick<Request, "query">, res: Response) => void;
@@ -67,7 +72,10 @@ function permits(directive: string, target: string, policy = normalPolicy): bool
   });
 }
 
-beforeEach(() => vi.stubEnv("JWT_SECRET", "lp-privacy-unit-tests-only"));
+beforeEach(() => {
+  vi.stubEnv("JWT_SECRET", "lp-privacy-unit-tests-only");
+  readLandingHtml.mockClear();
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("standalone Tirzepatide LP privacy integration", () => {
@@ -91,7 +99,12 @@ describe("standalone Tirzepatide LP privacy integration", () => {
     expect(h.headers.get("cache-control")).toBe("no-store, private");
     expect(h.headers.get("referrer-policy")).toBe("no-referrer");
     expect(h.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
-    expect(h.raw.sendFile).toHaveBeenCalledWith("/local/tirzepatide-lp.html");
+    expect(readLandingHtml).toHaveBeenCalledOnce();
+    expect(readLandingHtml).toHaveBeenCalledWith("/local/tirzepatide-lp.html", "utf8");
+    expect(h.raw.type).toHaveBeenCalledWith("html");
+    expect(h.raw.send).toHaveBeenCalledOnce();
+    expect(h.raw.send).toHaveBeenCalledWith(renderTirzepatideLpPriceHtml(landingHtml));
+    expect(h.raw.sendFile).not.toHaveBeenCalled();
     expect(h.raw.status).not.toHaveBeenCalled();
   });
 
@@ -108,7 +121,12 @@ describe("standalone Tirzepatide LP privacy integration", () => {
     expect(permits("script-src", "https://www.paypal.com/sdk/js", policy)).toBe(false);
     expect(permits("script-src", "https://tokenfield.uat.sandbox-netvalve.com/sdk/index.js", policy)).toBe(false);
     expect(policy).not.toMatch(/paypal|netvalve|report-uri|report-to/i);
-    expect(h.raw.sendFile).toHaveBeenCalledOnce();
+    expect(readLandingHtml).toHaveBeenCalledOnce();
+    expect(readLandingHtml).toHaveBeenCalledWith("/local/tirzepatide-lp.html", "utf8");
+    expect(h.raw.type).toHaveBeenCalledWith("html");
+    expect(h.raw.send).toHaveBeenCalledOnce();
+    expect(h.raw.send).toHaveBeenCalledWith(renderTirzepatideLpPriceHtml(landingHtml));
+    expect(h.raw.sendFile).not.toHaveBeenCalled();
     expect(JSON.stringify([...h.headers])).not.toContain(query.demo ?? "no-token-present");
   });
 
@@ -118,6 +136,7 @@ describe("standalone Tirzepatide LP privacy integration", () => {
     expect(h.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'");
     expect(h.raw.status).toHaveBeenCalledWith(403);
     expect(h.raw.send).toHaveBeenCalledWith(expect.stringContaining("No checkout was opened"));
+    expect(readLandingHtml).not.toHaveBeenCalled();
     expect(h.raw.sendFile).not.toHaveBeenCalled();
   });
 });

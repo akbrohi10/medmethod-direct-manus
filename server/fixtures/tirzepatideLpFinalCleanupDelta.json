@@ -1,0 +1,167 @@
+{
+  "baselineCheckpoint": "6108ab1169e48ca3622c5dbcd0a0e4d2ac7b19b1",
+  "assets": {
+    "client/public/tirzepatide-lp.html": {
+      "beforeSHA256": "9942a05da74a144c1ac8b6d8aaa6a9cac01296fde2d78c129cb46fc33874f20a",
+      "afterSHA256": "873ab4022168cfdc234d8cd2d78b9d4eddd1ad41524630e22ac0fb4344bb94e8",
+      "patches": [
+        {
+          "beforeOffset": 237313,
+          "afterOffset": 237313,
+          "before": "    <div class=\"announce\"><strong>Telehealth \u00b7 No Referral Needed:</strong> Compounded Tirzepatide from <span data-lp-price=\"monthly\">Loading price</span> + shipping. Care from a team of doctors, led by Dr. Jumana Al-Deek, DO.</div>\n",
+          "after": "    <div class=\"announce\"><strong>Telehealth \u00b7 No Referral Needed:</strong> Compounded Tirzepatide from <span data-lp-price=\"monthly\">$149</span> + shipping. Care from a team of doctors, led by Dr. Jumana Al-Deek, DO.</div>\n"
+        },
+        {
+          "beforeOffset": 456629,
+          "afterOffset": 456620,
+          "before": "            <p class=\"hero-price\"><strong data-lp-price=\"monthly\">Loading price</strong> + shipping \u00b7 1-Month Supply \u2014 or 3-Month Supply for <span data-lp-price=\"quarter\">Loading price</span> + shipping</p>\n",
+          "after": "            <p class=\"hero-price\"><strong data-lp-price=\"monthly\">$149</strong> + shipping \u00b7 1-Month Supply \u2014 or 3-Month Supply for <span data-lp-price=\"quarter\">$299</span> + shipping</p>\n"
+        },
+        {
+          "beforeOffset": 503739,
+          "afterOffset": 503712,
+          "before": "                    <span class=\"amt\" data-lp-price=\"monthly\">Loading price</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"monthly\" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>\n",
+          "after": "                    <span class=\"amt\" data-lp-price=\"monthly\">$149</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"monthly\" data-hj-suppress data-cs-mask>Billed $149 + shipping at checkout</span></span>\n"
+        },
+        {
+          "beforeOffset": 504685,
+          "afterOffset": 504648,
+          "before": "                    <span class=\"amt\" data-lp-price=\"quarter\">Loading price</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"quarter\" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>\n",
+          "after": "                    <span class=\"amt\" data-lp-price=\"quarter\">$299</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"quarter\" data-hj-suppress data-cs-mask>Billed $299 + shipping at checkout</span></span>\n"
+        },
+        {
+          "beforeOffset": 506172,
+          "afterOffset": 506125,
+          "before": "",
+          "after": "            <p class=\"hero-micro lp-refund-line\">If our doctor finds tirzepatide isn't right for you, you get a full refund. Payment doesn't guarantee a prescription.</p>\n"
+        },
+        {
+          "beforeOffset": 506277,
+          "afterOffset": 506401,
+          "before": "            <p class=\"hero-micro lp-refund-line\">If our doctor finds tirzepatide isn't right for you, you get a full refund. Payment doesn't guarantee a prescription.</p>\n",
+          "after": ""
+        },
+        {
+          "beforeOffset": 509281,
+          "afterOffset": 509234,
+          "before": "            <div class=\"lp-trust-stat\"><strong>Doctor-led,</strong><span>100% telehealth</span></div>\n",
+          "after": "            <div class=\"lp-trust-stat\"><strong>Doctor-led, </strong><span>100% telehealth</span></div>\n"
+        },
+        {
+          "beforeOffset": 509507,
+          "afterOffset": 509461,
+          "before": "          <article class=\"lp-doctor-note\" aria-labelledby=\"lpDoctorNoteHeading\" data-approval=\"pending-medical-director\">\n",
+          "after": "          <article class=\"lp-doctor-note\" aria-labelledby=\"lpDoctorNoteHeading\" data-approval=\"pending-medical-director\" hidden inert>\n"
+        },
+        {
+          "beforeOffset": 509983,
+          "afterOffset": 509950,
+          "before": "            <p class=\"lp-note-approval\">Draft \u2014 Dr. Al-Deek's approval required before publishing</p>\n",
+          "after": ""
+        },
+        {
+          "beforeOffset": 1101389,
+          "afterOffset": 1101252,
+          "before": "            <p class=\"lp-refund-line\">If our doctor finds tirzepatide isn't right for you, you get a full refund. Payment doesn't guarantee a prescription.</p>\n",
+          "after": ""
+        },
+        {
+          "beforeOffset": 1149315,
+          "afterOffset": 1149018,
+          "before": "            <p class=\"lp-refund-line\">If our doctor finds tirzepatide isn't right for you, you get a full refund. Payment doesn't guarantee a prescription.</p>\n",
+          "after": ""
+        },
+        {
+          "beforeOffset": 1157590,
+          "afterOffset": 1157133,
+          "before": "      <section class=\"lp-support\" id=\"support\" aria-labelledby=\"lpSupportHeading\">\n",
+          "after": "      <section class=\"lp-support\" id=\"support\" aria-labelledby=\"lpSupportHeading\" data-contact-status=\"pending\" hidden inert>\n"
+        },
+        {
+          "beforeOffset": 1158079,
+          "afterOffset": 1157665,
+          "before": "            <div><dt>Text or call</dt><dd>[SUPPORT PHONE]</dd></div>\n            <div><dt>Email</dt><dd>[SUPPORT EMAIL]</dd></div>\n            <div><dt>Business address</dt><dd>[BUSINESS ADDRESS]</dd></div>\n",
+          "after": "            <div><dt>Text or call</dt><dd></dd></div>\n            <div><dt>Email</dt><dd></dd></div>\n            <div><dt>Business address</dt><dd></dd></div>\n"
+        },
+        {
+          "beforeOffset": 1158677,
+          "afterOffset": 1158215,
+          "before": "            <p class=\"lp-refund-line\">If our doctor finds tirzepatide isn't right for you, you get a full refund. Payment doesn't guarantee a prescription.</p>\n            <p class=\"lp-contact-question\">Questions? Text or call us: <span>[SUPPORT PHONE]</span></p>\n",
+          "after": ""
+        },
+        {
+          "beforeOffset": 1159465,
+          "afterOffset": 1158739,
+          "before": "            <p class=\"lp-contact-question\">Questions? Text or call us: <span>[SUPPORT PHONE]</span></p>\n",
+          "after": ""
+        },
+        {
+          "beforeOffset": 1160553,
+          "afterOffset": 1159723,
+          "before": "            <div class=\"lp-footer-contact\">\n              <p>Text or call: [SUPPORT PHONE]</p>\n              <p>Email: [SUPPORT EMAIL]</p>\n              <address>[BUSINESS ADDRESS]</address>\n",
+          "after": "            <div class=\"lp-footer-contact\" data-contact-status=\"pending\" hidden inert>\n              <p>Text or call: </p>\n              <p>Email: </p>\n              <address></address>\n"
+        },
+        {
+          "beforeOffset": 1161259,
+          "afterOffset": 1160424,
+          "before": "                <li><a href=\"#support\">Contact support</a></li>\n",
+          "after": "                <li hidden inert><a href=\"#support\">Contact support</a></li>\n"
+        },
+        {
+          "beforeOffset": 1190822,
+          "afterOffset": 1190000,
+          "before": "                    <span class=\"amt\" data-lp-price=\"monthly\">Loading price</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"monthly\" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>\n",
+          "after": "                    <span class=\"amt\" data-lp-price=\"monthly\">$149</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"monthly\" data-hj-suppress data-cs-mask>Billed $149 + shipping at checkout</span></span>\n"
+        },
+        {
+          "beforeOffset": 1191782,
+          "afterOffset": 1190950,
+          "before": "                    <span class=\"amt\" data-lp-price=\"quarter\">Loading price</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"quarter\" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>\n",
+          "after": "                    <span class=\"amt\" data-lp-price=\"quarter\">$299</span>\n                    <span class=\"per\" style=\"display:block;\"><span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"quarter\" data-hj-suppress data-cs-mask>Billed $299 + shipping at checkout</span></span>\n"
+        },
+        {
+          "beforeOffset": 1195505,
+          "afterOffset": 1194663,
+          "before": "                <div class=\"fn-dl-row\" data-hj-suppress data-cs-mask><dt id=\"sumPlanName\">Monthly \u2013 Tirzepatide (1-Month Supply)</dt><dd id=\"sumPlanPrice\">Loading price</dd></div>\n",
+          "after": "                <div class=\"fn-dl-row\" data-hj-suppress data-cs-mask><dt id=\"sumPlanName\">Monthly \u2013 Tirzepatide (1-Month Supply)</dt><dd id=\"sumPlanPrice\">$149</dd></div>\n"
+        },
+        {
+          "beforeOffset": 1213214,
+          "afterOffset": 1212363,
+          "before": "          <p class=\"lp-dock-refund\" data-hj-suppress data-cs-mask>If our doctor finds tirzepatide isn't right for you, you get a full refund. Payment doesn't guarantee a prescription.</p>\n",
+          "after": ""
+        },
+        {
+          "beforeOffset": 1217218,
+          "afterOffset": 1216179,
+          "before": "            el.textContent = plan ? shortMoney(plan.price) : \"Price unavailable\";\n",
+          "after": "            if (plan) el.textContent = shortMoney(plan.price);\n"
+        },
+        {
+          "beforeOffset": 1233755,
+          "afterOffset": 1232697,
+          "before": "            el.textContent = q && q.served ? \"Billed \" + shortMoney(q.total) + \" at checkout\" : q && !q.served ? \"Not available in this state\" : p ? \"Billed \" + shortMoney(p.price) + \" + shipping at checkout\" : \"Price unavailable\";\n",
+          "after": "            el.textContent = q && q.served ? \"Billed \" + shortMoney(q.total) + \" at checkout\" : q && !q.served ? \"Not available in this state\" : p ? \"Billed \" + shortMoney(p.price) + \" + shipping at checkout\" : el.textContent;\n"
+        }
+      ]
+    },
+    "server/_core/index.ts": {
+      "beforeSHA256": "b0a0ba0f16de0b6ff641143d8d00227c3769cce5858ed98509770d05577efa00",
+      "afterSHA256": "03875b804acd729f8d66f51d8bfb8b22ebc892eba3676aa51e9b7d7ec3eb7d00",
+      "patches": [
+        {
+          "beforeOffset": 1536,
+          "afterOffset": 1536,
+          "before": "",
+          "after": "import { renderTirzepatideLpPriceHtml } from \"../tirzepatideLpPriceHtml\";\n"
+        },
+        {
+          "beforeOffset": 13156,
+          "afterOffset": 13230,
+          "before": "    res.sendFile(tirzepatideLandingHtml);\n",
+          "after": "    res.type(\"html\").send(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, \"utf8\")));\n"
+        }
+      ]
+    }
+  }
+}
