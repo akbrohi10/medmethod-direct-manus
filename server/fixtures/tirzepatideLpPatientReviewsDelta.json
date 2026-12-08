@@ -1,0 +1,41 @@
+{
+  "baselineCheckpoint": "5f47854297084ecee7e11dd34bb088db33c50628",
+  "beforeSHA256": "96c88965b82e8593eb7d0aab4adc34cc88a583f48738e666a1071b4466ec73e1",
+  "afterSHA256": "9942a05da74a144c1ac8b6d8aaa6a9cac01296fde2d78c129cb46fc33874f20a",
+  "patches": [
+    {
+      "before": "  </head>",
+      "after": "    <link href=\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Inter:wght@400;500;600&amp;display=swap\" rel=\"stylesheet\" />\n    <link rel=\"stylesheet\" href=\"/assets/tirzepatide-lp-patient-reviews.css?v=5c12c3c1\" />\n  </head>"
+    },
+    {
+      "before": "      <!-- Marquee -->",
+      "after": "      <!-- Owner-approved patient reviews, immediately after the hero pricing section. -->\n      <section id=\"lpPatientReviews\" aria-labelledby=\"lpPatientReviewsHeading\" data-hj-suppress data-cs-mask hidden>\n        <div class=\"pr-head\" data-hj-suppress data-cs-mask>\n          <span class=\"pr-eyebrow\" data-hj-suppress data-cs-mask>Real patients · Real results</span>\n          <h2 id=\"lpPatientReviewsHeading\" data-hj-suppress data-cs-mask>When someone finally <em data-hj-suppress data-cs-mask>looks deeper</em></h2>\n          <p class=\"pr-sub\" data-hj-suppress data-cs-mask>Labs, hormones and a plan built around you — not just \"diet and exercise.\"</p>\n          <div class=\"pr-rating\" data-hj-suppress data-cs-mask><span class=\"pr-stars\" role=\"img\" aria-label=\"5 out of 5 stars\" data-hj-suppress data-cs-mask>★★★★★</span><span data-hj-suppress data-cs-mask>Trusted by 50,000+ patients</span></div>\n        </div>\n        <div id=\"lpPatientReviewGrid\" class=\"pr-grid\" data-hj-suppress data-cs-mask></div>\n        <p class=\"pr-disclaimer\" data-hj-suppress data-cs-mask>Individual results vary and are not typical. Results shown reflect each patient's personalized plan, which may include medication, hormone therapy, nutrition and lifestyle changes. Compounded medications are not FDA-approved. Shared with patient permission.</p>\n      </section>\n\n      <!-- Marquee -->"
+    },
+    {
+      "before": "    <script src=\"/assets/tirzepatide-lp-reviews-config.js?v=ca1837e4\" defer></script>",
+      "after": "    <script src=\"/assets/tirzepatide-lp-patient-reviews-config.js?v=7108690f\" defer></script>\n    <script src=\"/assets/tirzepatide-lp-patient-reviews.js?v=07f2e285\" defer></script>\n    <script src=\"/assets/tirzepatide-lp-reviews-config.js?v=ca1837e4\" defer></script>"
+    }
+  ],
+  "publicImageHandler": {
+    "beforeSHA256": "691e30c2d80a7e0142b574ad23226daf8f2b616147fdd561269f8c1677506f0e",
+    "afterSHA256": "9c7659053cde4eb735c6731bad56013f60c01a8b4ed812cd47d53bc60b5627bf",
+    "patches": [
+      {
+        "before": "import { storageGetSignedUrl } from \"./storage\";",
+        "after": "import { storageGetSignedUrl } from \"./storage\";\nimport patientReviewConfig from \"../client/public/assets/tirzepatide-lp-patient-reviews-config.json\";"
+      },
+      {
+        "before": "const cache = new Map<string, Promise<{ bytes: Buffer; mimeType: string }>>();",
+        "after": "/** Owner-approved public review photographs only, distinct from every intake asset. */\nexport const TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS: Readonly<Record<string, string>> = Object.freeze(\n  Object.fromEntries(patientReviewConfig.reviews.flatMap(review =>\n    [review.before, review.after].map(photo => [photo.src.split(\"/\").at(-1)!, photo.managedKey])\n  ))\n);\nconst cache = new Map<string, Promise<{ bytes: Buffer; mimeType: string }>>();"
+      },
+      {
+        "before": "      const managedKey = INTAKE_SELECTION_IMAGE_KEYS[filename];",
+        "after": "      const managedKey = INTAKE_SELECTION_IMAGE_KEYS[filename] || TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS[filename];"
+      },
+      {
+        "before": "    if (!Object.prototype.hasOwnProperty.call(INTAKE_MEDICATION_IMAGE_SOURCES, filename) && !Object.prototype.hasOwnProperty.call(INTAKE_SELECTION_IMAGE_KEYS, filename)) {",
+        "after": "    if (!Object.prototype.hasOwnProperty.call(INTAKE_MEDICATION_IMAGE_SOURCES, filename) && !Object.prototype.hasOwnProperty.call(INTAKE_SELECTION_IMAGE_KEYS, filename) && !Object.prototype.hasOwnProperty.call(TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS, filename)) {"
+      }
+    ]
+  }
+}

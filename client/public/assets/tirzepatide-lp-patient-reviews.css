@@ -1,0 +1,47 @@
+/* Supplied patient-review design, scoped exclusively to this public LP section. */
+#lpPatientReviews{background:#FAF9F7;color:#113A3A;font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:normal;padding:72px 56px;}
+#lpPatientReviews *{box-sizing:border-box;margin:0;}
+#lpPatientReviews .pr-head{text-align:center;max-width:720px;margin:0 auto 44px;}
+#lpPatientReviews .pr-eyebrow{display:inline-block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#0E7C7B;font-weight:600;background:#E4F1EF;padding:7px 14px;border-radius:99px;}
+#lpPatientReviews h2{font-family:Fraunces,serif;font-weight:500;font-size:46px;line-height:1.1;margin:18px 0 12px;letter-spacing:-.01em;color:#113A3A;}
+#lpPatientReviews h2 em{font-style:italic;color:#0E7C7B;}
+#lpPatientReviews .pr-sub{font-size:17px;color:#4B6363;}
+#lpPatientReviews .pr-rating{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:20px;font-size:14px;color:#4B6363;}
+#lpPatientReviews .pr-rating .pr-stars{font-size:18px;}
+#lpPatientReviews .pr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;max-width:1180px;margin:0 auto;}
+#lpPatientReviews .pr-card{min-width:0;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 1px 2px rgba(17,58,58,.06),0 18px 40px -18px rgba(17,58,58,.25);display:flex;flex-direction:column;border:1px solid #ECE8E1;}
+#lpPatientReviews .pr-ba{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#fff;padding:10px 10px 0;}
+#lpPatientReviews figure{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:16px;}
+#lpPatientReviews figure img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;}
+#lpPatientReviews figcaption{position:absolute;left:10px;top:10px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:rgba(17,58,58,.72);color:#fff;padding:5px 10px;border-radius:99px;backdrop-filter:blur(4px);}
+#lpPatientReviews figcaption.pr-after{background:#0E7C7B;}
+#lpPatientReviews .pr-result{position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);background:#113A3A;color:#fff;border-radius:18px;padding:10px 18px;display:flex;align-items:baseline;gap:5px;box-shadow:0 10px 24px -8px rgba(17,58,58,.55);border:4px solid #fff;white-space:nowrap;}
+#lpPatientReviews .pr-result b{font-family:Fraunces,serif;font-size:28px;font-weight:600;color:#F2C879;}
+#lpPatientReviews .pr-result span{font-size:14px;font-weight:600;}
+#lpPatientReviews .pr-result i{font-style:normal;font-size:13px;opacity:.75;margin-left:4px;}
+#lpPatientReviews .pr-body{padding:48px 26px 26px;display:flex;flex-direction:column;flex:1;}
+#lpPatientReviews .pr-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;}
+#lpPatientReviews .pr-stars{color:#E3A93B;letter-spacing:2px;font-size:16px;white-space:nowrap;}
+#lpPatientReviews .pr-verified{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#0E7C7B;white-space:nowrap;}
+#lpPatientReviews .pr-verified svg{width:15px;height:15px;flex:none;}
+#lpPatientReviews .pr-quote{font-family:Fraunces,serif;font-size:17.5px;font-weight:500;line-height:1.55;color:#1E3B3B;flex:1;position:relative;padding-top:6px;}
+#lpPatientReviews .pr-quote::before{content:"\201C";display:block;font-size:56px;line-height:.6;height:22px;color:#0E7C7B;opacity:.35;}
+#lpPatientReviews .pr-who{display:flex;align-items:center;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid #EFEBE5;}
+#lpPatientReviews .pr-avatar{width:40px;height:40px;flex:none;border-radius:50%;background:linear-gradient(135deg,#0E7C7B,#075C5C);color:#fff;display:grid;place-items:center;font-weight:600;}
+#lpPatientReviews .pr-who b{display:block;font-size:15px;}
+#lpPatientReviews .pr-who span{font-size:13px;color:#6B7F7F;}
+#lpPatientReviews .pr-tag{align-self:flex-start;margin-top:14px;font-size:12px;font-weight:600;color:#075C5C;background:#E4F1EF;padding:6px 12px;border-radius:99px;}
+#lpPatientReviews .pr-disclaimer{max-width:900px;margin:36px auto 0;text-align:center;font-size:12.5px;color:#7A8C8C;line-height:1.6;}
+@media(max-width:900px){
+ #lpPatientReviews{padding:48px 24px;}
+ #lpPatientReviews .pr-grid{grid-template-columns:1fr;max-width:520px;}
+ #lpPatientReviews h2{font-size:36px;}
+}
+@media(max-width:480px){
+ #lpPatientReviews{padding:40px 16px;}
+ #lpPatientReviews .pr-head{margin-bottom:36px;}
+ #lpPatientReviews h2{font-size:32px;}
+ #lpPatientReviews .pr-sub{font-size:16px;}
+ #lpPatientReviews .pr-rating{font-size:13px;gap:8px;}
+ #lpPatientReviews .pr-body{padding:48px 24px 26px;}
+}

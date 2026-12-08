@@ -1,0 +1,76 @@
+{
+  "reviews": [
+    {
+      "id": "maryam",
+      "name": "Maryam A.",
+      "age": 39,
+      "lossLbs": 21,
+      "months": 4,
+      "program": "Post-pregnancy + hormones",
+      "quote": "After my second baby I couldn't lose the weight no matter what I did. Four years of struggling and feeling invisible in my own body. MedMethod found I had insulin resistance and low progesterone — two things my OB never tested for. In 4 months I lost 21 lbs and finally feel like me again.",
+      "stars": 5,
+      "verified": true,
+      "permission": true,
+      "before": {
+        "src": "/api/intake/assets/tirz-patient-maryam-before-5ef048cf_06e11292.webp",
+        "width": 696,
+        "height": 870,
+        "managedKey": "public/tirz-patient-maryam-before-5ef048cf_06e11292.webp"
+      },
+      "after": {
+        "src": "/api/intake/assets/tirz-patient-maryam-after-bf91d4e4_affac90d.webp",
+        "width": 696,
+        "height": 870,
+        "managedKey": "public/tirz-patient-maryam-after-bf91d4e4_affac90d.webp"
+      }
+    },
+    {
+      "id": "diane",
+      "name": "Diane M.",
+      "age": 63,
+      "lossLbs": 68,
+      "months": 11,
+      "program": "GLP-1 + hormone therapy",
+      "quote": "At 63 I thought my best years were behind me. I was 75 lbs overweight, exhausted all the time, and couldn't sleep through the night. My MedMethod doctor ran labs my PCP never ordered and completely changed my protocol. Within a year I lost 68 lbs. I'm hiking and traveling again — things I hadn't done in a decade.",
+      "stars": 5,
+      "verified": true,
+      "permission": true,
+      "before": {
+        "src": "/api/intake/assets/tirz-patient-diane-before-d5bb98e9_dbd8a2f6.webp",
+        "width": 340,
+        "height": 425,
+        "managedKey": "public/tirz-patient-diane-before-d5bb98e9_dbd8a2f6.webp"
+      },
+      "after": {
+        "src": "/api/intake/assets/tirz-patient-diane-after-e1c80214_220dba5c.webp",
+        "width": 340,
+        "height": 425,
+        "managedKey": "public/tirz-patient-diane-after-e1c80214_220dba5c.webp"
+      }
+    },
+    {
+      "id": "cassie",
+      "name": "Cassie R.",
+      "age": 34,
+      "lossLbs": 58,
+      "months": 10,
+      "program": "Post-pregnancy weight loss",
+      "quote": "After three pregnancies I was 65 lbs over my pre-baby weight and nothing was working. My hormones were a mess postpartum and my regular OB just said 'diet and exercise.' MedMethod actually ran the right labs and got me on a plan. Ten months later I've lost 58 lbs and finally feel like myself again.",
+      "stars": 5,
+      "verified": true,
+      "permission": true,
+      "before": {
+        "src": "/api/intake/assets/tirz-patient-cassie-before-a1e437e4_3095e629.webp",
+        "width": 976,
+        "height": 1220,
+        "managedKey": "public/tirz-patient-cassie-before-a1e437e4_3095e629.webp"
+      },
+      "after": {
+        "src": "/api/intake/assets/tirz-patient-cassie-after-6f98b200_e384fbb2.webp",
+        "width": 976,
+        "height": 1220,
+        "managedKey": "public/tirz-patient-cassie-after-6f98b200_e384fbb2.webp"
+      }
+    }
+  ]
+}

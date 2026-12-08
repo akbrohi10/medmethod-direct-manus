@@ -5,11 +5,12 @@ import { createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { beforeTirzepatideLpPart1Content } from "./fixtures/tirzepatideLpPart1ContentDelta";
 import { beforeTirzepatideLpFunnelFixes, beforeTirzepatideLpFunnelFixesAsset } from "./fixtures/tirzepatideLpFunnelFixesDelta";
+import { beforeTirzepatideLpPatientReviews } from "./fixtures/tirzepatideLpPatientReviewsDelta";
 import { TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
-const currentHtml = read("client/public/tirzepatide-lp.html");
+const currentHtml = beforeTirzepatideLpPatientReviews(read("client/public/tirzepatide-lp.html"));
 const html = beforeTirzepatideLpFunnelFixes(currentHtml);
 const baseline = beforeTirzepatideLpPart1Content(html);
 const trustCss = read("client/public/assets/tirzepatide-lp-trust.css");

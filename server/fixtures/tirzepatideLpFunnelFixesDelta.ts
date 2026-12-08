@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { beforeTirzepatideLpPatientReviews } from "./tirzepatideLpPatientReviewsDelta";
 
 type DocumentDelta = {
   beforeSHA256: string;
@@ -25,6 +26,9 @@ export function beforeTirzepatideLpFunnelFixes(source: string): string {
   const delta = JSON.parse(
     readFileSync(new URL("./tirzepatideLpFunnelFixesDelta.json", import.meta.url), "utf8")
   ) as DocumentDelta;
+  if (hash(source) !== delta.beforeSHA256 && hash(source) !== delta.afterSHA256) {
+    source = beforeTirzepatideLpPatientReviews(source);
+  }
   const sourceHash = hash(source);
   if (sourceHash === delta.beforeSHA256) return source;
   if (sourceHash !== delta.afterSHA256) throw new Error("Unrecognized Tirzepatide funnel fixes document");

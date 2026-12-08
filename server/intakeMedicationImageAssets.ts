@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { storageGetSignedUrl } from "./storage";
+import patientReviewConfig from "../client/public/assets/tirzepatide-lp-patient-reviews-config.json";
 
 /** Allowlisted public product illustrations only. Never exposes patient uploads or arbitrary keys. */
 export const INTAKE_MEDICATION_IMAGE_SOURCES: Readonly<Record<string, string>> = {
@@ -21,6 +22,12 @@ export const INTAKE_SELECTION_IMAGE_KEYS: Readonly<Record<string, string>> = Obj
   "intake-selection-zepbound-kwikpen-direct-lillydirect_3ef6b999.webp": "public/intake-selection-zepbound-kwikpen-direct-lillydirect_3ef6b999.webp",
   "intake-selection-foundayo-pill-direct-lillydirect_3371978c.webp": "public/intake-selection-foundayo-pill-direct-lillydirect_3371978c.webp"
 });
+/** Owner-approved public review photographs only, distinct from every intake asset. */
+export const TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(patientReviewConfig.reviews.flatMap(review =>
+    [review.before, review.after].map(photo => [photo.src.split("/").at(-1)!, photo.managedKey])
+  ))
+);
 const cache = new Map<string, Promise<{ bytes: Buffer; mimeType: string }>>();
 const MAX_IMAGE_BYTES = 2_000_000;
 
@@ -28,7 +35,7 @@ async function productImage(filename: string): Promise<{ bytes: Buffer; mimeType
   let pending = cache.get(filename);
   if (!pending) {
     pending = (async () => {
-      const managedKey = INTAKE_SELECTION_IMAGE_KEYS[filename];
+      const managedKey = INTAKE_SELECTION_IMAGE_KEYS[filename] || TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS[filename];
       const source = managedKey ? await storageGetSignedUrl(managedKey) : INTAKE_MEDICATION_IMAGE_SOURCES[filename];
       const response = await fetch(source, { signal: AbortSignal.timeout(8_000) });
       if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) throw new Error("Image unavailable");
@@ -47,7 +54,7 @@ async function productImage(filename: string): Promise<{ bytes: Buffer; mimeType
 export function registerIntakeMedicationImageAssets(app: Express): void {
   app.get("/api/intake/assets/:file", (req, res) => {
     const filename = req.params.file;
-    if (!Object.prototype.hasOwnProperty.call(INTAKE_MEDICATION_IMAGE_SOURCES, filename) && !Object.prototype.hasOwnProperty.call(INTAKE_SELECTION_IMAGE_KEYS, filename)) {
+    if (!Object.prototype.hasOwnProperty.call(INTAKE_MEDICATION_IMAGE_SOURCES, filename) && !Object.prototype.hasOwnProperty.call(INTAKE_SELECTION_IMAGE_KEYS, filename) && !Object.prototype.hasOwnProperty.call(TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS, filename)) {
       res.set({ "Cache-Control": "no-store" }).status(404).end();
       return;
     }
