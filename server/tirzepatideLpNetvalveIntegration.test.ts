@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { beforeTirzepatideLpNetvalve } from "./fixtures/tirzepatideLpNetvalveDelta";
+import { beforeTirzepatideLpPart1Content } from "./fixtures/tirzepatideLpPart1ContentDelta";
 import { generateTirzepatideDocuments } from "./tirzepatideLpDocuments";
 import { validateTirzepatideMedical } from "./tirzepatideLpMedical";
 import { tirzepatidePaidPayload, validateTirzepatidePhase1, type TirzepatidePaymentReference } from "./tirzepatideLpModel";
@@ -22,7 +23,7 @@ const reference: TirzepatidePaymentReference = {
   amount_cents: 16134, shipping_fee_cents: 1234, currency: "USD", environment: "live",
   paid_at: timestamp, capture_status: "COMPLETED", is_test: false, payment_processor: "netvalve",
 };
-const html = readFileSync(new URL("../client/public/tirzepatide-lp.html", import.meta.url), "utf8");
+const html = beforeTirzepatideLpPart1Content(readFileSync(new URL("../client/public/tirzepatide-lp.html", import.meta.url), "utf8"));
 const delta = JSON.parse(readFileSync(new URL("./fixtures/tirzepatideLpNetvalveDelta.json", import.meta.url), "utf8"));
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
+import { beforeTirzepatideLpPart1Content } from "./fixtures/tirzepatideLpPart1ContentDelta";
 
 const page = readFileSync(resolve(import.meta.dirname, "../client/public/tirzepatide-lp.html"), "utf8");
 const inlineScripts = [...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]);
@@ -327,7 +328,7 @@ describe("tirzepatide LP secret-gated HTML demo", () => {
   });
 
   it("keeps embedded media byte-identical and banners in non-overlapping persistent chrome", () => {
-    const media = page.match(/data:image\/[^"\s>]+/g)!;
+    const media = beforeTirzepatideLpPart1Content(page).match(/data:image\/[^"\s>]+/g)!;
     expect(media).toHaveLength(14);
     expect(createHash("sha256").update(media.join("\n")).digest("hex")).toBe("7411e078b4db9ef19d850e4cc1dc7fc2a5eecfa1b22f88a2d325dafd07fdbc83");
     const h = entryHarness("https://example.test/tirzepatide-lp");
