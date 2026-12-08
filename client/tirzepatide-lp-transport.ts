@@ -1,6 +1,7 @@
 import { createTRPCProxyClient, httpLink } from "@trpc/client";
 import superjson from "superjson";
 import type { AppRouter } from "../server/routers";
+import { TIRZEPATIDE_LP_PLANS } from "../shared/tirzepatideLpPlans";
 import { createTirzepatideLpDemoTransport } from "./tirzepatide-lp-demo-transport";
 import { createTirzepatideDemoSimulationTransport, type TirzepatideDemoSimulationRpc } from "./tirzepatide-lp-demo-simulation";
 import { createTirzepatideLpNetvalveTransport, type TirzepatideLpNetvalveRpc } from "./tirzepatide-lp-netvalve";
@@ -95,6 +96,10 @@ export interface TirzepatideLpInitializeDependencies {
   onVerified(receipt: Readonly<TirzepatideLpReceipt>): void;
   /** Local neutral instrumentation only; never pass fields, errors or receipts. */
   onPaymentAttempt?(status: "started" | "failed"): void;
+  /** Patient-visible server quote; never analytics or a source of charge amounts. */
+  getDisplayedQuote?(): TirzepatideLpQuote | null;
+  /** Render the immutable unpaid order and require a new deliberate payment click. */
+  onOrderQuoteChanged?(quote: TirzepatideLpQuote): void;
 }
 export interface TirzepatideLpApi {
   getDemoInfo(): Promise<Readonly<{enabled: true; mode: "sandbox"; checkout: "paypal_sandbox" | "simulated"; expires_at: number}> | null>;
@@ -133,6 +138,7 @@ export interface TirzepatideLpTransportDependencies {
 declare global {
   interface Window {
     MmdTirzepatideLpApi: Readonly<TirzepatideLpApi>;
+    MmdTirzepatideLpPlans: typeof TIRZEPATIDE_LP_PLANS;
     MmdTirzepatideLpTakeDemoEntry?: () => {requested: boolean; token: string | null; keragon?: boolean};
     MmdTirzepatideLpTakeHotjarTestEntry?: () => {requested: boolean; token: string | null};
     MmdTirzepatideLpGetHotjarTestInfo?: () => Promise<Readonly<{enabled: true; site_id: 6736717; mode: "sandbox"; checkout: "simulated"; expires_at: number}> | null>;
@@ -739,6 +745,9 @@ const client = createTRPCProxyClient<AppRouter>({
   ],
 });
 if (typeof window !== "undefined") {
+  Object.defineProperty(window, "MmdTirzepatideLpPlans", {
+    value: TIRZEPATIDE_LP_PLANS, enumerable: true, configurable: false, writable: false,
+  });
   Object.defineProperty(window, "MmdTirzepatideLpGetHotjarTestInfo", {
     value: () => hotjarTestEntry.requested && hotjarTestEntry.token && demoEntry.token && demoEntry.token !== "open"
       ? client.tirzepatideLp.hotjarTestInfo.query() : Promise.resolve(null),

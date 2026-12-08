@@ -1,12 +1,14 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { getIntakeTextPaymentConfig, type TextIntakePaymentConfig, type TextIntakePaymentOptions } from "./intakeTextPaymentService";
+import { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../shared/tirzepatideLpPlans";
+
+export { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../shared/tirzepatideLpPlans";
 
 export type TirzepatideLpMode = "sandbox" | "live";
 export type TirzepatideLpPlan = "monthly" | "quarter";
 export type TirzepatideLpJson = null | boolean | number | string | readonly TirzepatideLpJson[] | TirzepatideLpSnapshot;
 /** Parent validation owns the phase-1 clinical/consent schema. Only strict JSON objects are retained. */
 export type TirzepatideLpSnapshot = { readonly [key: string]: TirzepatideLpJson };
-export const TIRZEPATIDE_LP_MEDICATION_CENTS = Object.freeze({ monthly: 14_900, quarter: 29_900 });
 export const TIRZEPATIDE_LP_IDEMPOTENCY_MS = 6 * 60 * 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROVIDER_ID = /^[A-Z0-9]{6,64}$/;

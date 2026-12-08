@@ -16,6 +16,7 @@ import { createTirzepatideDemoSimulation } from "../tirzepatideLpDemoSimulation"
 import { validateTirzepatideHotjarTestHeader } from "../tirzepatideLpHotjarTest";
 import { validateTirzepatidePhase1 } from "../tirzepatideLpModel";
 import { tirzepatideMedicalSchema } from "../tirzepatideLpMedical";
+import { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../../shared/tirzepatideLpPlans";
 
 const auth = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
 const captureAuth = auth.extend({netvalvePaymentToken: z.string().uuid().optional()}).strict();
@@ -128,7 +129,7 @@ export const tirzepatideLpRouter = router({
   quote: patient.input(z.object({state: z.string().trim().min(1).max(50), plan: z.enum(["monthly", "quarter"])}).strict()).query(({input}) => safe(async () => {
     try { return {served: true, ...patientQuote({...input, config: await getTirzepatideShippingConfig()})}; }
     catch (e) { if (!(e instanceof Glp1ShippingUnservedError)) throw e;
-      return {served: false, state: input.state, plan: input.plan, medication_cents: input.plan === "monthly" ? 14900 : 29900,
+      return {served: false, state: input.state, plan: input.plan, medication_cents: TIRZEPATIDE_LP_MEDICATION_CENTS[input.plan],
         shipping_fee: "0.00", total: "0.00", message: e.patientMessage}; }
   })),
   createOrder: patient.input(z.object({checkout_uuid: z.string().uuid(), phase1: z.unknown(), demo_mode: z.boolean()}).strict())

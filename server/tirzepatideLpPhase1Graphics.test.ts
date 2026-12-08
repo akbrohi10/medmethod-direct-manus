@@ -5,11 +5,14 @@ import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { beforeTirzepatideLpPhase1Graphics } from "./fixtures/tirzepatideLpPhase1GraphicsDelta";
 import { beforeTirzepatideLpNetvalve } from "./fixtures/tirzepatideLpNetvalveDelta";
+import { beforeTirzepatideLpFunnelFixesAsset } from "./fixtures/tirzepatideLpFunnelFixesDelta";
 
 // Inspect scripts / small target fragments only: the page contains large embedded images.
 const publicDir = resolve(import.meta.dirname, "../client/public");
-const html = beforeTirzepatideLpNetvalve(readFileSync(resolve(publicDir, "tirzepatide-lp.html"), "utf8"));
-const graphics = readFileSync(resolve(publicDir, "assets/tirzepatide-lp-phase1-graphics.js"), "utf8");
+const currentHtml = readFileSync(resolve(publicDir, "tirzepatide-lp.html"), "utf8");
+const html = beforeTirzepatideLpNetvalve(currentHtml);
+const currentGraphics = readFileSync(resolve(publicDir, "assets/tirzepatide-lp-phase1-graphics.js"), "utf8");
+const graphics = beforeTirzepatideLpFunnelFixesAsset("client/public/assets/tirzepatide-lp-phase1-graphics.js", currentGraphics);
 const css = readFileSync(resolve(publicDir, "assets/tirzepatide-lp-phase1-graphics.css"), "utf8");
 const baseline = beforeTirzepatideLpPhase1Graphics(html);
 const scripts = (source: string) => [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]);
@@ -77,19 +80,21 @@ class NodeStub {
   querySelector() { return null; }
   querySelectorAll() { return [] as NodeStub[]; }
 }
-function graphicsHarness(reduced = true, observe = false) {
+function graphicsHarness(reduced = true, observe = false, source = graphics, markup = graphicMarkup,
+  values: Record<string, string> = {}) {
   const nodes = new Map<string, NodeStub>();
   const get = (id: string) => {
     if (!nodes.has(id)) nodes.set(id, new NodeStub());
     return nodes.get(id)!;
   };
-  for (const markup of graphicMarkup) {
-    for (const match of markup.matchAll(/<[a-z][^>]*\bid="([^"]+)"[^>]*>/gi)) {
+  for (const fragment of markup) {
+    for (const match of fragment.matchAll(/<[a-z][^>]*\bid="([^"]+)"[^>]*>/gi)) {
       const node = get(match[1]);
+      node.hidden = /\shidden(?:\s|>)/.test(match[0]);
       for (const attr of match[0].matchAll(/\b(data-hj-suppress|data-cs-mask)\b/g)) node.setAttribute(attr[1], "");
     }
   }
-  Object.entries({ fFt: "5", fIn: "6", fWt: "200", fGoalWt: "160" }).forEach(([id, value]) => { get(id).value = value; });
+  Object.entries({ fFt: "5", fIn: "6", fWt: "200", fGoalWt: "160", ...values }).forEach(([id, value]) => { get(id).value = value; });
   const buttons = [0, 13, 26].map(week => {
     const button = new NodeStub();
     button.setAttribute("data-projection-weeks", String(week));
@@ -107,7 +112,7 @@ function graphicsHarness(reduced = true, observe = false) {
     observe = observer.observe;
   };
   const context = createContext({ window, document: { getElementById: get, querySelectorAll: () => buttons } });
-  runInContext(graphics, context);
+  runInContext(source, context);
   const show = (id: string) => window.MmdTirzepatideLpPhase1Graphics.show(id);
   const click = (week: number) => buttons.find(button => Number(button.getAttribute("data-projection-weeks")) === week)!.fire("click");
   return { context, window, nodes, get, buttons, motion, raf, cancelRaf, observer, show, click,
@@ -129,6 +134,63 @@ function flowHarness() {
   }
   return { context, call: (expression: string) => runInContext(expression, context) };
 }
+
+describe("Tirzepatide LP funnel fixes: current BMI visibility", () => {
+  const currentMarkup = [element(currentHtml, "fnBmiGraphic")];
+  const currentHarness = (values: Record<string, string> = {}) =>
+    graphicsHarness(true, false, currentGraphics, currentMarkup, { fFt: "", fIn: "", fWt: "", ...values });
+
+  it("ships hidden empty numeric outputs and a hidden result label before measurements exist", () => {
+    expect(element(currentHtml, "fnBmiNumber")).toMatch(/<strong\b[^>]*\shidden\b[^>]*><\/strong>/);
+    expect(element(currentHtml, "fnBmiResult")).toMatch(/<strong\b[^>]*\shidden\b/);
+    expect(element(currentHtml, "fnBmiResultValue")).toMatch(/<span\b[^>]*><\/span>/);
+    expect(element(currentHtml, "bmiVal")).toBe('<span id="bmiVal"></span>');
+    expectMasks(currentMarkup[0]);
+    const h = currentHarness();
+    for (const id of ["fnBmiNumber", "fnBmiResult"]) expect(h.get(id).hidden).toBe(true);
+    h.show("q-bmi");
+    for (const id of ["fnBmiNumber", "fnBmiResult"]) expect(h.get(id).hidden).toBe(true);
+    for (const id of ["fnBmiNumber", "fnBmiResultValue"]) expect(h.get(id).textContent).toBe("");
+    expect(h.get("fnBmiEmpty").hidden).toBe(false);
+    expect(h.get("fnBmiScale").hidden).toBe(true);
+  });
+
+  it("reveals only calculated BMI values after all measurements become valid and refreshes edits", () => {
+    const h = currentHarness();
+    h.show("q-bmi");
+    h.get("fFt").value = "5"; h.get("fFt").fire("input");
+    h.get("fIn").value = "6"; h.get("fIn").fire("input");
+    expect(h.get("fnBmiNumber").hidden).toBe(true);
+    expect(h.get("fnBmiResultValue").textContent).toBe("");
+    h.get("fWt").value = "200"; h.get("fWt").fire("input");
+    for (const id of ["fnBmiNumber", "fnBmiResult"]) expect(h.get(id).hidden).toBe(false);
+    for (const id of ["fnBmiNumber", "fnBmiResultValue"]) expect(h.get(id).textContent).toBe((703 * 200 / 66 ** 2).toFixed(1));
+    expect(h.get("fnBmiEmpty").hidden).toBe(true);
+    expect(h.get("fnBmiScale").hidden).toBe(false);
+    h.get("fWt").value = "175.5"; h.get("fWt").fire("input");
+    for (const id of ["fnBmiNumber", "fnBmiResultValue"]) expect(h.get(id).textContent).toBe((703 * 175.5 / 66 ** 2).toFixed(1));
+  });
+
+  it.each([
+    ["fFt", ""], ["fIn", ""], ["fWt", ""], ["fIn", "   "],
+    ["fFt", "2"], ["fIn", "12"], ["fWt", "49"], ["fWt", "901"],
+    ["fWt", "200lbs"], ["fWt", "NaN"], ["fWt", "Infinity"],
+  ])("hides and empties stale calculated values when %s becomes %j", (id, value) => {
+    const h = currentHarness({ fFt: "5", fIn: "6", fWt: "200" });
+    h.show("q-bmi");
+    expect(h.get("fnBmiNumber").hidden).toBe(false);
+    h.get(id).value = value; h.get(id).fire("input");
+    for (const output of ["fnBmiNumber", "fnBmiResult"]) expect(h.get(output).hidden).toBe(true);
+    for (const output of ["fnBmiNumber", "fnBmiResultValue"]) expect(h.get(output).textContent).toBe("");
+    expect(h.get("fnBmiEmpty").hidden).toBe(false);
+    expect(h.get("fnBmiScale").hidden).toBe(true);
+    expect(h.get("fnBmiArc").style.strokeDashoffset).toBe("100");
+    h.get(id).value = { fFt: "5", fIn: "6", fWt: "200" }[id]!;
+    h.get(id).fire("input");
+    for (const output of ["fnBmiNumber", "fnBmiResult"]) expect(h.get(output).hidden).toBe(false);
+    expect(h.get("fnBmiResultValue").textContent).toBe((703 * 200 / 66 ** 2).toFixed(1));
+  });
+});
 
 describe("Tirzepatide LP Phase 1 graphics: exact browser-only math", () => {
   it.each([

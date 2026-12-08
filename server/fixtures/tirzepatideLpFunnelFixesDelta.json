@@ -1,0 +1,216 @@
+{
+  "beforeSHA256": "dc6005bf78a3240604cca3c1feca6864eb9c47b1990507fba60c004e8d62ff41",
+  "afterSHA256": "96c88965b82e8593eb7d0aab4adc34cc88a583f48738e666a1071b4466ec73e1",
+  "patches": [
+    {
+      "before": ".demo-note{background:#fff3d6;",
+      "after": ".demo-note,.payment-sandbox-note{background:#fff3d6;",
+      "count": 1
+    },
+    {
+      "before": ".demo-banner[hidden],.demo-note[hidden],.demo-unavailable[hidden]{display:none;}",
+      "after": ".demo-banner[hidden],.demo-note[hidden],.demo-unavailable[hidden]{display:none;}\n      html:not([data-lp-demo-enabled]) .demo-banner,html:not([data-lp-demo-enabled]) .demo-note{display:none!important;}",
+      "count": 1
+    },
+    {
+      "before": "role=\"status\" hidden>DEMO DATA — SANDBOX</div>",
+      "after": "role=\"status\" hidden></div>",
+      "count": 2
+    },
+    {
+      "before": "<p id=\"demoConfirmationNote\" class=\"demo-note\" role=\"note\" hidden>Walkthrough complete. No payment, prescription, message, or medical submission was made.</p>",
+      "after": "<p id=\"demoConfirmationNote\" class=\"demo-note\" role=\"note\" hidden></p>",
+      "count": 1
+    },
+    {
+      "before": "          demoPending = false; demoFailed = true; demoEnabled = false; paymentReady = false;",
+      "after": "          demoPending = false; demoFailed = true; demoEnabled = false; paymentReady = false;\n          document.documentElement.removeAttribute(\"data-lp-demo-enabled\");",
+      "count": 1
+    },
+    {
+      "before": "          $(\"demoUnavailable\").textContent = DEMO_UNAVAILABLE; $(\"demoUnavailable\").hidden = false;",
+      "after": "          $(\"demoUnavailable\").textContent = demoRequested ? DEMO_UNAVAILABLE : \"\"; $(\"demoUnavailable\").hidden = !demoRequested;",
+      "count": 1
+    },
+    {
+      "before": "          $(\"demoConfirmationNote\").hidden = false;",
+      "after": "          $(\"demoConfirmationNote\").textContent = \"Walkthrough complete. No payment, prescription, message, or medical submission was made.\";\n          $(\"demoConfirmationNote\").hidden = false;",
+      "count": 1
+    },
+    {
+      "before": "            demoInfo = info; demoEnabled = true; demoPending = false;",
+      "after": "            demoInfo = info; demoEnabled = true; demoPending = false;\n            document.documentElement.setAttribute(\"data-lp-demo-enabled\", \"\");\n            $(\"demoLandingBanner\").textContent = $(\"demoFunnelBanner\").textContent = \"DEMO DATA — SANDBOX\";",
+      "count": 1
+    },
+    {
+      "before": "        var PLANS = {\n          monthly: { name: \"Monthly – Tirzepatide (1-Month Supply)\", price: 149 },\n          quarter: { name: \"3 Months – Tirzepatide (3-Month Supply)\", price: 299 }\n        };",
+      "after": "        var PLANS = window.MmdTirzepatideLpPlans || {};\n        var PHASE2_TIME = \"about 5 minutes\";\n        function renderConfiguredPrices() {\n          document.querySelectorAll(\"[data-lp-price]\").forEach(function (el) {\n            var plan = PLANS[el.getAttribute(\"data-lp-price\")];\n            el.textContent = plan ? shortMoney(plan.price) : \"Price unavailable\";\n          });\n          document.querySelectorAll(\"[data-phase2-time]\").forEach(function (el) { el.textContent = PHASE2_TIME; });\n          var meta = document.getElementById(\"lpMetaDescription\");\n          if (meta && PLANS.monthly && PLANS.quarter) meta.content = \"Doctor-led weight care, from home. Compounded tirzepatide: \" + shortMoney(PLANS.monthly.price) + \" + shipping for 1 month or \" + shortMoney(PLANS.quarter.price) + \" + shipping for 3 months. Medical review and follow-up from MedMethod Direct.\";\n        }",
+      "count": 1
+    },
+    {
+      "before": "<meta name=\"description\" content=\"Doctor-led weight care, from home. Compounded tirzepatide: $149 + shipping for 1 month or $299 + shipping for 3 months. Medical review and follow-up from MedMethod Direct.\" />",
+      "after": "<meta id=\"lpMetaDescription\" name=\"description\" content=\"Doctor-led weight care, from home. Compounded tirzepatide plans with medical review and follow-up from MedMethod Direct. Medication and shipping prices are shown before checkout.\" />",
+      "count": 1
+    },
+    {
+      "before": "Compounded Tirzepatide from $149 + shipping.",
+      "after": "Compounded Tirzepatide from <span data-lp-price=\"monthly\">Loading price</span> + shipping.",
+      "count": 1
+    },
+    {
+      "before": "<strong>$149</strong> + shipping · 1-Month Supply — or 3-Month Supply for $299 + shipping",
+      "after": "<strong data-lp-price=\"monthly\">Loading price</strong> + shipping · 1-Month Supply — or 3-Month Supply for <span data-lp-price=\"quarter\">Loading price</span> + shipping",
+      "count": 1
+    },
+    {
+      "before": "<span class=\"amt\">$149</span>",
+      "after": "<span class=\"amt\" data-lp-price=\"monthly\">Loading price</span>",
+      "count": 2
+    },
+    {
+      "before": "<span class=\"amt\">$299</span>",
+      "after": "<span class=\"amt\" data-lp-price=\"quarter\">Loading price</span>",
+      "count": 2
+    },
+    {
+      "before": "<span class=\"shipping-per\" data-hj-suppress data-cs-mask>+ shipping</span> · 1 month payment at checkout",
+      "after": "<span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"monthly\" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span>",
+      "count": 2
+    },
+    {
+      "before": "<span class=\"shipping-per\" data-hj-suppress data-cs-mask>+ shipping</span> · 3 month payment at checkout",
+      "after": "<span class=\"shipping-per\" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed=\"quarter\" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span>",
+      "count": 2
+    },
+    {
+      "before": "<dd id=\"sumPlanPrice\">$149</dd>",
+      "after": "<dd id=\"sumPlanPrice\">Loading price</dd>",
+      "count": 1
+    },
+    {
+      "before": "<dd id=\"sumShipping\">$—</dd>",
+      "after": "<dd id=\"sumShipping\">Calculated at next step</dd>",
+      "count": 1
+    },
+    {
+      "before": "<dd id=\"sumTotal\">$149 + shipping</dd>",
+      "after": "<dd id=\"sumTotal\">Calculated at next step</dd>",
+      "count": 1
+    },
+    {
+      "before": "<dd id=\"confPlanPrice\">$149</dd>",
+      "after": "<dd id=\"confPlanPrice\">Shown on receipt</dd>",
+      "count": 1
+    },
+    {
+      "before": "<dd id=\"confShipping\">$—</dd>",
+      "after": "<dd id=\"confShipping\">Shown on receipt</dd>",
+      "count": 1
+    },
+    {
+      "before": "<dd id=\"confTotal\">$149 + shipping</dd>",
+      "after": "<dd id=\"confTotal\">Shown on receipt</dd>",
+      "count": 1
+    },
+    {
+      "before": "\"q-state\",\"q-dob\",\"q-medchoice\",\"q-name\",\"q-email\",\"q-phone\"",
+      "after": "\"q-state\",\"q-medchoice\",\"q-name\",\"q-email\",\"q-phone\",\"q-dob\"",
+      "count": 1
+    },
+    {
+      "before": "          <section class=\"fn-screen\" data-screen=\"q-medchoice\" hidden data-hj-suppress data-cs-mask>\n            <h2 class=\"fn-q\" tabindex=\"-1\" data-hj-suppress data-cs-mask>Which medication are you interested in?</h2>\n            <p class=\"fn-sub\" data-hj-suppress data-cs-mask>Your provider makes the final call after reviewing your file — this just tells us where to start.</p>\n            <div class=\"fn-opts\" data-field=\"med\" data-hj-suppress data-cs-mask>\n              <button class=\"fn-opt\" type=\"button\" data-value=\"Tirzepatide\" data-hj-suppress data-cs-mask><span class=\"fn-opt-main\" data-hj-suppress data-cs-mask>Tirzepatide<span class=\"fn-opt-desc\" data-hj-suppress data-cs-mask>Dual GLP-1 + GIP action — the strongest average weight loss in head-to-head studies.</span></span><span class=\"fn-badge\" data-hj-suppress data-cs-mask>Most effective option for weight loss</span></button>\n              <button class=\"fn-opt\" type=\"button\" data-value=\"Semaglutide\" data-hj-suppress data-cs-mask><span class=\"fn-opt-main\" data-hj-suppress data-cs-mask>Semaglutide<span class=\"fn-opt-desc\" data-hj-suppress data-cs-mask>GLP-1 only, once-weekly injection.</span></span></button>\n              <button class=\"fn-opt\" type=\"button\" data-value=\"Not Sure\" data-hj-suppress data-cs-mask><span class=\"fn-opt-main\" data-hj-suppress data-cs-mask>Not Sure — we&rsquo;ll help you decide<span class=\"fn-opt-desc\" data-hj-suppress data-cs-mask>Your doctor will recommend the right option after reviewing your file.</span></span></button>\n            </div>\n          </section>",
+      "after": "          <section class=\"fn-screen\" data-screen=\"q-medchoice\" hidden data-hj-suppress data-cs-mask>\n            <h2 class=\"fn-q\" tabindex=\"-1\" data-hj-suppress data-cs-mask>If our doctor recommends it, are you open to another GLP-1 option?</h2>\n            <p class=\"fn-sub\" data-hj-suppress data-cs-mask>This is a tirzepatide-first program. Your answer does not change your plan or price; your doctor makes the final treatment recommendation.</p>\n            <div class=\"fn-opts\" data-field=\"med\" data-hj-suppress data-cs-mask>\n              <button class=\"fn-opt\" type=\"button\" data-value=\"Yes\" data-hj-suppress data-cs-mask><span class=\"fn-opt-main\" data-hj-suppress data-cs-mask>Yes</span></button>\n              <button class=\"fn-opt\" type=\"button\" data-value=\"No\" data-hj-suppress data-cs-mask><span class=\"fn-opt-main\" data-hj-suppress data-cs-mask>No</span></button>\n              <button class=\"fn-opt\" type=\"button\" data-value=\"Not sure\" data-hj-suppress data-cs-mask><span class=\"fn-opt-main\" data-hj-suppress data-cs-mask>Not sure</span></button>\n            </div>\n          </section>",
+      "count": 1
+    },
+    {
+      "before": "dob:\"1985-01-15\",med:\"Tirzepatide\"",
+      "after": "dob:\"1985-01-15\",med:\"Not sure\"",
+      "count": 1
+    },
+    {
+      "before": "case \"q-medchoice\": return S.med ? \"\" : \"Please choose a medication — or pick \\u201CNot Sure\\u201D and your doctor will help you decide.\";",
+      "after": "case \"q-medchoice\": return [\"Yes\", \"No\", \"Not sure\", \"Tirzepatide\", \"Semaglutide\", \"Not Sure\"].indexOf(S.med) > -1 ? \"\" : \"Please choose Yes, No, or Not sure.\";",
+      "count": 1
+    },
+    {
+      "before": "<strong id=\"fnBmiNumber\" data-hj-suppress data-cs-mask>—</strong>",
+      "after": "<strong id=\"fnBmiNumber\" hidden data-hj-suppress data-cs-mask></strong>",
+      "count": 1
+    },
+    {
+      "before": "<strong data-hj-suppress data-cs-mask>Your live BMI</strong>",
+      "after": "<strong id=\"fnBmiResult\" hidden data-hj-suppress data-cs-mask>Your BMI is <span id=\"fnBmiResultValue\" data-hj-suppress data-cs-mask></span></strong>",
+      "count": 1
+    },
+    {
+      "before": "<span id=\"bmiVal\">—</span>",
+      "after": "<span id=\"bmiVal\"></span>",
+      "count": 1
+    },
+    {
+      "before": "          var h = heightInches(), w = num(\"fWt\");\n          if (!h || !w) return null;\n          return 703 * w / (h * h);",
+      "after": "          var ft = num(\"fFt\"), inch = num(\"fIn\"), w = num(\"fWt\");\n          if (ft === null || ft < 3 || ft > 8 || inch === null || inch < 0 || inch > 11 || w === null || w < 50 || w > 900) return null;\n          var h = ft * 12 + inch;\n          return 703 * w / (h * h);",
+      "count": 1
+    },
+    {
+      "before": "            e.textContent=q && q.served ? \"Overnight shipping to \" + q.state + \": \" + shortMoney(q.shipping_fee) + \" · \" + shortMoney(q.medication_cents/100) + \" + \" + shortMoney(q.shipping_fee) + \" shipping = \" + shortMoney(q.total) + \" today\" : state ? (q && !q.served ? \"Shipping unavailable to \" + state : \"Calculating overnight shipping…\") : \"+ shipping\";",
+      "after": "            e.textContent=q && q.served ? \"Overnight shipping to \" + q.state + \": \" + shortMoney(q.shipping_fee) : state ? (q && !q.served ? \"Shipping unavailable to \" + state : \"Calculating overnight shipping…\") : \"Calculated at next step\";",
+      "count": 1
+    },
+    {
+      "before": "          $(\"sumShipping\").textContent=quote && quote.served ? money(quote.shipping_fee) : \"—\";\n          $(\"sumTotal\").textContent=quote && quote.served ? money(quote.total) : \"—\";",
+      "after": "          $(\"sumShipping\").textContent=quote && quote.served ? money(quote.shipping_fee) : \"Calculated at next step\";\n          $(\"sumTotal\").textContent=quote && quote.served ? money(quote.total) : \"Calculated at next step\";\n          if (quote && quote.served) $(\"sumPlanPrice\").textContent=money(quote.medication_cents/100);\n          document.querySelectorAll(\"[data-lp-billed]\").forEach(function (el) {\n            var plan = el.getAttribute(\"data-lp-billed\"), q = quotes[plan], p = PLANS[plan];\n            el.textContent = q && q.served ? \"Billed \" + shortMoney(q.total) + \" at checkout\" : q && !q.served ? \"Not available in this state\" : p ? \"Billed \" + shortMoney(p.price) + \" + shipping at checkout\" : \"Price unavailable\";\n          });",
+      "count": 1
+    },
+    {
+      "before": "onBusy:setBusy,onError:showError,onVerified:paidScreen,onPaymentAttempt:function(status){",
+      "after": "onBusy:setBusy,onError:showError,onVerified:paidScreen,getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){quotes[S.plan]=updated;renderQuote();},onPaymentAttempt:function(status){",
+      "count": 1
+    },
+    {
+      "before": "          $(\"sumPlanName\").textContent = \"Medication · \" + p.name;\n          $(\"sumPlanPrice\").textContent = \"$\" + p.price;",
+      "after": "          $(\"sumPlanName\").textContent = p ? \"Medication · \" + p.name : \"Tirzepatide plan\";\n          $(\"sumPlanPrice\").textContent = p ? money(p.price) : \"Price unavailable\";",
+      "count": 1
+    },
+    {
+      "before": "          $(\"confPlanName\").textContent = p.name;\n          $(\"confPlanPrice\").textContent = \"$\" + p.price;",
+      "after": "          $(\"confPlanName\").textContent = p ? p.name : \"Tirzepatide plan\";",
+      "count": 1
+    },
+    {
+      "before": "if(receipt && receipt.status===\"COMPLETED\"){ $(\"confShipping\").textContent=money(receipt.shipping_fee);$(\"confTotal\").textContent=money(receipt.amount); }",
+      "after": "if(receipt && receipt.status===\"COMPLETED\"){ $(\"confPlanPrice\").textContent=money(Number(receipt.amount)-Number(receipt.shipping_fee));$(\"confShipping\").textContent=money(receipt.shipping_fee);$(\"confTotal\").textContent=money(receipt.amount); }",
+      "count": 1
+    },
+    {
+      "before": "It takes about 5 minutes.</p>",
+      "after": "It takes <span data-phase2-time>about 5 minutes</span>.</p>",
+      "count": 1
+    },
+    {
+      "before": "return \"Phase 2 · Your answers go to your care team for your medical review.\";",
+      "after": "return \"Phase 2 · \" + PHASE2_TIME + \" · Your answers go to your care team for your medical review.\";",
+      "count": 1
+    },
+    {
+      "before": "        var STATES = [",
+      "after": "        renderConfiguredPrices();\n        var STATES = [",
+      "count": 1
+    },
+    {
+      "before": "        initializeDemo();",
+      "after": "        renderQuote();\n        initializeDemo();",
+      "count": 1
+    },
+    {
+      "before": "/assets/tirzepatide-lp-transport.js?v=c6f9ccec",
+      "after": "/assets/tirzepatide-lp-transport.js?v=96506969",
+      "count": 1
+    },
+    {
+      "before": "/assets/tirzepatide-lp-phase1-graphics.js?v=89a379fa",
+      "after": "/assets/tirzepatide-lp-phase1-graphics.js?v=db8d77e4",
+      "count": 1
+    }
+  ]
+}

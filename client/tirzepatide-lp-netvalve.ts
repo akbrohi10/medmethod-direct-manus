@@ -39,6 +39,9 @@ import {
   type TirzepatideLpCardSubmitResult,
 } from "./tirzepatide-lp-card-fields";
 
+export const TIRZEPATIDE_LP_NETVALVE_QUOTE_CHANGED_MESSAGE =
+  "Your total changed. Please review the updated order summary and click Complete Order again.";
+
 export type TirzepatideLpNetvalveConfig = Readonly<{
   provider: "netvalve";
   mode: "sandbox";
@@ -320,6 +323,12 @@ function mask(node: Element): void {
 function nativeOrderId(uuid: string): string {
   return `NV${uuid.replace(/-/g, "").toUpperCase()}`;
 }
+function moneyCents(value: unknown): number | undefined {
+  if (typeof value !== "string" || !MONEY.test(value)) return undefined;
+  // Parse the decimal digits as integer cents, never through floating dollars.
+  const cents = Number(value.replace(".", ""));
+  return Number.isSafeInteger(cents) ? cents : undefined;
+}
 function validRestoredAuth(value: TirzepatideLpCaptureInput): boolean {
   return (
     !!value &&
@@ -412,6 +421,7 @@ export function createTirzepatideLpNetvalveTransport({
   let busy = false;
   let uncertain = false;
   let declined = false;
+  let quoteReviewPending = false;
   let checkoutUUID: string | undefined;
   let snapshot: TirzepatidePhase1 | undefined;
   let order: Readonly<TirzepatideLpCreateResult> | undefined;
@@ -433,6 +443,55 @@ export function createTirzepatideLpNetvalveTransport({
     uncertain = true;
     error(UNCERTAIN);
   };
+
+  function displayedQuoteMatchesOrder(): boolean {
+    // Existing consumers without a displayed-quote contract retain their flow.
+    if (dependencies?.getDisplayedQuote === undefined) return true;
+    try {
+      const displayed = dependencies.getDisplayedQuote();
+      const medicationCents = own(displayed, "medication_cents");
+      const total = own(displayed, "total");
+      const shippingFee = own(displayed, "shipping_fee");
+      const totalCents = moneyCents(total);
+      const shippingCents = moneyCents(shippingFee);
+      const orderCents = moneyCents(order?.amount);
+      const orderShippingCents = moneyCents(order?.shipping_fee);
+      if (
+        !snapshot ||
+        !order ||
+        own(displayed, "served") !== true ||
+        // Phase-one validation already requires canonical full state names.
+        own(displayed, "state") !== snapshot.shipping_state ||
+        own(displayed, "plan") !== snapshot.plan ||
+        typeof medicationCents !== "number" ||
+        !Number.isSafeInteger(medicationCents) ||
+        medicationCents < 0 ||
+        totalCents === undefined ||
+        shippingCents === undefined ||
+        !Number.isSafeInteger(medicationCents + shippingCents) ||
+        medicationCents + shippingCents !== totalCents ||
+        orderCents === undefined ||
+        orderShippingCents === undefined ||
+        orderShippingCents > orderCents
+      )
+        return false;
+      if (total === order.amount && shippingFee === order.shipping_fee)
+        return true;
+      dependencies.onOrderQuoteChanged?.(
+        Object.freeze({
+          served: true,
+          state: snapshot.shipping_state,
+          plan: snapshot.plan,
+          medication_cents: orderCents - orderShippingCents,
+          shipping_fee: order.shipping_fee,
+          total: order.amount,
+        })
+      );
+    } catch {
+      // Quote/UI failures cannot authorize tokenization or make a known order uncertain.
+    }
+    return false;
+  }
 
   function prepareDom(): HTMLFormElement {
     const document = browser.document;
@@ -500,7 +559,7 @@ export function createTirzepatideLpNetvalveTransport({
     // Observing the immediate parent also catches the SDK's wrapper around this form.
     observe(parent);
     const notice = document.createElement("p");
-    notice.className = "demo-note";
+    notice.className = "payment-sandbox-note";
     notice.setAttribute("role", "note");
     notice.textContent = "NetValve Sandbox — test cards only. No real charge.";
     mask(notice);
@@ -671,6 +730,20 @@ export function createTirzepatideLpNetvalveTransport({
     setBusy(true); // Synchronous, before validation, reconciliation, or any await.
     let sensitiveWorkStarted = false;
     try {
+      // This flag is set only at the pre-tokenization quote stop below. The old
+      // order cannot have a Sale. Edits must get a new immutable order rather
+      // than silently charging against stale contact, address or clinical data.
+      if (quoteReviewPending && snapshot && order) {
+        const current = freeze(validateTirzepatidePhase1(phase1 ?? dependencies?.getPhase1()));
+        if (JSON.stringify(current) !== JSON.stringify(snapshot)) {
+          checkoutUUID = undefined;
+          snapshot = undefined;
+          order = undefined;
+          auth = undefined;
+          receipt = null;
+          quoteReviewPending = false;
+        }
+      }
       const nextSnapshot =
         !snapshot || declined
           ? freeze(
@@ -727,6 +800,13 @@ export function createTirzepatideLpNetvalveTransport({
           paypalOrderId: created.paypalOrderId,
         });
       }
+      if (!displayedQuoteMatchesOrder()) {
+        quoteReviewPending = true;
+        error(TIRZEPATIDE_LP_NETVALVE_QUOTE_CHANGED_MESSAGE);
+        notify(() => dependencies?.onPaymentAttempt?.("failed"));
+        return Object.freeze({ status: "error" });
+      }
+      quoteReviewPending = false;
       sensitiveWorkStarted = true;
       // Only the documented post-validation callback can release this gate. The
       // initializeSession paymentToken alone can never initiate a server Sale.

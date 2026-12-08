@@ -63,8 +63,11 @@
     stop(panel);
     $('fnBmiEmpty').hidden = !!data;
     $('fnBmiScale').hidden = !data;
+    $('fnBmiNumber').hidden = !data;
+    $('fnBmiResult').hidden = !data;
+    $('fnBmiResultValue').textContent = data ? format(data.bmi, 1) : '';
     if (!data) {
-      shownBmi = 0; $('fnBmiNumber').textContent = '—';
+      shownBmi = 0; $('fnBmiNumber').textContent = '';
       $('fnBmiArc').style.strokeDashoffset = '100';
       return;
     }

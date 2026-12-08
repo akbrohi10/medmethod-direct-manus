@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../shared/tirzepatideLpPlans";
 
 const text = (max = 500) => z.string().trim().max(max);
 const yesNo = z.enum(["Yes", "No"]);
@@ -31,7 +32,7 @@ export const tirzepatidePhase1Schema = z.object({
   medical_conditions: z.array(z.enum(conditions)).max(conditions.length),
   recent_upcoming_surgery: yesNo, surgery_details: text(3000),
   prior_glp1_use: z.enum(["Never Taken", "Currently taking", "Taken in the past"]),
-  medication_choice: z.enum(["Tirzepatide", "Semaglutide", "Not Sure"]), plan: z.enum(["monthly", "quarter"]),
+  medication_choice: z.enum(["Yes", "No", "Not sure", "Tirzepatide", "Semaglutide", "Not Sure"]), plan: z.enum(["monthly", "quarter"]),
   shipping_address_line1: text(300).min(1), shipping_address_line2: text(300).default(""),
   shipping_city: text(100).min(1), shipping_state: z.enum(TIRZ_STATES), shipping_zip: text(5).regex(/^\d{5}$/),
 }).strict().superRefine((p, ctx) => {
@@ -50,6 +51,7 @@ export function phase1Measurements(p: TirzepatidePhase1) {
 }
 export function tirzepatidePhase1Summary(p: TirzepatidePhase1) {
   const measures = phase1Measurements(p);
+  const isOpennessAnswer = p.medication_choice === "Yes" || p.medication_choice === "No" || p.medication_choice === "Not sure";
   return [
     `What’s your primary goal?: ${p.primary_goal}`,
     `What’s your biological sex?: ${p.biological_sex}`,
@@ -59,9 +61,12 @@ export function tirzepatidePhase1Summary(p: TirzepatidePhase1) {
     `Have you ever been diagnosed with any of the following?: ${p.medical_conditions.join(", ") || "None of these"}`,
     `Any recent surgeries or procedures — or any scheduled in the next 3 months?: ${p.recent_upcoming_surgery}${p.surgery_details ? ` — ${p.surgery_details}` : ""}`,
     `Have you ever taken a GLP-1 medication?: ${p.prior_glp1_use}`,
-    `What state do you live in?: ${p.state}`, `What’s your name?: ${p.first_name} ${p.last_name}`,
+    `What state do you live in?: ${p.state}`,
+    ...(isOpennessAnswer ? [`If our doctor recommends it, are you open to another GLP-1 option?: ${p.medication_choice}`] : []),
+    `What’s your name?: ${p.first_name} ${p.last_name}`,
     `What’s your email?: ${p.email}`, `What’s your mobile number?: ${p.phone}`,
-    `What’s your date of birth?: ${p.date_of_birth}`, `Which medication are you interested in?: ${p.medication_choice}`,
+    `What’s your date of birth?: ${p.date_of_birth}`,
+    ...(!isOpennessAnswer ? [`Which medication are you interested in?: ${p.medication_choice}`] : []),
   ].join("\n");
 }
 export type TirzepatidePaymentReference = {
@@ -75,7 +80,7 @@ export type TirzepatidePaymentReference = {
 export function tirzepatidePaidPayload(p: TirzepatidePhase1, orderId: string, payment: TirzepatidePaymentReference, submittedAt: string) {
   // The server caller must obtain this reference from the dedicated capture verifier.
   // Admin-only dummy samples are a separate path, never this patient-event mapper.
-  const medicationCents = p.plan === "monthly" ? 14_900 : 29_900;
+  const medicationCents = TIRZEPATIDE_LP_MEDICATION_CENTS[p.plan];
   if (payment.environment !== "live" || payment.is_test !== false || payment.capture_status !== "COMPLETED"
     || payment.currency !== "USD" || !Number.isSafeInteger(payment.shipping_fee_cents) || payment.shipping_fee_cents < 0
     || !Number.isSafeInteger(payment.amount_cents) || payment.amount_cents !== medicationCents + payment.shipping_fee_cents

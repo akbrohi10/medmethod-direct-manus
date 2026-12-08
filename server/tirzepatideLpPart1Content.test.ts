@@ -4,11 +4,13 @@ import { resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { beforeTirzepatideLpPart1Content } from "./fixtures/tirzepatideLpPart1ContentDelta";
+import { beforeTirzepatideLpFunnelFixes, beforeTirzepatideLpFunnelFixesAsset } from "./fixtures/tirzepatideLpFunnelFixesDelta";
 import { TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
-const html = read("client/public/tirzepatide-lp.html");
+const currentHtml = read("client/public/tirzepatide-lp.html");
+const html = beforeTirzepatideLpFunnelFixes(currentHtml);
 const baseline = beforeTirzepatideLpPart1Content(html);
 const trustCss = read("client/public/assets/tirzepatide-lp-trust.css");
 const refundPage = read("client/public/Tirzepatide-LP/refund-policy.html");
@@ -158,6 +160,82 @@ const scriptCopy = [
     after: 'return "MedMethod Direct · Doctor-led care, from home";',
   },
 ];
+
+describe("Tirzepatide LP funnel fixes: exact approved inverses", () => {
+  const funnelDelta = JSON.parse(read("server/fixtures/tirzepatideLpFunnelFixesDelta.json")) as {
+    beforeSHA256: string;
+    afterSHA256: string;
+    patches: Array<Patch & { count: number }>;
+  };
+  const assets = JSON.parse(read("server/fixtures/tirzepatideLpFunnelFixesDelta.assets.json")) as {
+    baselineCheckpoint: string;
+    assets: Record<string, {
+      beforeSHA256: string;
+      afterSHA256: string;
+      patches: Array<Patch & { beforeOffset: number; afterOffset: number }>;
+    }>;
+  };
+
+  it("reconstructs all of Part 1 with 42 exact counted patches, including repeated fragments", () => {
+    expect(funnelDelta.beforeSHA256).toBe(afterSHA256);
+    expect(funnelDelta.patches).toHaveLength(42);
+    expect(funnelDelta.patches.some(patch => patch.count > 1)).toBe(true);
+    expect(sha(currentHtml)).toBe(funnelDelta.afterSHA256);
+    expect(sha(beforeTirzepatideLpFunnelFixes(currentHtml))).toBe(afterSHA256);
+    expect(sha(beforeTirzepatideLpFunnelFixes(html))).toBe(afterSHA256);
+    expect(sha(beforeTirzepatideLpPart1Content(currentHtml))).toBe(beforeSHA256);
+    let forward = html;
+    for (const [index, patch] of funnelDelta.patches.entries()) {
+      expect(occurrences(forward, patch.before), `counted fragment ${index}`).toBe(patch.count);
+      forward = forward.split(patch.before).join(patch.after);
+    }
+    expect(sha(forward)).toBe(funnelDelta.afterSHA256);
+  });
+
+  it.each([
+    ["extra byte", (source: string) => source + "\n"],
+    ["title", (source: string) => source.replace("<title>", "<title>Unapproved ")],
+    ["repeated price fragment", (source: string) => source.replace('<span class="amt" data-lp-price="monthly">', '<span class="amt" data-lp-price="unapproved">')],
+    ["consent", (source: string) => source.replace('id="consentTele"', 'id="unapprovedConsent"')],
+  ] as const)("rejects unknown current %s edits through both inverse entrypoints", (_, mutate) => {
+    const tampered = mutate(currentHtml);
+    expect(sha(tampered)).not.toBe(funnelDelta.afterSHA256);
+    expect(() => beforeTirzepatideLpFunnelFixes(tampered)).toThrow(/Unrecognized/);
+    expect(() => beforeTirzepatideLpPart1Content(tampered)).toThrow(/Unrecognized Tirzepatide Part 1 content document/);
+  });
+
+  it("limits asset inverses to the three exact protected files from checkpoint d062d2a4", () => {
+    expect(assets.baselineCheckpoint).toBe("d062d2a4");
+    expect(Object.keys(assets.assets).sort()).toEqual([
+      "client/public/assets/tirzepatide-lp-phase1-graphics.js",
+      "client/public/assets/tirzepatide-lp-transport.js",
+      "client/tirzepatide-lp-transport.ts",
+    ]);
+    expect(() => beforeTirzepatideLpFunnelFixesAsset("unknown.js", "")).toThrow(/Unrecognized.*asset path/);
+  });
+
+  it.each([
+    "client/tirzepatide-lp-transport.ts",
+    "client/public/assets/tirzepatide-lp-transport.js",
+    "client/public/assets/tirzepatide-lp-phase1-graphics.js",
+  ])("round-trips exact per-file chunks and rejects tampering: %s", path => {
+    const delta = assets.assets[path];
+    const current = read(path);
+    const original = beforeTirzepatideLpFunnelFixesAsset(path, current);
+    expect(sha(current)).toBe(delta.afterSHA256);
+    expect(sha(original)).toBe(delta.beforeSHA256);
+    expect(sha(beforeTirzepatideLpFunnelFixesAsset(path, original))).toBe(delta.beforeSHA256);
+    let forward = original;
+    for (const patch of [...delta.patches].reverse()) {
+      expect(sha(forward.slice(patch.beforeOffset, patch.beforeOffset + patch.before.length))).toBe(sha(patch.before));
+      forward = forward.slice(0, patch.beforeOffset) + patch.after + forward.slice(patch.beforeOffset + patch.before.length);
+    }
+    expect(sha(forward)).toBe(delta.afterSHA256);
+    for (const source of [current + "\n", original + "\n", current.replace(/\S/, "!")]) {
+      expect(() => beforeTirzepatideLpFunnelFixesAsset(path, source)).toThrow(/Unrecognized.*asset/);
+    }
+  });
+});
 
 describe("Tirzepatide LP Part 1: content and trust checkpoint", () => {
   it.each([
@@ -749,7 +827,15 @@ describe("Tirzepatide LP Part 1: exact content-only inverse and frozen functiona
   ])(
     "freezes the transport/analytics/privacy/routing or global policy boundary: %s",
     (path, expected) => {
-      expect(sha(readFileSync(resolve(root, path)))).toBe(expected);
+      const changedAssets = [
+        "client/public/assets/tirzepatide-lp-transport.js",
+        "client/tirzepatide-lp-transport.ts",
+        "client/public/assets/tirzepatide-lp-phase1-graphics.js",
+      ];
+      const source = readFileSync(resolve(root, path));
+      expect(sha(changedAssets.includes(path)
+        ? beforeTirzepatideLpFunnelFixesAsset(path, source.toString("utf8"))
+        : source)).toBe(expected);
     }
   );
 

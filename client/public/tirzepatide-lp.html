@@ -48,7 +48,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="description" content="Doctor-led weight care, from home. Compounded tirzepatide: $149 + shipping for 1 month or $299 + shipping for 3 months. Medical review and follow-up from MedMethod Direct." />
+    <meta id="lpMetaDescription" name="description" content="Doctor-led weight care, from home. Compounded tirzepatide plans with medical review and follow-up from MedMethod Direct. Medication and shipping prices are shown before checkout." />
     <link rel="icon" href="data:," />
     <title>Compounded Tirzepatide | MedMethod Direct</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -536,9 +536,10 @@
       .securecontainer{height:52px;border:1px solid var(--stone);border-radius:10px;background:#fff;padding:0 12px;display:flex;align-items:center;}
       .securecontainer iframe{width:100%;height:100%;border:0;}
       .quote-message{color:#a52c35;font-weight:700;margin:8px 0;}
-      .demo-note{background:#fff3d6;border:1px solid #e3c77a;border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700;color:#6a4b00;}
+      .demo-note,.payment-sandbox-note{background:#fff3d6;border:1px solid #e3c77a;border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700;color:#6a4b00;}
       .demo-banner{display:block;background:#fff3d6;color:#6a4b00;border-bottom:1px solid #e3c77a;text-align:center;padding:9px 16px;font-size:13px;font-weight:800;letter-spacing:.04em;line-height:1.4;flex:none;}
       .demo-banner[hidden],.demo-note[hidden],.demo-unavailable[hidden]{display:none;}
+      html:not([data-lp-demo-enabled]) .demo-banner,html:not([data-lp-demo-enabled]) .demo-note{display:none!important;}
       .demo-unavailable{margin:0 auto;padding:12px 20px;max-width:1120px;color:#7A1F1F;font-size:14px;font-weight:700;}
       .demo-card-display{width:100%;font:16px "DM Sans",system-ui,sans-serif;color:var(--navy);user-select:none;}
       a[aria-disabled="true"]{opacity:.65;cursor:not-allowed;}
@@ -624,11 +625,11 @@
   <body>
 
     <!-- 0 · Announcement bar -->
-    <div class="announce"><strong>Telehealth · No Referral Needed:</strong> Compounded Tirzepatide from $149 + shipping. Care from a team of doctors, led by Dr. Jumana Al-Deek, DO.</div>
+    <div class="announce"><strong>Telehealth · No Referral Needed:</strong> Compounded Tirzepatide from <span data-lp-price="monthly">Loading price</span> + shipping. Care from a team of doctors, led by Dr. Jumana Al-Deek, DO.</div>
 
     <!-- 1 · Sticky header -->
     <header class="site-header">
-      <div id="demoLandingBanner" class="demo-banner" role="status" hidden>DEMO DATA — SANDBOX</div>
+      <div id="demoLandingBanner" class="demo-banner" role="status" hidden></div>
       <p id="demoUnavailable" class="demo-unavailable" role="alert" hidden></p>
       <div class="wrap">
         <a class="logo" href="#" aria-label="MedMethod Direct — home">
@@ -649,7 +650,7 @@
           <div>
             <span class="hero-pill">INJECTION · PROVIDER GUIDED</span>
             <h1>Compounded Tirzepatide</h1>
-            <p class="hero-price"><strong>$149</strong> + shipping · 1-Month Supply — or 3-Month Supply for $299 + shipping</p>
+            <p class="hero-price"><strong data-lp-price="monthly">Loading price</strong> + shipping · 1-Month Supply — or 3-Month Supply for <span data-lp-price="quarter">Loading price</span> + shipping</p>
             <p class="hero-lede">Doctor-led weight care, from home. Share your health history, get a medical review, and stay connected with your care team as your plan develops.</p>
             <ul class="hero-checks">
               <li><span class="check-dot"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5L20 6.5" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>100% telehealth</li>
@@ -689,8 +690,8 @@
                     <span class="plan-tag">Personalized care plan</span>
                   </span>
                   <span class="plan-price">
-                    <span class="amt">$149</span>
-                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 1 month payment at checkout</span>
+                    <span class="amt" data-lp-price="monthly">Loading price</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed="monthly" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>
                   </span>
                 </button>
                 <button class="plan" type="button" role="radio" aria-checked="false" data-plan data-hj-suppress data-cs-mask>
@@ -701,8 +702,8 @@
                     <span class="plan-tag">Personalized care plan</span>
                   </span>
                   <span class="plan-price">
-                    <span class="amt">$299</span>
-                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 3 month payment at checkout</span>
+                    <span class="amt" data-lp-price="quarter">Loading price</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed="quarter" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>
                   </span>
                 </button>
               </div>
@@ -1112,7 +1113,7 @@
     <!-- ============ FUNNEL OVERLAY ============ -->
     <div class="fn-overlay" id="funnel" data-hj-suppress hidden role="dialog" aria-modal="true" aria-label="MedMethod Direct intake" data-cs-mask>
       <div class="fn-top" data-hj-suppress data-cs-mask>
-        <div id="demoFunnelBanner" class="demo-banner" role="status" hidden>DEMO DATA — SANDBOX</div>
+        <div id="demoFunnelBanner" class="demo-banner" role="status" hidden></div>
         <div class="fn-top-inner" data-hj-suppress data-cs-mask>
           <span class="fn-brand" data-hj-suppress data-cs-mask>MedMethod Direct</span>
           <button class="fn-close" id="fnClose" type="button" aria-label="Close and return to the page" data-hj-suppress data-cs-mask>&times;</button>
@@ -1190,7 +1191,7 @@
               </div>
             </div>
             <div class="fn-bmi-box" id="bmiBox" hidden data-hj-suppress data-cs-mask>
-              <div class="bmi-num">Your BMI is <span id="bmiVal">—</span></div>
+              <div class="bmi-num">Your BMI is <span id="bmiVal"></span></div>
               <div class="bmi-cat" id="bmiCat"></div>
             </div>
                 <div class="fn-g-card fn-g-bmi" id="fnBmiGraphic" data-hj-suppress data-cs-mask>
@@ -1199,10 +1200,10 @@
                       <circle cx="60" cy="60" r="50" class="fn-g-ring-track" data-hj-suppress data-cs-mask></circle>
                       <circle cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" id="fnBmiArc" class="fn-g-ring-arc" data-hj-suppress data-cs-mask></circle>
                     </svg>
-                    <div class="fn-g-ring-center" data-hj-suppress data-cs-mask><strong id="fnBmiNumber" data-hj-suppress data-cs-mask>—</strong><span data-hj-suppress data-cs-mask>BMI</span></div>
+                    <div class="fn-g-ring-center" data-hj-suppress data-cs-mask><strong id="fnBmiNumber" hidden data-hj-suppress data-cs-mask></strong><span data-hj-suppress data-cs-mask>BMI</span></div>
                   </div>
                   <div class="fn-g-bmi-copy" data-hj-suppress data-cs-mask>
-                    <strong data-hj-suppress data-cs-mask>Your live BMI</strong>
+                    <strong id="fnBmiResult" hidden data-hj-suppress data-cs-mask>Your BMI is <span id="fnBmiResultValue" data-hj-suppress data-cs-mask></span></strong>
                     <p id="fnBmiEmpty" data-hj-suppress data-cs-mask>Enter your height and weight.</p>
                     <p id="fnBmiScale" hidden data-hj-suppress data-cs-mask>Calculated on this device.<small data-hj-suppress data-cs-mask>Visual scale: BMI 0–50. Values above 50 fill the ring.</small></p>
                   </div>
@@ -1348,12 +1349,12 @@
           </section>
 
           <section class="fn-screen" data-screen="q-medchoice" hidden data-hj-suppress data-cs-mask>
-            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Which medication are you interested in?</h2>
-            <p class="fn-sub" data-hj-suppress data-cs-mask>Your provider makes the final call after reviewing your file — this just tells us where to start.</p>
+            <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>If our doctor recommends it, are you open to another GLP-1 option?</h2>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>This is a tirzepatide-first program. Your answer does not change your plan or price; your doctor makes the final treatment recommendation.</p>
             <div class="fn-opts" data-field="med" data-hj-suppress data-cs-mask>
-              <button class="fn-opt" type="button" data-value="Tirzepatide" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Tirzepatide<span class="fn-opt-desc" data-hj-suppress data-cs-mask>Dual GLP-1 + GIP action — the strongest average weight loss in head-to-head studies.</span></span><span class="fn-badge" data-hj-suppress data-cs-mask>Most effective option for weight loss</span></button>
-              <button class="fn-opt" type="button" data-value="Semaglutide" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Semaglutide<span class="fn-opt-desc" data-hj-suppress data-cs-mask>GLP-1 only, once-weekly injection.</span></span></button>
-              <button class="fn-opt" type="button" data-value="Not Sure" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Not Sure — we&rsquo;ll help you decide<span class="fn-opt-desc" data-hj-suppress data-cs-mask>Your doctor will recommend the right option after reviewing your file.</span></span></button>
+              <button class="fn-opt" type="button" data-value="Yes" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Yes</span></button>
+              <button class="fn-opt" type="button" data-value="No" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>No</span></button>
+              <button class="fn-opt" type="button" data-value="Not sure" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Not sure</span></button>
             </div>
           </section>
 
@@ -1378,8 +1379,8 @@
                     <span class="plan-tag">Personalized care plan</span>
                   </span>
                   <span class="plan-price">
-                    <span class="amt">$149</span>
-                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 1 month payment at checkout</span>
+                    <span class="amt" data-lp-price="monthly">Loading price</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed="monthly" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>
                   </span>
                 </button>
                 <button class="plan" type="button" role="radio" aria-checked="false" data-fnplan="quarter" data-hj-suppress data-cs-mask>
@@ -1390,8 +1391,8 @@
                     <span class="plan-tag">Personalized care plan</span>
                   </span>
                   <span class="plan-price">
-                    <span class="amt">$299</span>
-                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>+ shipping</span> · 3 month payment at checkout</span>
+                    <span class="amt" data-lp-price="quarter">Loading price</span>
+                    <span class="per" style="display:block;"><span class="shipping-per" data-hj-suppress data-cs-mask>Calculated at next step</span><br><span data-lp-billed="quarter" data-hj-suppress data-cs-mask>Billed amount shown before checkout</span></span>
                   </span>
                 </button>
               </div>
@@ -1436,9 +1437,9 @@
             <p class="fn-seclabel" data-hj-suppress data-cs-mask>Order Summary</p>
             <div class="fn-summary" data-hj-suppress data-cs-mask>
               <dl style="margin:0;">
-                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="sumPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="sumPlanPrice">$149</dd></div>
-                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="sumShippingLabel">Overnight shipping</dt><dd id="sumShipping">$—</dd></div>
-                <div class="fn-dl-row total" data-hj-suppress data-cs-mask><dt>Total due today</dt><dd id="sumTotal">$149 + shipping</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="sumPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="sumPlanPrice">Loading price</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="sumShippingLabel">Overnight shipping</dt><dd id="sumShipping">Calculated at next step</dd></div>
+                <div class="fn-dl-row total" data-hj-suppress data-cs-mask><dt>Total due today</dt><dd id="sumTotal">Calculated at next step</dd></div>
               </dl>
               <p id="sumFormula" class="fn-plan-note" style="margin-bottom:0;" hidden data-hj-suppress data-cs-mask></p>
             </div>
@@ -1456,7 +1457,7 @@
               </div>
             </div>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Complete your medical file</h2>
-            <p class="fn-sub" data-hj-suppress data-cs-mask>Your Phase 1 answers are already saved below — you won&rsquo;t be asked any of them again. Phase 2 covers only the additional information our doctors need to review you safely. It takes about 5 minutes.</p>
+            <p class="fn-sub" data-hj-suppress data-cs-mask>Your Phase 1 answers are already saved below — you won&rsquo;t be asked any of them again. Phase 2 covers only the additional information our doctors need to review you safely. It takes <span data-phase2-time>about 5 minutes</span>.</p>
             <p class="fn-seclabel" data-hj-suppress data-cs-mask>Already answered in Phase 1</p>
             <div class="fn-summary" data-hj-suppress data-cs-mask>
               <dl style="margin:0;">
@@ -1591,7 +1592,7 @@
           <!-- ===== CONFIRMATION ===== -->
 
           <section class="fn-screen" data-screen="v-confirm" hidden data-hj-suppress data-cs-mask>
-            <p id="demoConfirmationNote" class="demo-note" role="note" hidden>Walkthrough complete. No payment, prescription, message, or medical submission was made.</p>
+            <p id="demoConfirmationNote" class="demo-note" role="note" hidden></p>
             <div class="fn-received" data-hj-suppress data-cs-mask>
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#00756B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/></svg>
               <div>
@@ -1609,9 +1610,9 @@
             <p class="fn-seclabel" data-hj-suppress data-cs-mask>Order Recap</p>
             <div class="fn-summary" data-hj-suppress data-cs-mask>
               <dl style="margin:0;">
-                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="confPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="confPlanPrice">$149</dd></div>
-                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Overnight shipping</dt><dd id="confShipping">$—</dd></div>
-                <div class="fn-dl-row total" data-hj-suppress data-cs-mask><dt>Total</dt><dd id="confTotal">$149 + shipping</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt id="confPlanName">Monthly – Tirzepatide (1-Month Supply)</dt><dd id="confPlanPrice">Shown on receipt</dd></div>
+                <div class="fn-dl-row" data-hj-suppress data-cs-mask><dt>Overnight shipping</dt><dd id="confShipping">Shown on receipt</dd></div>
+                <div class="fn-dl-row total" data-hj-suppress data-cs-mask><dt>Total</dt><dd id="confTotal">Shown on receipt</dd></div>
               </dl>
             </div>
           </section>
@@ -1631,7 +1632,7 @@
 
     <script src="/assets/tirzepatide-lp-reviews-config.js?v=ca1837e4" defer></script>
     <script src="/assets/tirzepatide-lp-reviews.js?v=d09aa2e9" defer></script>
-    <script src="/assets/tirzepatide-lp-transport.js?v=c6f9ccec"></script>
+    <script src="/assets/tirzepatide-lp-transport.js?v=96506969"></script>
     <script src="/assets/tirzepatide-lp-neutral-events.js?v=20261201-1"></script>
     <script src="/assets/tirzepatide-lp-hotjar-test.js?v=7902a36e"></script>
     <script>
@@ -1688,7 +1689,7 @@
       })();
     </script>
 
-    <script src="/assets/tirzepatide-lp-phase1-graphics.js?v=89a379fa"></script>
+    <script src="/assets/tirzepatide-lp-phase1-graphics.js?v=db8d77e4"></script>
     <script>
       (function () {
         "use strict";
@@ -1700,13 +1701,21 @@
           med: "", plan: "monthly",
           gastro: "", kidney: "", eye: "", wlsurgery: "", pregplan: ""
         };
-        var PLANS = {
-          monthly: { name: "Monthly – Tirzepatide (1-Month Supply)", price: 149 },
-          quarter: { name: "3 Months – Tirzepatide (3-Month Supply)", price: 299 }
-        };
+        var PLANS = window.MmdTirzepatideLpPlans || {};
+        var PHASE2_TIME = "about 5 minutes";
+        function renderConfiguredPrices() {
+          document.querySelectorAll("[data-lp-price]").forEach(function (el) {
+            var plan = PLANS[el.getAttribute("data-lp-price")];
+            el.textContent = plan ? shortMoney(plan.price) : "Price unavailable";
+          });
+          document.querySelectorAll("[data-phase2-time]").forEach(function (el) { el.textContent = PHASE2_TIME; });
+          var meta = document.getElementById("lpMetaDescription");
+          if (meta && PLANS.monthly && PLANS.quarter) meta.content = "Doctor-led weight care, from home. Compounded tirzepatide: " + shortMoney(PLANS.monthly.price) + " + shipping for 1 month or " + shortMoney(PLANS.quarter.price) + " + shipping for 3 months. Medical review and follow-up from MedMethod Direct.";
+        }
+        renderConfiguredPrices();
         var STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","District of Columbia","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 
-        var QUIZ = ["q-goal","q-sex","q-preg","q-bmi","q-goalweight","q-conditions","q-surgery","q-glp1","q-state","q-dob","q-medchoice","q-name","q-email","q-phone"];
+        var QUIZ = ["q-goal","q-sex","q-preg","q-bmi","q-goalweight","q-conditions","q-surgery","q-glp1","q-state","q-medchoice","q-name","q-email","q-phone","q-dob"];
         var P2 = ["p2-intro","p2-meds","p2-allergies","p2-gastro","p2-kidney","p2-eye","p2-wlsurgery","p2-pregplan","p2-details","p2-more","p2-consents","p2-sign"];
         var flow = QUIZ.concat(["v-plan", "v-checkout"]);
         flow.splice(flow.indexOf("q-goalweight") + 1, 0, "q-projection");
@@ -1752,8 +1761,9 @@
         }
         function demoUnavailable() {
           demoPending = false; demoFailed = true; demoEnabled = false; paymentReady = false;
+          document.documentElement.removeAttribute("data-lp-demo-enabled");
           if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
-          $("demoUnavailable").textContent = DEMO_UNAVAILABLE; $("demoUnavailable").hidden = false;
+          $("demoUnavailable").textContent = demoRequested ? DEMO_UNAVAILABLE : ""; $("demoUnavailable").hidden = !demoRequested;
           $("demoLandingBanner").hidden = true; $("demoFunnelBanner").hidden = true;
           $("demoCheckoutNote").hidden = true; $("demoConfirmationNote").hidden = true;
           setBusy(false);
@@ -1800,7 +1810,7 @@
         }
         function fillDemoForm() {
           Object.assign(S, {goal:"Sustainable Weight Loss",sex:"Female",preg:"No",conditions:[],surgery:"No",surgeryDetails:"",glp1:"Never Taken",
-            state:"Georgia",firstName:"Demo",lastName:"Patient",email:"demo.patient@example.com",phone:"(404) 555-0123",dob:"1985-01-15",med:"Tirzepatide",
+            state:"Georgia",firstName:"Demo",lastName:"Patient",email:"demo.patient@example.com",phone:"(404) 555-0123",dob:"1985-01-15",med:"Not sure",
             gastro:"No",kidney:"No",eye:"No",wlsurgery:"No",pregplan:"No"});
           var values = {fFirst:"Demo",fLast:"Patient",fEmail:"demo.patient@example.com",fPhone:"(404) 555-0123",fDob:"1985-01-15",fState:"Georgia",
             fFt:"5",fIn:"10",fWt:"220",fGoalWt:"170",shipStreet:"123 Demo St",shipCity:"Atlanta",shipState:"Georgia",shipZip:"30301",
@@ -1836,6 +1846,7 @@
           } else {
             $("demoCheckoutNote").textContent = "Sandbox checkout — test payment only; no real charge. Secure card fields cannot be prefilled.";
           }
+          $("demoConfirmationNote").textContent = "Walkthrough complete. No payment, prescription, message, or medical submission was made.";
           $("demoConfirmationNote").hidden = false;
         }
         async function initializeDemo() {
@@ -1850,6 +1861,8 @@
               !Number.isSafeInteger(info.expires_at) || info.expires_at <= Date.now() ||
               ["paypal_sandbox","simulated"].indexOf(info.checkout) === -1) throw new Error("Demo unavailable");
             demoInfo = info; demoEnabled = true; demoPending = false;
+            document.documentElement.setAttribute("data-lp-demo-enabled", "");
+            $("demoLandingBanner").textContent = $("demoFunnelBanner").textContent = "DEMO DATA — SANDBOX";
             fillDemoForm(); renderDemoCheckout();
             $("demoLandingBanner").hidden = false; $("demoFunnelBanner").hidden = false;
             syncDemoControls(); refreshQuote(); idx = 0; openFunnel();
@@ -1864,8 +1877,9 @@
           return ft * 12 + (inch || 0);
         }
         function bmi() {
-          var h = heightInches(), w = num("fWt");
-          if (!h || !w) return null;
+          var ft = num("fFt"), inch = num("fIn"), w = num("fWt");
+          if (ft === null || ft < 3 || ft > 8 || inch === null || inch < 0 || inch > 11 || w === null || w < 50 || w > 900) return null;
+          var h = ft * 12 + inch;
           return 703 * w / (h * h);
         }
         function bmiCategory(b) {
@@ -1921,11 +1935,16 @@
           var state=shippingState();
           document.querySelectorAll(".shipping-per").forEach(function(e,i){
             var plan=i%2===0 ? "monthly" : "quarter", q=quotes[plan];
-            e.textContent=q && q.served ? "Overnight shipping to " + q.state + ": " + shortMoney(q.shipping_fee) + " · " + shortMoney(q.medication_cents/100) + " + " + shortMoney(q.shipping_fee) + " shipping = " + shortMoney(q.total) + " today" : state ? (q && !q.served ? "Shipping unavailable to " + state : "Calculating overnight shipping…") : "+ shipping";
+            e.textContent=q && q.served ? "Overnight shipping to " + q.state + ": " + shortMoney(q.shipping_fee) : state ? (q && !q.served ? "Shipping unavailable to " + state : "Calculating overnight shipping…") : "Calculated at next step";
           });
           quote=quotes[S.plan] || null;
-          $("sumShipping").textContent=quote && quote.served ? money(quote.shipping_fee) : "—";
-          $("sumTotal").textContent=quote && quote.served ? money(quote.total) : "—";
+          $("sumShipping").textContent=quote && quote.served ? money(quote.shipping_fee) : "Calculated at next step";
+          $("sumTotal").textContent=quote && quote.served ? money(quote.total) : "Calculated at next step";
+          if (quote && quote.served) $("sumPlanPrice").textContent=money(quote.medication_cents/100);
+          document.querySelectorAll("[data-lp-billed]").forEach(function (el) {
+            var plan = el.getAttribute("data-lp-billed"), q = quotes[plan], p = PLANS[plan];
+            el.textContent = q && q.served ? "Billed " + shortMoney(q.total) + " at checkout" : q && !q.served ? "Not available in this state" : p ? "Billed " + shortMoney(p.price) + " + shipping at checkout" : "Price unavailable";
+          });
           $("sumShippingLabel").textContent=quote && quote.served ? "Overnight shipping to " + quote.state + ":" : "Overnight shipping";
           $("sumFormula").hidden=!quote || !quote.served; $("sumFormula").textContent=quote && quote.served ? shortMoney(quote.medication_cents/100) + " + " + shortMoney(quote.shipping_fee) + " shipping = " + shortMoney(quote.total) + " today" : "";
           $("quoteMessage").hidden=!quote || !!quote.served; $("quoteMessage").textContent=quote && quote.message || "";
@@ -1956,7 +1975,7 @@
           if(!phase2Added){ flow=flow.concat(P2,["v-confirm"]);phase2Added=true;buildDetails(); }
           goTo(flow.indexOf("p2-intro"));
         }
-        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen,onPaymentAttempt:function(status){
+        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen,getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){quotes[S.plan]=updated;renderQuote();},onPaymentAttempt:function(status){
           if(status==="started") emitNeutral("payment_started");
           else if(status==="failed") emitNeutral("payment_failed");
         }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
@@ -2000,7 +2019,7 @@
           if (demoEnabled && (P2.indexOf(id) > -1 || id === "v-confirm")) return "Demo data only — no clinical submission.";
           if (netvalveSandboxReceipt() && (P2.indexOf(id) > -1 || id === "v-confirm")) return "SANDBOX TEST — no real charge, clinical submission or patient messages.";
           if (FOOT_NOTES[id]) return FOOT_NOTES[id];
-          if (P2.indexOf(id) > -1) return "Phase 2 · Your answers go to your care team for your medical review.";
+          if (P2.indexOf(id) > -1) return "Phase 2 · " + PHASE2_TIME + " · Your answers go to your care team for your medical review.";
           if (id === "v-confirm") return "MedMethod Direct · Doctor-led care, from home";
           return "Takes about 2 minutes · Reviewed by one of our doctors";
         }
@@ -2138,7 +2157,7 @@
               if (isNaN(dt.getTime()) || dt > new Date()) return "That date doesn\u2019t look right — please check your date of birth.";
               return "";
             }
-            case "q-medchoice": return S.med ? "" : "Please choose a medication — or pick \u201CNot Sure\u201D and your doctor will help you decide.";
+            case "q-medchoice": return ["Yes", "No", "Not sure", "Tirzepatide", "Semaglutide", "Not Sure"].indexOf(S.med) > -1 ? "" : "Please choose Yes, No, or Not sure.";
             case "v-checkout": {
               if (!val("shipStreet")) return "Please enter your street address.";
               if (!val("shipCity")) return "Please enter your city.";
@@ -2202,8 +2221,8 @@
         }
         function renderSummary() {
           var p = PLANS[S.plan];
-          $("sumPlanName").textContent = "Medication · " + p.name;
-          $("sumPlanPrice").textContent = "$" + p.price;
+          $("sumPlanName").textContent = p ? "Medication · " + p.name : "Tirzepatide plan";
+          $("sumPlanPrice").textContent = p ? money(p.price) : "Price unavailable";
           refreshQuote();
         }
         function fillCarryover() {
@@ -2223,10 +2242,9 @@
           var p = PLANS[S.plan];
           $("confNameEcho").textContent = S.firstName ? ", " + S.firstName : "";
           $("confPhoneEcho").textContent = S.phone ? " (" + S.phone + ")" : "";
-          $("confPlanName").textContent = p.name;
-          $("confPlanPrice").textContent = "$" + p.price;
+          $("confPlanName").textContent = p ? p.name : "Tirzepatide plan";
           var receipt=api && api.getReceipt();
-          if(receipt && receipt.status==="COMPLETED"){ $("confShipping").textContent=money(receipt.shipping_fee);$("confTotal").textContent=money(receipt.amount); }
+          if(receipt && receipt.status==="COMPLETED"){ $("confPlanPrice").textContent=money(Number(receipt.amount)-Number(receipt.shipping_fee));$("confShipping").textContent=money(receipt.shipping_fee);$("confTotal").textContent=money(receipt.amount); }
         }
         function buildDetails() {
           var wrap = $("detailFields");
@@ -2499,6 +2517,7 @@
           if (!phase1AutoChoice(flow[idx])) advance();
         });
         syncDemoControls();
+        renderQuote();
         initializeDemo();
         var token=window.MmdTirzepatideLpTakeResumeEntry ? window.MmdTirzepatideLpTakeResumeEntry() : location.hash.slice(1);
         if(location.pathname==="/resume" && !demoRequested){

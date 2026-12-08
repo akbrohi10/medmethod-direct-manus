@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../shared/tirzepatideLpPlans";
+
+export { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../shared/tirzepatideLpPlans";
 
 export const GLP1_PHARMACY_PRIORITY = [
   "HoustonRx",
@@ -108,12 +111,6 @@ export const glp1ShippingConfigSchema = z
 
 export const Glp1ShippingConfigSchema = glp1ShippingConfigSchema;
 export type Glp1ShippingConfig = z.infer<typeof glp1ShippingConfigSchema>;
-
-/** Server-only medication prices. Plan scheduling overrides never change these. */
-export const TIRZEPATIDE_LP_MEDICATION_CENTS = Object.freeze({
-  monthly: 14900,
-  quarter: 29900,
-});
 
 const US_STATE_NAMES = {
   AL: "Alabama",

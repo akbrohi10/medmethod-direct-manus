@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { beforeTirzepatideLpPart1Content } from "./fixtures/tirzepatideLpPart1ContentDelta";
+import { TIRZEPATIDE_LP_PLANS } from "../shared/tirzepatideLpPlans";
 
 const page = readFileSync(resolve(import.meta.dirname, "../client/public/tirzepatide-lp.html"), "utf8");
 const inlineScripts = [...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]);
@@ -116,6 +117,7 @@ function entryHarness(url: string) {
   const timers = new Map<number, { due: number; run: () => void }>();
   const context = createContext({ document, location, history, URLSearchParams, Event, performance: { now: () => monotonicTime }, dispatchEvent: vi.fn(), console: { info: vi.fn() }, setTimeout: vi.fn((run: () => void, delay: number) => { timers.set(++timerId, { due: monotonicTime + delay, run }); return timerId; }), clearTimeout: vi.fn((id: number) => timers.delete(id)), Date, window: undefined as any });
   context.window = context;
+  context.MmdTirzepatideLpPlans = TIRZEPATIDE_LP_PLANS;
   runInContext(bootstrap, context);
   return { context, document, location, history, tick: () => { monotonicTime += 400; for (const [id, timer] of [...timers]) { if (timer.due <= monotonicTime) { timers.delete(id); timer.run(); } } }, $: (id: string) => document.getElementById(id)! };
 }
@@ -222,7 +224,7 @@ describe("tirzepatide LP secret-gated HTML demo", () => {
   it("prefills all valid Phase 1 and Phase 2 options, exact identity, shipping, medications and signature", async () => {
     const h = harness(); await flush();
     for (const [id, value] of Object.entries({ fFirst: "Demo", fLast: "Patient", fEmail: "demo.patient@example.com", fPhone: "(404) 555-0123", fDob: "1985-01-15", fState: "Georgia", shipStreet: "123 Demo St", shipCity: "Atlanta", shipState: "Georgia", shipZip: "30301", sigName: "Demo Patient", moreText: "Demo data only — no clinical submission.", allergyText: "None", contraText: "None" })) expect(h.$(id).value).toBe(value);
-    for (const [field, value] of Object.entries({ goal: "Sustainable Weight Loss", sex: "Female", preg: "No", surgery: "No", glp1: "Never Taken", med: "Tirzepatide", gastro: "No", kidney: "No", eye: "No", wlsurgery: "No", pregplan: "No" })) {
+    for (const [field, value] of Object.entries({ goal: "Sustainable Weight Loss", sex: "Female", preg: "No", surgery: "No", glp1: "Never Taken", med: "Not sure", gastro: "No", kidney: "No", eye: "No", wlsurgery: "No", pregplan: "No" })) {
       const group = h.document.querySelector(`[data-field="${field}"]`)!;
       const selected = group.querySelectorAll(".fn-opt.selected");
       expect(selected).toHaveLength(1); expect(selected[0].getAttribute("data-value")).toBe(value);
@@ -374,5 +376,105 @@ describe("tirzepatide LP secret-gated HTML demo", () => {
     expect(h.context.MmdTirzepatideLpNeutralEvents.emit.mock.calls.filter(([name]: [string]) => name === "payment_success")).toEqual([["payment_success"]]);
     expect(h.context.MmdTirzepatideLpNeutralEvents.emit.mock.calls.filter(([name]: [string]) => name === "form_submitted")).toEqual([["form_submitted"]]);
     expect(h.context.hj).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("Tirzepatide LP approved funnel fixes — current inline behavior", () => {
+  it("starts with empty hidden demo-only nodes even before JavaScript or authorization", () => {
+    for (const url of ["https://example.test/Tirzepatide-LP", "https://example.test/Tirzepatide-LP?prefill=demo"]) {
+      const h = entryHarness(url);
+      for (const id of ["demoLandingBanner", "demoFunnelBanner", "demoConfirmationNote"]) {
+        expect(h.$(id).textContent).toBe("");
+        expect(h.$(id).hidden).toBe(true);
+      }
+      expect(h.document.documentElement.hasAttribute("data-lp-demo-enabled")).toBe(false);
+    }
+    expect(page).toContain('html:not([data-lp-demo-enabled]) .demo-banner,html:not([data-lp-demo-enabled]) .demo-note{display:none!important;}');
+  });
+
+  it("adds demo rendering permission only after authorization and removes it on expiry", async () => {
+    let authorize!: (info: unknown) => void;
+    const info = demoInfo();
+    const h = harness(undefined, () => new Promise(resolve => { authorize = resolve; }));
+    expect(h.document.documentElement.hasAttribute("data-lp-demo-enabled")).toBe(false);
+    expect(h.$("demoLandingBanner").textContent).toBe("");
+    authorize(info); await flush();
+    expect(h.document.documentElement.hasAttribute("data-lp-demo-enabled")).toBe(true);
+    expect(h.$("demoFunnelBanner").textContent).toBe("DEMO DATA — SANDBOX");
+    info.expires_at = 1; await h.next();
+    expect(h.document.documentElement.hasAttribute("data-lp-demo-enabled")).toBe(false);
+  });
+
+  it("keeps all demo text empty and rendering permission absent on the non-demo path", async () => {
+    const h = harness("https://example.test/Tirzepatide-LP"); await flush();
+    for (const id of ["demoLandingBanner", "demoFunnelBanner", "demoCheckoutNote", "demoConfirmationNote", "demoUnavailable"]) {
+      expect(h.$(id).textContent).toBe("");
+      expect(h.$(id).hidden).toBe(true);
+    }
+    expect(h.document.documentElement.hasAttribute("data-lp-demo-enabled")).toBe(false);
+  });
+
+  it("renders every medication price from the shared config and uses honest unknown-shipping wording", async () => {
+    const h = harness("https://example.test/Tirzepatide-LP"); await flush();
+    for (const el of h.document.querySelectorAll("[data-lp-price]")) {
+      const plan = el.getAttribute("data-lp-price") as keyof typeof TIRZEPATIDE_LP_PLANS;
+      expect(el.textContent).toBe(`$${TIRZEPATIDE_LP_PLANS[plan].price}`);
+    }
+    for (const el of h.document.querySelectorAll(".shipping-per")) expect(el.textContent).toBe("Calculated at next step");
+    expect(h.$("sumShipping").textContent).toBe("Calculated at next step");
+    expect(h.$("sumTotal").textContent).toBe("Calculated at next step");
+    const billed = h.document.querySelectorAll("[data-lp-billed]");
+    expect(billed).toHaveLength(4);
+    for (const el of billed) {
+      const plan = el.getAttribute("data-lp-billed") as keyof typeof TIRZEPATIDE_LP_PLANS;
+      expect(el.textContent).toBe(`Billed $${TIRZEPATIDE_LP_PLANS[plan].price} + shipping at checkout`);
+      expect(el.hasAttribute("data-hj-suppress")).toBe(true);
+      expect(el.hasAttribute("data-cs-mask")).toBe(true);
+    }
+    expect(page).not.toContain("$—");
+    expect(page).not.toMatch(/price:\s*(?:149|299)\b/);
+  });
+
+  it("shows server-derived checkout and billed amounts, and accepts only the allowlisted updated order quote", async () => {
+    const h = harness(); await h.checkout();
+    expect(h.$("sumPlanPrice").textContent).toBe("$149.00");
+    expect(h.$("sumShipping").textContent).toBe("$25.00");
+    expect(h.$("sumTotal").textContent).toBe("$174.00");
+    expect(h.initialization().getDisplayedQuote()).toMatchObject({ state: "Georgia", plan: "monthly", medication_cents: 14900, shipping_fee: "25.00", total: "174.00" });
+    const update = Object.freeze({ served: true, state: "Georgia", plan: "monthly", medication_cents: 14900, shipping_fee: "30.00", total: "179.00" });
+    h.initialization().onOrderQuoteChanged(update);
+    expect(h.initialization().getDisplayedQuote()).toBe(update);
+    expect(h.$("sumShipping").textContent).toBe("$30.00");
+    expect(h.$("sumTotal").textContent).toBe("$179.00");
+    for (const el of h.document.querySelectorAll('[data-lp-billed="monthly"]')) expect(el.textContent).toBe("Billed $179 at checkout");
+    expect(h.api.submit).not.toHaveBeenCalled();
+  });
+
+  it.each(["Yes", "No", "Not sure"])("retains the exact new medication_choice answer %s in the unchanged payload field", async value => {
+    const h = harness(); await flush();
+    h.document.querySelector(`[data-field="med"] [data-value="${value}"]`)!.fire("click");
+    await h.checkout(); await h.next();
+    expect((h.api.submit.mock.calls[0][0] as any).medication_choice).toBe(value);
+    expect(h.document.querySelector('[data-screen="q-medchoice"]')!.querySelector("h2")!.textContent).toBe("If our doctor recommends it, are you open to another GLP-1 option?");
+  });
+
+  it("uses the same five-minute Phase 2 estimate in its intro and every Phase 2 footer", async () => {
+    const h = harness(); await h.checkout(); await h.next();
+    expect(h.screen()).toBe("p2-intro");
+    expect(h.document.querySelector("[data-phase2-time]")!.textContent).toBe("about 5 minutes");
+    let screens = 0;
+    while (h.screen()?.startsWith("p2-")) {
+      expect(h.$("fnFootNote").textContent).toBe("Demo data only — no clinical submission.");
+      screens++; await h.next();
+    }
+    expect(screens).toBeGreaterThan(9);
+    expect(h.screen()).toBe("v-confirm");
+    const P2 = JSON.parse(funnelScript.match(/var P2 = (\[[^;]+\]);/)![1]) as string[];
+    const context = createContext({ demoEnabled: false, demoInfo: null, P2, FOOT_NOTES: {}, netvalveSandboxReceipt: () => false });
+    const time = funnelScript.match(/var PHASE2_TIME = "[^"]+";/)![0];
+    const note = funnelScript.slice(funnelScript.indexOf("        function defaultNote(id)"), funnelScript.indexOf("        function show()"));
+    runInContext(time + note, context);
+    for (const id of P2) expect(runInContext(`defaultNote(${JSON.stringify(id)})`, context)).toContain("Phase 2 · about 5 minutes ·");
   });
 });

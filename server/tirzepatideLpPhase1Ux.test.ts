@@ -106,7 +106,9 @@ describe("Tirzepatide LP Phase 1 UX", () => {
     expect(html).toContain('#funnel[data-phase1] .fn-progress-bar,#funnel[data-phase1] .fn-opt{transition:none;}');
   });
   it("puts unchanged contact questions last without altering the fixed neutral screen mapping", () => {
-    expect(quiz.slice(-3)).toEqual(["q-name", "q-email", "q-phone"]);
+    expect(quiz.slice(-4)).toEqual(["q-name", "q-email", "q-phone", "q-dob"]);
+    expect(quiz.indexOf("q-state")).toBe(8);
+    expect(quiz[9]).toBe("q-medchoice");
     expect(new Set(quiz).size).toBe(14);
     const neutral = readFileSync(resolve(import.meta.dirname, "../client/public/assets/tirzepatide-lp-neutral-events.js"), "utf8");
     expect(neutral).toContain('"q-state", "q-name", "q-email", "q-phone", "q-dob", "q-medchoice"');

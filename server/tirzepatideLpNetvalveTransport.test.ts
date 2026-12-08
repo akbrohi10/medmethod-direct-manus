@@ -1098,3 +1098,438 @@ describe("historical paid PayPal restore only", () => {
     expect(h.api.getReceipt()).toBeNull();
   });
 });
+
+import { TIRZEPATIDE_LP_NETVALVE_QUOTE_CHANGED_MESSAGE as QUOTE_CHANGED } from "../client/tirzepatide-lp-netvalve";
+import type {
+  TirzepatideLpInitializeDependencies,
+  TirzepatideLpQuote,
+} from "../client/tirzepatide-lp-transport";
+
+describe("NetValve displayed-quote capture safety", () => {
+  const displayedQuote: TirzepatideLpQuote = Object.freeze({
+    served: true,
+    state: "Texas",
+    plan: "monthly",
+    medication_cents: 14900,
+    shipping_fee: ORDER.shipping_fee,
+    total: ORDER.amount,
+  });
+  const staleQuote: TirzepatideLpQuote = Object.freeze({
+    ...displayedQuote,
+    shipping_fee: "10.00",
+    total: "159.00",
+  });
+  function withQuote(
+    callbacks: Pick<
+      TirzepatideLpInitializeDependencies,
+      "getDisplayedQuote" | "onOrderQuoteChanged"
+    >
+  ) {
+    const h = harness();
+    // initialize copies these optional callbacks, just as the parent does.
+    Object.assign(h.dependencies, callbacks);
+    return h;
+  }
+
+  it("stops SDK submission and capture on price mismatch and requires another deliberate click", async () => {
+    const getDisplayedQuote = vi.fn(() => staleQuote);
+    const onOrderQuoteChanged = vi.fn();
+    const h = withQuote({ getDisplayedQuote, onOrderQuoteChanged });
+    await h.initialize();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+    expect(getDisplayedQuote).toHaveBeenCalledWith();
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledWith({
+      checkout_uuid: CHECKOUT,
+      phase1: PHASE1,
+      demo_mode: false,
+    });
+    expect(onOrderQuoteChanged).toHaveBeenCalledOnce();
+    expect(onOrderQuoteChanged).toHaveBeenCalledWith(displayedQuote);
+    expect(Object.isFrozen(onOrderQuoteChanged.mock.calls[0][0])).toBe(true);
+    expect(h.dependencies.onError.mock.calls).toEqual([[QUOTE_CHANGED]]);
+    expect(h.dependencies.onBusy).toHaveBeenLastCalledWith(false);
+    expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+    expect(h.api.getReceipt()).toBeNull();
+    expect(h.tokenize).not.toHaveBeenCalled();
+    expect(h.methods.allFieldsTokenized).not.toHaveBeenCalled();
+    h.callbacks.onSubmitPayment(SESSION);
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.rpc.retryDeclined.mutate).not.toHaveBeenCalled();
+    expect(h.rpc.status.mutate).not.toHaveBeenCalled();
+    await expect(h.api.complete({})).rejects.toThrow(UNCERTAIN);
+    expect(h.rpc.complete.mutate).not.toHaveBeenCalled();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+  });
+
+  it("updates only from immutable order and frozen shipping snapshot, then reuses UUID/auth to capture once", async () => {
+    const created = { ...ORDER };
+    let displayed = staleQuote;
+    let h!: ReturnType<typeof harness>;
+    const getDisplayedQuote = vi.fn(() => {
+      // Mutate the external RPC result and form only after the order is stored.
+      created.amount = "999.99";
+      created.shipping_fee = "99.99";
+      created.paymentToken = "b".repeat(43);
+      created.paypalOrderId = "NVFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
+      h.input.shipping_state = "California";
+      h.input.plan = "quarter";
+      return displayed;
+    });
+    const onOrderQuoteChanged = vi.fn((quote: TirzepatideLpQuote) => {
+      expect(Object.isFrozen(quote)).toBe(true);
+      expect(Object.keys(quote).sort()).toEqual([
+        "medication_cents",
+        "plan",
+        "served",
+        "shipping_fee",
+        "state",
+        "total",
+      ]);
+      displayed = quote;
+    });
+    h = withQuote({ getDisplayedQuote, onOrderQuoteChanged });
+    h.rpc.createOrder.mutate.mockResolvedValue(created);
+    await h.initialize();
+    expect(await h.api.submit(h.input)).toEqual({ status: "error" });
+    expect(displayed).toEqual(displayedQuote);
+    expect(onOrderQuoteChanged).toHaveBeenCalledOnce();
+    expect(h.tokenize).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(await h.api.submit(PHASE1)).toEqual({
+      status: "verified",
+      orderID: ORDER.paypalOrderId,
+    });
+    expect(getDisplayedQuote).toHaveBeenCalledTimes(2);
+    expect(h.browser.crypto.randomUUID).toHaveBeenCalledOnce();
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledWith({
+      checkout_uuid: CHECKOUT,
+      phase1: PHASE1,
+      demo_mode: false,
+    });
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledWith({
+      ...AUTH,
+      netvalvePaymentToken: SESSION,
+    });
+    expect(h.tokenize).toHaveBeenCalledOnce();
+    expect(h.rpc.retryDeclined.mutate).not.toHaveBeenCalled();
+    expect(h.sdk.initTokenFields).toHaveBeenCalledOnce();
+    expect(h.dependencies.onVerified).toHaveBeenCalledOnce();
+    expect(h.dependencies.onError.mock.calls).toEqual([[QUOTE_CHANGED]]);
+    expect(h.dependencies.onPaymentAttempt.mock.calls).toEqual([
+      ["started"],
+      ["failed"],
+      ["started"],
+    ]);
+    expect(await h.api.submit(h.input)).toEqual({
+      status: "blocked",
+      reason: "verified",
+    });
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { shipping_fee: "15.73", total: "165.73", medication_cents: 15000 },
+    { shipping_fee: "14.73", total: "164.73", medication_cents: 15000 },
+  ])(
+    "requires exact order total and shipping even for a consistent displayed quote %#",
+    async prices => {
+      const onOrderQuoteChanged = vi.fn();
+      const h = withQuote({
+        getDisplayedQuote: () => ({ ...displayedQuote, ...prices }),
+        onOrderQuoteChanged,
+      });
+      await h.initialize();
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+      expect(onOrderQuoteChanged).toHaveBeenCalledOnce();
+      expect(onOrderQuoteChanged).toHaveBeenCalledWith(displayedQuote);
+      expect(h.tokenize).not.toHaveBeenCalled();
+      expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    { state: "California" },
+    { state: "TX" },
+    { state: "texas" },
+    { plan: "quarter" },
+  ])(
+    "blocks nonmatching canonical shipping state or plan without rewriting the summary %#",
+    async mismatch => {
+      const onOrderQuoteChanged = vi.fn();
+      const h = withQuote({
+        getDisplayedQuote: () =>
+          ({ ...displayedQuote, ...mismatch }) as TirzepatideLpQuote,
+        onOrderQuoteChanged,
+      });
+      await h.initialize();
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+      expect(h.dependencies.onError).toHaveBeenLastCalledWith(QUOTE_CHANGED);
+      expect(onOrderQuoteChanged).not.toHaveBeenCalled();
+      expect(h.tokenize).not.toHaveBeenCalled();
+      expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    null,
+    undefined,
+    {},
+    { ...displayedQuote, served: false },
+    { ...displayedQuote, served: "true" },
+    { ...displayedQuote, state: undefined },
+    { ...displayedQuote, plan: undefined },
+    { ...displayedQuote, medication_cents: -1 },
+    { ...displayedQuote, medication_cents: 14900.5 },
+    { ...displayedQuote, medication_cents: "14900" },
+    { ...displayedQuote, medication_cents: Number.NaN },
+    { ...displayedQuote, medication_cents: Number.MAX_SAFE_INTEGER + 1 },
+    { ...displayedQuote, medication_cents: 14901 },
+    { ...displayedQuote, shipping_fee: 15.73 },
+    { ...displayedQuote, shipping_fee: "015.73" },
+    { ...displayedQuote, shipping_fee: "15.730" },
+    { ...displayedQuote, total: 164.73 },
+    { ...displayedQuote, total: "164.7" },
+    { ...displayedQuote, total: "90071992547409.92" },
+    {
+      ...displayedQuote,
+      medication_cents: Number.MAX_SAFE_INTEGER,
+      shipping_fee: "0.01",
+      total: "90071992547409.91",
+    },
+  ])(
+    "fails closed on missing, unserved, malformed, inconsistent or unsafe quote %#",
+    async invalid => {
+      let displayed: unknown = invalid;
+      const onOrderQuoteChanged = vi.fn();
+      const h = withQuote({
+        getDisplayedQuote: () => displayed as TirzepatideLpQuote | null,
+        onOrderQuoteChanged,
+      });
+      await h.initialize();
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+      expect(onOrderQuoteChanged).not.toHaveBeenCalled();
+      expect(h.tokenize).not.toHaveBeenCalled();
+      expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+      expect(h.dependencies.onError.mock.calls).toEqual([[QUOTE_CHANGED]]);
+      displayed = displayedQuote;
+      expect((await h.api.submit(PHASE1)).status).toBe("verified");
+      expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+      expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+      expect(h.rpc.retryDeclined.mutate).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(["getDisplayedQuote", "onOrderQuoteChanged"] as const)(
+    "fails closed when %s throws and retains a retryable known order",
+    async throwingCallback => {
+      let throws = true;
+      const h = withQuote({
+        getDisplayedQuote: () => {
+          if (throws && throwingCallback === "getDisplayedQuote")
+            throw new Error("private callback failure");
+          return throws ? staleQuote : displayedQuote;
+        },
+        onOrderQuoteChanged: () => {
+          if (throws) throw new Error("private callback failure");
+        },
+      });
+      await h.initialize();
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+      expect(h.tokenize).not.toHaveBeenCalled();
+      expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+      expect(h.dependencies.onError.mock.calls).toEqual([[QUOTE_CHANGED]]);
+      throws = false;
+      expect((await h.api.submit(PHASE1)).status).toBe("verified");
+      expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+      expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+      expect(h.rpc.capture.mutate).toHaveBeenCalledWith({
+        ...AUTH,
+        netvalvePaymentToken: SESSION,
+      });
+    }
+  );
+
+  it("never invokes quote property getters or treats one as a usable displayed amount", async () => {
+    const getter = vi.fn(() => ORDER.amount);
+    const h = withQuote({
+      getDisplayedQuote: () =>
+        Object.defineProperty({ ...displayedQuote }, "total", { get: getter }),
+      onOrderQuoteChanged: vi.fn(),
+    });
+    await h.initialize();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+    expect(getter).not.toHaveBeenCalled();
+    expect(h.tokenize).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { amount: "90071992547409.92", shipping_fee: "15.73" },
+    { amount: "164.73", shipping_fee: "165.73" },
+  ])(
+    "cannot derive an updated quote from unsafe or negative-medication order amounts %#",
+    async prices => {
+      const onOrderQuoteChanged = vi.fn();
+      const h = withQuote({
+        getDisplayedQuote: () => displayedQuote,
+        onOrderQuoteChanged,
+      });
+      h.rpc.createOrder.mutate.mockResolvedValue({ ...ORDER, ...prices });
+      await h.initialize();
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+      expect(onOrderQuoteChanged).not.toHaveBeenCalled();
+      expect(h.tokenize).not.toHaveBeenCalled();
+      expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+      expect(h.dependencies.onError).toHaveBeenLastCalledWith(QUOTE_CHANGED);
+    }
+  );
+
+  it("accepts an equal canonical quote for shipping state rather than residence state", async () => {
+    const onOrderQuoteChanged = vi.fn();
+    const h = withQuote({
+      getDisplayedQuote: () => displayedQuote,
+      onOrderQuoteChanged,
+    });
+    h.input.state = "California";
+    await h.initialize();
+    expect((await h.api.submit(h.input)).status).toBe("verified");
+    expect(onOrderQuoteChanged).not.toHaveBeenCalled();
+    expect(h.dependencies.onError).not.toHaveBeenCalled();
+    expect(h.tokenize).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledWith({
+      ...AUTH,
+      netvalvePaymentToken: SESSION,
+    });
+  });
+
+  it("preserves duplicate-click busy locks during quote reconciliation and deliberate retry capture", async () => {
+    let displayed = staleQuote;
+    const reentrantClicks: Promise<unknown>[] = [];
+    let h!: ReturnType<typeof harness>;
+    h = withQuote({
+      getDisplayedQuote: () => displayed,
+      onOrderQuoteChanged: quote => {
+        reentrantClicks.push(h.api.submit(PHASE1));
+        displayed = quote;
+      },
+    });
+    await h.initialize();
+    const created = deferred<typeof ORDER>();
+    h.rpc.createOrder.mutate.mockReturnValue(created.promise);
+    const first = h.api.submit(PHASE1);
+    await vi.waitFor(() =>
+      expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce()
+    );
+    expect(await h.api.submit(PHASE1)).toEqual({
+      status: "blocked",
+      reason: "busy",
+    });
+    created.resolve(ORDER);
+    expect(await first).toEqual({ status: "error" });
+    expect(await Promise.all(reentrantClicks)).toEqual([
+      { status: "blocked", reason: "busy" },
+    ]);
+    expect(h.tokenize).not.toHaveBeenCalled();
+    const captured = deferred<typeof RECEIPT>();
+    h.rpc.capture.mutate.mockReturnValue(captured.promise);
+    const retry = h.api.submit(PHASE1);
+    await vi.waitFor(() => expect(h.rpc.capture.mutate).toHaveBeenCalledOnce());
+    expect(await h.api.submit(PHASE1)).toEqual({
+      status: "blocked",
+      reason: "busy",
+    });
+    captured.resolve(RECEIPT);
+    expect((await retry).status).toBe("verified");
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.browser.crypto.randomUUID).toHaveBeenCalledOnce();
+    expect(h.tokenize).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+  });
+
+  it("does not add a quote contract for consumers that only provide the update callback", async () => {
+    const onOrderQuoteChanged = vi.fn();
+    const h = withQuote({ onOrderQuoteChanged });
+    await h.initialize();
+    expect((await h.api.submit(PHASE1)).status).toBe("verified");
+    expect(onOrderQuoteChanged).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["shipping_address_line1", "456 Corrected Street"],
+    ["shipping_city", "Dallas"],
+    ["shipping_zip", "75201"],
+    ["first_name", "Corrected"],
+    ["email", "corrected@example.test"],
+    ["phone", "+15555555556"],
+    ["weight_lbs", 205],
+    ["medication_choice", "No"],
+    ["shipping_state", "California"],
+    ["plan", "quarter"],
+  ] as const)("never captures a stale immutable order after a reviewed-quote edit to %s", async (field, value) => {
+    let displayed = staleQuote;
+    const h = withQuote({ getDisplayedQuote: () => displayed, onOrderQuoteChanged: quote => { displayed = quote; } });
+    vi.mocked(h.browser.crypto.randomUUID).mockReturnValueOnce(CHECKOUT).mockReturnValueOnce(NEXT);
+    await h.initialize();
+    expect((await h.api.submit(h.input)).status).toBe("error");
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.tokenize).not.toHaveBeenCalled();
+    Object.assign(h.input, { [field]: value });
+    const medication = h.input.plan === "quarter" ? 29900 : 14900;
+    displayed = { served: true, state: h.input.shipping_state, plan: h.input.plan, medication_cents: medication, shipping_fee: ORDER.shipping_fee, total: ((medication + 1573) / 100).toFixed(2) };
+    const nextOrder = { ...ORDER, internalOrderUUID: NEXT, paypalOrderId: `NV${NEXT.replace(/-/g, "").toUpperCase()}`, paymentToken: "b".repeat(43), amount: displayed.total };
+    h.rpc.createOrder.mutate.mockResolvedValue(nextOrder);
+    h.rpc.capture.mutate.mockResolvedValue({ ...RECEIPT, ...nextOrder, captureId: "2" });
+    expect((await h.api.submit(h.input)).status).toBe("verified");
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledTimes(2);
+    expect(h.rpc.createOrder.mutate.mock.calls[0][0].phase1).toEqual(PHASE1);
+    expect(h.rpc.createOrder.mutate).toHaveBeenLastCalledWith({ checkout_uuid: NEXT, phase1: h.input, demo_mode: false });
+    expect(h.rpc.capture.mutate.mock.calls).toEqual([[{ clientCheckoutUUID: NEXT, paymentToken: nextOrder.paymentToken, paypalOrderId: nextOrder.paypalOrderId, netvalvePaymentToken: SESSION }]]);
+    expect(h.tokenize).toHaveBeenCalledOnce();
+    expect(h.rpc.retryDeclined.mutate).not.toHaveBeenCalled();
+  });
+
+  it("validates edited details before any new order and lets corrected original details reuse the unpaid order", async () => {
+    let displayed = staleQuote;
+    const h = withQuote({ getDisplayedQuote: () => displayed, onOrderQuoteChanged: quote => { displayed = quote; } });
+    await h.initialize();
+    expect((await h.api.submit(h.input)).status).toBe("error");
+    h.input.shipping_zip = "invalid";
+    expect((await h.api.submit(h.input)).status).toBe("error");
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.tokenize).not.toHaveBeenCalled();
+    h.input.shipping_zip = PHASE1.shipping_zip;
+    expect((await h.api.submit(h.input)).status).toBe("verified");
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledWith({ ...AUTH, netvalvePaymentToken: SESSION });
+  });
+
+  it("requires another explicit click if an edited-details order also changes the displayed shipping quote", async () => {
+    let displayed = staleQuote;
+    const h = withQuote({ getDisplayedQuote: () => displayed, onOrderQuoteChanged: quote => { displayed = quote; } });
+    vi.mocked(h.browser.crypto.randomUUID).mockReturnValueOnce(CHECKOUT).mockReturnValueOnce(NEXT);
+    await h.initialize();
+    expect((await h.api.submit(h.input)).status).toBe("error");
+    h.input.shipping_state = "California";
+    displayed = { ...displayedQuote, state: "California", shipping_fee: "25.00", total: "174.00" };
+    const nextOrder = { ...ORDER, internalOrderUUID: NEXT, paypalOrderId: `NV${NEXT.replace(/-/g, "").toUpperCase()}`, paymentToken: "b".repeat(43), shipping_fee: "30.00", amount: "179.00" };
+    h.rpc.createOrder.mutate.mockResolvedValue(nextOrder);
+    h.rpc.capture.mutate.mockResolvedValue({ ...RECEIPT, ...nextOrder, captureId: "2" });
+    expect((await h.api.submit(h.input)).status).toBe("error");
+    expect(displayed).toEqual({ served: true, state: "California", plan: "monthly", medication_cents: 14900, shipping_fee: "30.00", total: "179.00" });
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.tokenize).not.toHaveBeenCalled();
+    expect((await h.api.submit(h.input)).status).toBe("verified");
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledTimes(2);
+    expect(h.browser.crypto.randomUUID).toHaveBeenCalledTimes(2);
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+    expect(h.tokenize).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledWith({ clientCheckoutUUID: NEXT, paymentToken: nextOrder.paymentToken, paypalOrderId: nextOrder.paypalOrderId, netvalvePaymentToken: SESSION });
+  });
+});

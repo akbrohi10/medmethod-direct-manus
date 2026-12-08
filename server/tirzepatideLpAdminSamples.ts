@@ -6,6 +6,7 @@ import { getTirzepatideShippingConfig } from "./tirzepatideLpConfiguration";
 import { quoteTirzepatideLpShipping } from "./tirzepatideLpShipping";
 import { tirzepatideLpStore } from "./tirzepatideLpRuntime";
 import type { TirzepatideLpOrderRecord } from "./tirzepatideLpRecords";
+import { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../shared/tirzepatideLpPlans";
 
 export async function sendTirzepatideAdminSamples(requestId: string, origin: string, options: {testOrderPrefix?: boolean} = {}) {
   return tirzepatideLpStore.withRecord(requestId, async locked => {
@@ -24,7 +25,8 @@ export async function sendTirzepatideAdminSamples(requestId: string, origin: str
         consent_compounded: true, consent_terms_privacy: true, signature_typed_name: "Test Tirzepatide"}, phase1);
       const shipping = quoteTirzepatideLpShipping({state: "Georgia", plan: "monthly", config: await getTirzepatideShippingConfig()});
       const now = Date.now(); const submitted_at = new Date(now).toISOString();
-      const payment: TirzepatidePaymentReference = {order_id: "TESTONLYORDER", capture_id: "TESTONLYCAPTURE", amount_cents: 14900 + shipping.shippingCents,
+      const medicationCents = TIRZEPATIDE_LP_MEDICATION_CENTS[phase1.plan];
+      const payment: TirzepatidePaymentReference = {order_id: "TESTONLYORDER", capture_id: "TESTONLYCAPTURE", amount_cents: medicationCents + shipping.shippingCents,
         shipping_fee_cents: shipping.shippingCents, currency: "USD", environment: "sandbox", paid_at: submitted_at, capture_status: "COMPLETED", is_test: true, shipping};
       const input = {phase1, medical, order_id: requestId, payment, submitted_at, is_admin_test: true as const};
       const documents = await generateTirzepatideDocuments(input, tirzepatideLpDocuments, origin);
@@ -32,7 +34,7 @@ export async function sendTirzepatideAdminSamples(requestId: string, origin: str
       const paid = tirzepatideTestPaidPayload(phase1, eventOrderId, payment, submitted_at);
       const completed = completedPayload({...input, order_id: eventOrderId, documents});
       record = {clientCheckoutUUID: requestId, internalOrderUUID: requestId, fingerprint: `admin-sample:${requestId}`, paymentToken: randomBytes(32).toString("base64url"),
-        snapshot: phase1, plan: "monthly", medicationCents: 14900, shippingCents: shipping.shippingCents, totalCents: payment.amount_cents,
+        snapshot: phase1, plan: "monthly", medicationCents, shippingCents: shipping.shippingCents, totalCents: payment.amount_cents,
         shipping, mode: "sandbox", is_test: true, demo_mode: true, createdAt: now, createRequestId: requestId, captureRequestId: requestId,
         state: "verified", createAttempts: 0, captureAttempts: 0, firstCreateAttemptAt: now, publicOrigin: origin, nextSweepAt: Number.MAX_SAFE_INTEGER,
         documents: {...documents}, adminSample: {paid, medical: completed, paid_status: 0, medical_status: 0, paid_attempted: false, medical_attempted: false}};
