@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
+import { beforeTirzepatideLpPhase1Ux } from "./fixtures/tirzepatideLpPhase1UxDelta";
 
 const recorderSource = readFileSync(
   resolve(
@@ -524,7 +525,7 @@ const invalidAuthorization: [string, unknown][] = [
 
 describe("tirzepatide LP controlled Hotjar recorder — local VM only", () => {
   it("versions the corrected asset and changes no other byte of the preceding standalone document", () => {
-    const html = readFileSync(resolve(import.meta.dirname, "../client/public/tirzepatide-lp.html"), "utf8");
+    const html = beforeTirzepatideLpPhase1Ux(readFileSync(resolve(import.meta.dirname, "../client/public/tirzepatide-lp.html"), "utf8"));
     const version = createHash("sha256").update(recorderSource).digest("hex").slice(0, 8);
     const current = `/assets/tirzepatide-lp-hotjar-test.js?v=${version}`;
     expect(html.split(current)).toHaveLength(2);

@@ -27,6 +27,8 @@ class Element {
   handlers = new Map<string, Array<(event: any) => void>>();
   constructor(tag: string) { this.tagName = tag.toLowerCase(); }
   get id() { return this.getAttribute("id") || ""; }
+  set id(value: string) { this.setAttribute("id", value); }
+  get parentNode() { return this.parent; }
   get className() { return this.getAttribute("class") || ""; }
   set className(value: string) { this.setAttribute("class", value); }
   classList = {
@@ -39,7 +41,13 @@ class Element {
   getAttribute(key: string) { return this.attrs.get(key) ?? null; }
   hasAttribute(key: string) { return this.attrs.has(key); }
   removeAttribute(key: string) { this.attrs.delete(key); }
+  toggleAttribute(key: string, force: boolean) { if (force) this.setAttribute(key, ""); else this.removeAttribute(key); return force; }
   appendChild(child: Element) { child.parent = this; this.children.push(child); return child; }
+  insertAdjacentElement(position: string, child: Element) {
+    if (position !== "afterend" || !this.parent) throw new Error("Fixture supports afterend insertion only");
+    child.parent = this.parent; this.parent.children.splice(this.parent.children.indexOf(this) + 1, 0, child); return child;
+  }
+  prepend(child: Element) { child.remove(); child.parent = this; this.children.unshift(child); }
   replaceChildren(...children: Element[]) { this.children.forEach(child => child.parent = null); this.children = []; children.forEach(child => this.appendChild(child)); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; }
   set innerHTML(html: string) { this.replaceChildren(...parseMarkup(html).children); }
@@ -55,6 +63,7 @@ class Element {
   closest(selector: string): Element | null { if (matches(this, selector)) return this; return this.parent?.closest(selector) || null; }
   addEventListener(type: string, callback: (event: any) => void) { this.handlers.set(type, [...(this.handlers.get(type) || []), callback]); }
   fire(type: string) { if (this.disabled && type === "click") return; (this.handlers.get(type) || []).forEach(callback => callback.call(this, { key: "", preventDefault() {} })); }
+  dispatchEvent(event: Event) { (this.handlers.get(event.type) || []).forEach(callback => callback.call(this, event)); return true; }
   focus() {}
   scrollIntoView() {}
 }
@@ -102,10 +111,12 @@ function entryHarness(url: string) {
   document.getElementById = id => document.querySelector(`#${id}`);
   document.createElement = tag => new Element(tag);
   const history = { replaceState: vi.fn((_state, _title, path: string) => { location.href = new URL(path, location).href; }) };
-  const context = createContext({ document, location, history, URLSearchParams, Event, dispatchEvent: vi.fn(), console: { info: vi.fn() }, setTimeout: vi.fn(() => 1), clearTimeout: vi.fn(), Date, window: undefined as any });
+  let monotonicTime = 0, timerId = 0;
+  const timers = new Map<number, { due: number; run: () => void }>();
+  const context = createContext({ document, location, history, URLSearchParams, Event, performance: { now: () => monotonicTime }, dispatchEvent: vi.fn(), console: { info: vi.fn() }, setTimeout: vi.fn((run: () => void, delay: number) => { timers.set(++timerId, { due: monotonicTime + delay, run }); return timerId; }), clearTimeout: vi.fn((id: number) => timers.delete(id)), Date, window: undefined as any });
   context.window = context;
   runInContext(bootstrap, context);
-  return { context, document, location, history, $: (id: string) => document.getElementById(id)! };
+  return { context, document, location, history, tick: () => { monotonicTime += 400; for (const [id, timer] of [...timers]) { if (timer.due <= monotonicTime) { timers.delete(id); timer.run(); } } }, $: (id: string) => document.getElementById(id)! };
 }
 function harness(url = "https://example.test/tirzepatide-lp?demo=secret", authorization?: () => Promise<any>) {
   const h = entryHarness(url);
@@ -129,7 +140,7 @@ function harness(url = "https://example.test/tirzepatide-lp?demo=secret", author
   h.context.MmdTirzepatideLpNeutralEvents = { emit: vi.fn(), screen: vi.fn() };
   runInContext(funnelScript, h.context);
   const screen = () => h.document.querySelectorAll(".fn-screen").find(element => !element.hidden)?.getAttribute("data-screen");
-  const next = async () => { h.$("fnContinue").fire("click"); await flush(); };
+  const next = async () => { h.tick(); h.$("fnContinue").fire("click"); await flush(); };
   const checkout = async () => { await flush(); for (let i = 0; i < 20 && screen() !== "v-checkout"; i++) await next(); expect(screen()).toBe("v-checkout"); };
   return { ...h, api, screen, next, checkout, initialization: () => initialization };
 }

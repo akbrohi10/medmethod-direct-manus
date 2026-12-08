@@ -589,6 +589,34 @@
         .footer-cols{grid-template-columns:1fr 1fr;}
         .mech-cards{grid-template-columns:1fr 1fr;gap:10px;}
       }
+
+      /* Phase 1 only: retain all original brand tokens and Phase 2 / checkout styling. */
+      #funnel[data-phase1] .fn-progress{height:4px;}
+      #funnel[data-phase1] .fn-progress-bar{transform-origin:left;transition:transform 180ms cubic-bezier(.23,1,.32,1);}
+      #funnel[data-phase1] .fn-back{min-height:44px;min-width:56px;text-align:left;}
+      #funnel[data-phase1] .fn-opt{position:relative;min-height:56px;padding:16px;flex-wrap:wrap;gap:10px;}
+      #funnel[data-phase1] .fn-opt::after{content:"";width:22px;height:22px;flex:none;border:2px solid var(--sage);border-radius:50%;margin-left:auto;box-sizing:border-box;}
+      #funnel[data-phase1] .fn-opt-main{flex:1 1 calc(100% - 42px);}
+      #funnel[data-phase1] .fn-opt.selected::after{border-color:var(--teal);background:var(--teal);box-shadow:inset 0 0 0 4px #fff;}
+      #funnel[data-phase1] .fn-opt .fn-badge{order:3;max-width:100%;white-space:normal;letter-spacing:.04em;font-size:10px;}
+      #funnel[data-phase1] .fn-opt:active{background:var(--mint);}
+      #funnel[data-phase1] .fn-opt:focus-visible,
+      #funnel[data-phase1] .fn-check:focus-within{outline:3px solid var(--teal);outline-offset:3px;}
+      #funnel[data-phase1] .fn-check{align-items:center;min-height:56px;}
+      #funnel[data-phase1] .fn-check input{order:2;margin:0 0 0 auto;width:22px;height:22px;}
+      #funnel[data-phase1] .fn-check span{flex:1;min-width:0;}
+      #funnel[data-phase1] .fn-check:hover{border-color:var(--sage);}
+      #funnel[data-phase1] .fn-check:has(input:checked){border-color:var(--teal);background:var(--mint);}
+      #funnel[data-phase1] .fn-continue{border-radius:999px;min-height:56px;}
+      #funnel[data-phase1] .fn-continue[hidden],#funnel[data-phase1] .fn-opt[hidden]{display:none;}
+      #funnel[data-phase1] .fn-state-search{margin-bottom:14px;}
+      #funnel[data-phase1-transition] .fn-screen{pointer-events:none;}
+      #funnel[data-phase1] .fn-private{color:var(--slate);font-size:13px;line-height:1.5;margin:-10px 0 20px;}
+      #funnel[data-phase1] .fn-goal-icon{display:inline-block;margin-right:10px;font-size:19px;vertical-align:middle;}
+      @media(prefers-reduced-motion:reduce){
+        #funnel[data-phase1] .fn-progress-bar,#funnel[data-phase1] .fn-opt{transition:none;}
+        #funnel[data-phase1] .fn-screen{animation:none;}
+      }
     </style>
   </head>
   <body>
@@ -1082,11 +1110,11 @@
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your primary goal?</h2>
             <p class="fn-sub" data-hj-suppress data-cs-mask>Choose the one that matters most to you right now.</p>
             <div class="fn-opts" data-field="goal" data-hj-suppress data-cs-mask>
-              <button class="fn-opt" type="button" data-value="Sustainable Weight Loss" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Sustainable Weight Loss</span></button>
-              <button class="fn-opt" type="button" data-value="Rapid Weight Loss" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Rapid Weight Loss</span></button>
-              <button class="fn-opt" type="button" data-value="Improve Metabolic Health" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Improve Metabolic Health</span></button>
-              <button class="fn-opt" type="button" data-value="Lower My Blood Sugar" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Lower My Blood Sugar</span></button>
-              <button class="fn-opt" type="button" data-value="Increase Energy Levels" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask>Increase Energy Levels</span></button>
+              <button class="fn-opt" type="button" data-value="Sustainable Weight Loss" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask><span class="fn-goal-icon" aria-hidden="true" data-hj-suppress data-cs-mask>🌿</span>Sustainable Weight Loss</span></button>
+              <button class="fn-opt" type="button" data-value="Rapid Weight Loss" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask><span class="fn-goal-icon" aria-hidden="true" data-hj-suppress data-cs-mask>🎯</span>Rapid Weight Loss</span></button>
+              <button class="fn-opt" type="button" data-value="Improve Metabolic Health" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask><span class="fn-goal-icon" aria-hidden="true" data-hj-suppress data-cs-mask>💚</span>Improve Metabolic Health</span></button>
+              <button class="fn-opt" type="button" data-value="Lower My Blood Sugar" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask><span class="fn-goal-icon" aria-hidden="true" data-hj-suppress data-cs-mask>📉</span>Lower My Blood Sugar</span></button>
+              <button class="fn-opt" type="button" data-value="Increase Energy Levels" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask><span class="fn-goal-icon" aria-hidden="true" data-hj-suppress data-cs-mask>⚡</span>Increase Energy Levels</span></button>
             </div>
           </section>
 
@@ -1202,6 +1230,7 @@
           <section class="fn-screen" data-screen="q-name" hidden data-hj-suppress data-cs-mask>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your name?</h2>
             <p class="fn-sub" data-hj-suppress data-cs-mask>Use your legal name — it goes on your medical file and prescription.</p>
+                <p class="fn-private" data-hj-suppress data-cs-mask>Your information is private and protected under HIPAA.</p>
             <div class="fn-row" data-hj-suppress data-cs-mask>
               <div class="fn-field" data-hj-suppress data-cs-mask>
                 <label for="fFirst" data-hj-suppress data-cs-mask>First name</label>
@@ -1217,6 +1246,7 @@
           <section class="fn-screen" data-screen="q-email" hidden data-hj-suppress data-cs-mask>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your email?</h2>
             <p class="fn-sub" data-hj-suppress data-cs-mask>Your order confirmation and care updates go here.</p>
+                <p class="fn-private" data-hj-suppress data-cs-mask>Your information is private and protected under HIPAA.</p>
             <div class="fn-field" data-hj-suppress data-cs-mask>
               <label for="fEmail" data-hj-suppress data-cs-mask>Email address</label>
               <input class="fn-input" id="fEmail" type="email" autocomplete="email" placeholder="you@example.com"  data-hj-suppress  data-cs-mask />
@@ -1226,6 +1256,7 @@
           <section class="fn-screen" data-screen="q-phone" hidden data-hj-suppress data-cs-mask>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your mobile number?</h2>
             <p class="fn-sub" data-hj-suppress data-cs-mask>One of our doctors reviews your file and texts you here if they have any questions.</p>
+                <p class="fn-private" data-hj-suppress data-cs-mask>Your information is private and protected under HIPAA.</p>
             <div class="fn-field" data-hj-suppress data-cs-mask>
               <label for="fPhone" data-hj-suppress data-cs-mask>Mobile phone</label>
               <input class="fn-input" id="fPhone" type="tel" autocomplete="tel" placeholder="(555) 555-5555"  data-hj-suppress  data-cs-mask />
@@ -1603,7 +1634,7 @@
         };
         var STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","District of Columbia","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 
-        var QUIZ = ["q-goal","q-sex","q-preg","q-bmi","q-goalweight","q-conditions","q-surgery","q-glp1","q-state","q-name","q-email","q-phone","q-dob","q-medchoice"];
+        var QUIZ = ["q-goal","q-sex","q-preg","q-bmi","q-goalweight","q-conditions","q-surgery","q-glp1","q-state","q-dob","q-medchoice","q-name","q-email","q-phone"];
         var P2 = ["p2-intro","p2-meds","p2-allergies","p2-gastro","p2-kidney","p2-eye","p2-wlsurgery","p2-pregplan","p2-details","p2-more","p2-consents","p2-sign"];
         var flow = QUIZ.concat(["v-plan", "v-checkout"]);
         var idx = 0;
@@ -1613,6 +1644,7 @@
         var api = window.MmdTirzepatideLpApi;
         var resumeRestored = false;
         var formStarted = false, submittedEvent = false;
+        var phase1Animation = null, phase1Direction = 1, phase1NavigationUntil = 0;
         var neutralEvents = window.MmdTirzepatideLpNeutralEvents;
         function emitNeutral(name) { if (neutralEvents) neutralEvents.emit(name); }
         var demoRequested = document.documentElement.hasAttribute("data-demo-requested");
@@ -1898,12 +1930,21 @@
           Object.keys(screens).forEach(function (k) { screens[k].hidden = k !== id; });
           var info = segInfo(id);
           labelEl.textContent = info.label;
-          barEl.style.width = info.pct + "%";
-          backBtn.classList.toggle("show", idx > 0 && id !== "v-confirm");
+          var isPhase1 = QUIZ.indexOf(id) > -1;
+          overlay.toggleAttribute("data-phase1", isPhase1);
+          barEl.style.width = isPhase1 ? "100%" : info.pct + "%";
+          barEl.style.transform = isPhase1 ? "scaleX(" + info.pct / 100 + ")" : "";
+          backBtn.classList.toggle("show", isPhase1 || (idx > 0 && id !== "v-confirm"));
+          contBtn.hidden = isPhase1 && phase1AutoChoice(id);
           contBtn.innerHTML = (CONTINUE_TEXT[id] || "Continue") + (id === "v-confirm" ? "" : ' <span class="arr">&rarr;</span>');
           noteEl.textContent = defaultNote(id);
           hideError();
           bodyEl.scrollTop = 0;
+          if (id === "q-state") {
+            stateSearch.value = ""; renderStateChoices();
+            var selectedState = stateChoices.querySelector(".selected");
+            if (selectedState) stateChoices.prepend(selectedState);
+          }
           if (id === "q-goalweight") renderProj();
           if (id === "v-plan") renderPlan();
           if (id === "v-checkout") { renderSummary(); initializePayment(); }
@@ -1915,8 +1956,11 @@
           if (!overlay.hidden && neutralEvents) neutralEvents.screen(id);
           var h = screens[id].querySelector(".fn-q");
           if (h) h.focus({ preventScroll: true });
+          animatePhase1(id);
         }
         function goTo(i) {
+          cancelPhase1Transition();
+          phase1Direction = i < idx ? -1 : 1;
           idx = i;
           while (idx < flow.length && skip(flow[idx])) idx++;
           if (idx >= flow.length) idx = flow.length - 1;
@@ -1925,13 +1969,20 @@
         function goBack() {
           if(!demoAccessAllowed()) return;
           if(paymentBusy || (orderVerified && idx<=flow.indexOf("p2-intro"))) return;
-          if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+          if (phase1NavigationLocked()) return;
+          var fromPhase1 = QUIZ.indexOf(flow[idx]) > -1;
+          cancelPhase1Transition();
+          if (idx === 0) { emitNeutral("form_back"); closeFunnel(); return; }
+          // Keep unfinished text/number entries in place and collect existing values without validating.
+          if (QUIZ.indexOf(flow[idx]) > -1) collect(flow[idx]);
+          phase1Direction = -1;
           var i = idx - 1;
           while (i > 0 && skip(flow[i])) i--;
           var previous = idx;
           idx = Math.max(0, i);
           if (idx !== previous) emitNeutral("form_back");
           show();
+          if (fromPhase1 || QUIZ.indexOf(flow[idx]) > -1) phase1NavigationUntil = performance.now() + 300;
         }
 
         /* ---------------- Error ---------------- */
@@ -2127,13 +2178,49 @@
         /* ---------------- Option groups ---------------- */
         var AUTO = { goal: 1, sex: 1, preg: 1, glp1: 1, med: 1 };
         var autoTimer = null;
+        function phase1AutoChoice(id) {
+          return ["q-goal", "q-sex", "q-preg", "q-glp1", "q-state", "q-medchoice"].indexOf(id) > -1 ||
+            (id === "q-surgery" && S.surgery !== "Yes");
+        }
+        function phase1NavigationLocked() { return performance.now() < phase1NavigationUntil; }
+        function phase1TransitionRunning() { return autoTimer !== null || phase1Animation !== null || phase1NavigationLocked(); }
+        function cancelPhase1Transition() {
+          phase1NavigationUntil = 0;
+          if (autoTimer !== null) { clearTimeout(autoTimer); autoTimer = null; }
+          if (phase1Animation) { phase1Animation.cancel(); phase1Animation = null; }
+          overlay.removeAttribute("data-phase1-transition");
+        }
+        function animatePhase1(id) {
+          if (QUIZ.indexOf(id) < 0 || overlay.hidden || !screens[id].animate ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          overlay.setAttribute("data-phase1-transition", "");
+          var animation = screens[id].animate([
+            { opacity: 0, transform: "translateX(" + (phase1Direction * 12) + "px)" },
+            { opacity: 1, transform: "translateX(0)" }
+          ], { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+          phase1Animation = animation;
+          animation.onfinish = function () {
+            if (phase1Animation !== animation) return;
+            phase1Animation = null; overlay.removeAttribute("data-phase1-transition");
+          };
+        }
+        function schedulePhase1Advance() {
+          var from = flow[idx];
+          overlay.setAttribute("data-phase1-transition", "");
+          autoTimer = setTimeout(function () {
+            autoTimer = null; overlay.removeAttribute("data-phase1-transition");
+            if (!overlay.hidden && flow[idx] === from) advance();
+          }, 300);
+        }
         document.querySelectorAll(".fn-opts").forEach(function (group) {
           var field = group.getAttribute("data-field");
           group.querySelectorAll(".fn-opt").forEach(function (btn) {
             btn.addEventListener("click", function () {
-              if (!demoAccessAllowed() || paymentBusy) return;
-              group.querySelectorAll(".fn-opt").forEach(function (b) { b.classList.remove("selected"); });
+              var isPhase1 = QUIZ.indexOf(flow[idx]) > -1;
+              if (!demoAccessAllowed() || paymentBusy || (isPhase1 && phase1TransitionRunning())) return;
+              group.querySelectorAll(".fn-opt").forEach(function (b) { b.classList.remove("selected"); if (isPhase1) b.setAttribute("aria-pressed", "false"); });
               btn.classList.add("selected");
+              if (isPhase1) btn.setAttribute("aria-pressed", "true");
               S[field] = btn.getAttribute("data-value");
               hideError();
               if (field === "surgery") $("surgDetailsWrap").hidden = S.surgery !== "Yes";
@@ -2142,9 +2229,9 @@
                 syncDemoOptionButtons(); fillDemoDetails();
                 if (phase2Added && (field === "surgery" || field === "glp1")) buildDetails();
               }
+              if (isPhase1) contBtn.hidden = phase1AutoChoice(flow[idx]);
               if (AUTO[field] || (field === "surgery" && S.surgery === "No")) {
-                if (autoTimer) clearTimeout(autoTimer);
-                autoTimer = setTimeout(function () { autoTimer = null; advance(); }, 300);
+                schedulePhase1Advance();
               }
             });
           });
@@ -2186,6 +2273,41 @@
           });
         });
 
+        /* Phase 1 state answers: re-tapping the preserved card works even if its value is unchanged. */
+        var stateSearch = document.createElement("input"), stateChoices = document.createElement("div");
+        stateSearch.type = "search"; stateSearch.className = "fn-input fn-state-search";
+        stateSearch.placeholder = "Search states"; stateSearch.setAttribute("aria-label", "Search states");
+        stateChoices.className = "fn-opts fn-state-opts";
+        [stateSearch, stateChoices].forEach(function (el) { el.setAttribute("data-hj-suppress", ""); el.setAttribute("data-cs-mask", ""); });
+        $("fState").insertAdjacentElement("afterend", stateChoices);
+        $("fState").insertAdjacentElement("afterend", stateSearch);
+        $("fState").hidden = true;
+        $("fState").parentNode.querySelector("label").htmlFor = "fStateSearch";
+        stateSearch.id = "fStateSearch";
+        STATES.forEach(function (state) {
+          var button = document.createElement("button"), text = document.createElement("span");
+          button.type = "button"; button.className = "fn-opt";
+          button.setAttribute("data-hj-suppress", ""); button.setAttribute("data-cs-mask", "");
+          text.className = "fn-opt-main"; text.textContent = state;
+          text.setAttribute("data-hj-suppress", ""); text.setAttribute("data-cs-mask", "");
+          button.appendChild(text); stateChoices.appendChild(button);
+          button.addEventListener("click", function () {
+            if (!demoAccessAllowed() || paymentBusy || phase1TransitionRunning() || flow[idx] !== "q-state") return;
+            $("fState").value = state; renderStateChoices();
+            $("fState").dispatchEvent(new Event("change"));
+          });
+        });
+        function renderStateChoices() {
+          var search = stateSearch.value.trim().toLowerCase();
+          Array.prototype.forEach.call(stateChoices.children, function (button) {
+            var state = button.textContent, selected = state === val("fState");
+            button.hidden = search ? state.toLowerCase().indexOf(search) < 0 : false;
+            button.classList.toggle("selected", selected);
+            button.setAttribute("aria-pressed", selected ? "true" : "false");
+          });
+        }
+        stateSearch.addEventListener("input", renderStateChoices);
+
         /* ---------------- Funnel plan selector ---------------- */
         var fnPlans = document.querySelectorAll("[data-fnplan]");
         function syncFnPlans() {
@@ -2196,7 +2318,11 @@
           });
         }
         fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy)return; S.plan=p.getAttribute("data-fnplan"); syncFnPlans(); emitNeutral("plan_selected"); refreshQuote(); }); });
-        $("fState").addEventListener("change", refreshQuote);
+        $("fState").addEventListener("change", function () {
+          if (!demoAccessAllowed() || paymentBusy || phase1TransitionRunning()) { this.value = S.state; return; }
+          S.state = val("fState"); refreshQuote();
+          if (flow[idx] === "q-state" && S.state) schedulePhase1Advance();
+        });
         $("shipState").addEventListener("change", function(){shippingChosen=true;refreshQuote();});
 
         /* ---------------- Medications (Phase 2) ---------------- */
@@ -2231,7 +2357,7 @@
         /* ---------------- Navigation ---------------- */
         function advance() {
           if(!demoAccessAllowed()) { if(demoFailed)showError(DEMO_UNAVAILABLE);return; }
-          if(paymentBusy) return;
+          if(paymentBusy || phase1TransitionRunning()) return;
           var id = flow[idx];
           collect(id);
           var msg = validate(id);
@@ -2252,6 +2378,8 @@
             setBusy(true); api.complete(medical()).then(function(){setBusy(false);if(!demoAccessAllowed())return;completed=true;if(!submittedEvent){submittedEvent=true;emitNeutral("form_submitted");}goTo(idx+1);}).catch(function(){setBusy(false);if(demoRequested)demoUnavailable();}); return;
           }
           goTo(idx + 1);
+          // Input / multi-select navigation also needs a lock when motion is reduced or the next screen is the plan.
+          if (QUIZ.indexOf(id) > -1) phase1NavigationUntil = performance.now() + 300;
         }
         contBtn.addEventListener("click", advance);
         backBtn.addEventListener("click", goBack);
@@ -2270,6 +2398,7 @@
           goTo(idx);
         }
         function closeFunnel() {
+          cancelPhase1Transition();
           overlay.hidden = true;
           document.body.style.overflow = "";
         }
@@ -2280,6 +2409,11 @@
         $("fnClose").addEventListener("click", closeFunnel);
         document.addEventListener("keydown", function (e) {
           if (e.key === "Escape" && !overlay.hidden) closeFunnel();
+          if (e.key !== "Enter" || e.isComposing || e.repeat || overlay.hidden || QUIZ.indexOf(flow[idx]) < 0) return;
+          // Preserve native buttons and Shift+Enter newlines. Manual question screens support Enter.
+          if (e.target.closest("button, a") || (e.target.tagName === "TEXTAREA" && e.shiftKey)) return;
+          e.preventDefault();
+          if (!phase1AutoChoice(flow[idx])) advance();
         });
         syncDemoControls();
         initializeDemo();
