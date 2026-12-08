@@ -618,6 +618,7 @@
         #funnel[data-phase1] .fn-screen{animation:none;}
       }
     </style>
+    <link rel="stylesheet" href="/assets/tirzepatide-lp-phase1-graphics.css?v=5b798f47" />
   </head>
   <body>
 
@@ -1116,7 +1117,18 @@
               <button class="fn-opt" type="button" data-value="Lower My Blood Sugar" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask><span class="fn-goal-icon" aria-hidden="true" data-hj-suppress data-cs-mask>📉</span>Lower My Blood Sugar</span></button>
               <button class="fn-opt" type="button" data-value="Increase Energy Levels" data-hj-suppress data-cs-mask><span class="fn-opt-main" data-hj-suppress data-cs-mask><span class="fn-goal-icon" aria-hidden="true" data-hj-suppress data-cs-mask>⚡</span>Increase Energy Levels</span></button>
             </div>
-          </section>
+                <aside class="fn-g-card fn-g-comparison" id="fnComparisonGraphic" data-hj-suppress data-cs-mask aria-labelledby="fnComparisonTitle">
+                  <p class="fn-g-eyebrow" data-hj-suppress data-cs-mask>Clinical trial snapshot</p>
+                  <h3 id="fnComparisonTitle" data-hj-suppress data-cs-mask>Why combine care with lifestyle?</h3>
+                  <div class="fn-g-compare-label" data-hj-suppress data-cs-mask><span data-hj-suppress data-cs-mask>Diet alone</span><strong data-hj-suppress data-cs-mask>3.1%</strong></div>
+                  <div class="fn-g-compare-track" data-hj-suppress data-cs-mask aria-hidden="true"><div class="fn-g-compare-fill lifestyle" data-hj-suppress data-cs-mask></div></div>
+                  <div class="fn-g-compare-label" data-hj-suppress data-cs-mask><span data-hj-suppress data-cs-mask>Diet + doctor-guided GLP-1</span><strong data-hj-suppress data-cs-mask>20.9%</strong></div>
+                  <div class="fn-g-compare-track" data-hj-suppress data-cs-mask aria-hidden="true"><div class="fn-g-compare-fill treatment" data-hj-suppress data-cs-mask></div></div>
+                  <p class="fn-g-note" data-hj-suppress data-cs-mask>Average body-weight loss at 72 weeks; bar scale 0–25%. Trial comparison: placebo + diet/activity vs. tirzepatide 15 mg + the same diet/activity, in adults without diabetes. Not a result for every GLP-1 or every dose.</p>
+                  <p class="fn-g-note" data-hj-suppress data-cs-mask>Illustration based on clinical trial averages for FDA-approved tirzepatide. Compounded medications are not FDA-approved. Individual results vary.</p>
+                  <p class="fn-g-source" data-hj-suppress data-cs-mask><a href="https://pubmed.ncbi.nlm.nih.gov/35658024/" target="_blank" rel="noopener noreferrer" data-hj-suppress data-cs-mask>Source: SURMOUNT-1, 72 weeks</a></p>
+                </aside>
+              </section>
 
           <section class="fn-screen" data-screen="q-sex" hidden data-hj-suppress data-cs-mask>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your biological sex?</h2>
@@ -1157,7 +1169,21 @@
               <div class="bmi-num">Your BMI is <span id="bmiVal">—</span></div>
               <div class="bmi-cat" id="bmiCat"></div>
             </div>
-          </section>
+                <div class="fn-g-card fn-g-bmi" id="fnBmiGraphic" data-hj-suppress data-cs-mask>
+                  <div class="fn-g-ring" data-hj-suppress data-cs-mask>
+                    <svg viewBox="0 0 120 120" aria-hidden="true" data-hj-suppress data-cs-mask>
+                      <circle cx="60" cy="60" r="50" class="fn-g-ring-track" data-hj-suppress data-cs-mask></circle>
+                      <circle cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" id="fnBmiArc" class="fn-g-ring-arc" data-hj-suppress data-cs-mask></circle>
+                    </svg>
+                    <div class="fn-g-ring-center" data-hj-suppress data-cs-mask><strong id="fnBmiNumber" data-hj-suppress data-cs-mask>—</strong><span data-hj-suppress data-cs-mask>BMI</span></div>
+                  </div>
+                  <div class="fn-g-bmi-copy" data-hj-suppress data-cs-mask>
+                    <strong data-hj-suppress data-cs-mask>Your live BMI</strong>
+                    <p id="fnBmiEmpty" data-hj-suppress data-cs-mask>Enter your height and weight.</p>
+                    <p id="fnBmiScale" hidden data-hj-suppress data-cs-mask>Calculated on this device.<small data-hj-suppress data-cs-mask>Visual scale: BMI 0–50. Values above 50 fill the ring.</small></p>
+                  </div>
+                </div>
+              </section>
 
           <section class="fn-screen" data-screen="q-goalweight" hidden data-hj-suppress data-cs-mask>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>What&rsquo;s your goal weight?</h2>
@@ -1171,6 +1197,31 @@
               <div id="projChart"></div>
             </div>
           </section>
+              <!-- Phase 1 illustration only: not an additional clinical question. -->
+              <section class="fn-screen" data-screen="q-projection" hidden data-hj-suppress data-cs-mask>
+                <div id="fnProjectionGraphic" data-hj-suppress data-cs-mask>
+                  <h2 class="fn-q" id="fnProjectionTitle" tabindex="-1" data-hj-suppress data-cs-mask>Your goal, illustrated.</h2>
+                  <p class="fn-g-context" id="fnProjectionContext" data-hj-suppress data-cs-mask>A possible direction, not a promised result.</p>
+                  <div class="fn-g-toggle" role="group" aria-label="Illustration time point" data-hj-suppress data-cs-mask>
+                    <button type="button" data-projection-weeks="0" aria-pressed="false" data-hj-suppress data-cs-mask>Today</button>
+                    <button type="button" data-projection-weeks="13" aria-pressed="false" data-hj-suppress data-cs-mask>3 Months</button>
+                    <button type="button" data-projection-weeks="26" aria-pressed="true" data-hj-suppress data-cs-mask>6 Months</button>
+                  </div>
+                  <div class="fn-g-card fn-g-projection-card" data-hj-suppress data-cs-mask>
+                    <svg id="fnProjectionSvg" viewBox="0 0 320 160" role="img" aria-label="Illustrative weight trend; not a personal prediction" data-hj-suppress data-cs-mask></svg>
+                    <p class="fn-g-summary" id="fnProjectionSummary" data-hj-suppress data-cs-mask></p>
+                  </div>
+                  <div class="fn-g-counters" data-hj-suppress data-cs-mask>
+                    <div class="fn-g-counter" data-hj-suppress data-cs-mask><strong id="fnLbsToGoal" data-hj-suppress data-cs-mask>—</strong><span data-hj-suppress data-cs-mask>lbs to goal</span></div>
+                    <div class="fn-g-counter" data-hj-suppress data-cs-mask><strong id="fnPctToGoal" data-hj-suppress data-cs-mask>—</strong><span data-hj-suppress data-cs-mask>% of body weight<br data-hj-suppress data-cs-mask>to goal</span></div>
+                    <div class="fn-g-counter" data-hj-suppress data-cs-mask><strong id="fnWeekly" data-hj-suppress data-cs-mask>—</strong><span data-hj-suppress data-cs-mask>average lbs/week<br data-hj-suppress data-cs-mask>in illustration</span></div>
+                  </div>
+                  <p class="fn-g-model" data-hj-suppress data-cs-mask><strong data-hj-suppress data-cs-mask>How to read this:</strong> a simplified linear trend toward ~20% at 72 weeks, capped at your goal. Three/six months = 13/26 weeks, not measured trial results or a prediction. “lbs to goal” and “%” describe your entered goal, not promised loss.</p>
+                  <p class="fn-g-note" data-hj-suppress data-cs-mask>Illustration based on clinical trial averages for FDA-approved tirzepatide. Compounded medications are not FDA-approved. Individual results vary.</p>
+                  <p class="fn-g-source" data-hj-suppress data-cs-mask><a href="https://pubmed.ncbi.nlm.nih.gov/35658024/" target="_blank" rel="noopener noreferrer" data-hj-suppress data-cs-mask>Source: SURMOUNT-1, 72 weeks</a></p>
+                </div>
+              </section>
+
 
           <section class="fn-screen" data-screen="q-conditions" hidden data-hj-suppress data-cs-mask>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Have you ever been diagnosed with any of the following?</h2>
@@ -1617,6 +1668,7 @@
       })();
     </script>
 
+    <script src="/assets/tirzepatide-lp-phase1-graphics.js?v=89a379fa"></script>
     <script>
       (function () {
         "use strict";
@@ -1637,6 +1689,8 @@
         var QUIZ = ["q-goal","q-sex","q-preg","q-bmi","q-goalweight","q-conditions","q-surgery","q-glp1","q-state","q-dob","q-medchoice","q-name","q-email","q-phone"];
         var P2 = ["p2-intro","p2-meds","p2-allergies","p2-gastro","p2-kidney","p2-eye","p2-wlsurgery","p2-pregplan","p2-details","p2-more","p2-consents","p2-sign"];
         var flow = QUIZ.concat(["v-plan", "v-checkout"]);
+        flow.splice(flow.indexOf("q-goalweight") + 1, 0, "q-projection");
+        var phase1Graphics = window.MmdTirzepatideLpPhase1Graphics;
         var idx = 0;
         var phase2Added = false;
         var quote = null, quotes = {}, quoteSequence = 0, shippingChosen = false;
@@ -1889,6 +1943,7 @@
 
         /* ---------------- Progress / chrome ---------------- */
         function segInfo(id) {
+          if (id === "q-projection") return { label: "Phase 1 · Your illustration", pct: segInfo("q-goalweight").pct };
           var qi = QUIZ.indexOf(id);
           if (qi > -1) {
             var vis = QUIZ.filter(function (x) { return !skip(x); });
@@ -1930,7 +1985,7 @@
           Object.keys(screens).forEach(function (k) { screens[k].hidden = k !== id; });
           var info = segInfo(id);
           labelEl.textContent = info.label;
-          var isPhase1 = QUIZ.indexOf(id) > -1;
+          var isPhase1 = QUIZ.indexOf(id) > -1 || id === "q-projection";
           overlay.toggleAttribute("data-phase1", isPhase1);
           barEl.style.width = isPhase1 ? "100%" : info.pct + "%";
           barEl.style.transform = isPhase1 ? "scaleX(" + info.pct / 100 + ")" : "";
@@ -1957,6 +2012,7 @@
           var h = screens[id].querySelector(".fn-q");
           if (h) h.focus({ preventScroll: true });
           animatePhase1(id);
+          if (phase1Graphics) phase1Graphics.show(overlay.hidden ? "" : id);
         }
         function goTo(i) {
           cancelPhase1Transition();
@@ -1970,7 +2026,7 @@
           if(!demoAccessAllowed()) return;
           if(paymentBusy || (orderVerified && idx<=flow.indexOf("p2-intro"))) return;
           if (phase1NavigationLocked()) return;
-          var fromPhase1 = QUIZ.indexOf(flow[idx]) > -1;
+          var fromPhase1 = QUIZ.indexOf(flow[idx]) > -1 || flow[idx] === "q-projection";
           cancelPhase1Transition();
           if (idx === 0) { emitNeutral("form_back"); closeFunnel(); return; }
           // Keep unfinished text/number entries in place and collect existing values without validating.
@@ -1982,7 +2038,7 @@
           idx = Math.max(0, i);
           if (idx !== previous) emitNeutral("form_back");
           show();
-          if (fromPhase1 || QUIZ.indexOf(flow[idx]) > -1) phase1NavigationUntil = performance.now() + 300;
+          if (fromPhase1 || QUIZ.indexOf(flow[idx]) > -1 || flow[idx] === "q-projection") phase1NavigationUntil = performance.now() + 300;
         }
 
         /* ---------------- Error ---------------- */
@@ -2191,7 +2247,7 @@
           overlay.removeAttribute("data-phase1-transition");
         }
         function animatePhase1(id) {
-          if (QUIZ.indexOf(id) < 0 || overlay.hidden || !screens[id].animate ||
+          if ((QUIZ.indexOf(id) < 0 && id !== "q-projection") || overlay.hidden || !screens[id].animate ||
             window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
           overlay.setAttribute("data-phase1-transition", "");
           var animation = screens[id].animate([
@@ -2380,6 +2436,7 @@
           goTo(idx + 1);
           // Input / multi-select navigation also needs a lock when motion is reduced or the next screen is the plan.
           if (QUIZ.indexOf(id) > -1) phase1NavigationUntil = performance.now() + 300;
+          if (id === "q-projection") phase1NavigationUntil = performance.now() + 300;
         }
         contBtn.addEventListener("click", advance);
         backBtn.addEventListener("click", goBack);
@@ -2399,6 +2456,7 @@
         }
         function closeFunnel() {
           cancelPhase1Transition();
+          if (phase1Graphics) phase1Graphics.show("");
           overlay.hidden = true;
           document.body.style.overflow = "";
         }
@@ -2409,7 +2467,7 @@
         $("fnClose").addEventListener("click", closeFunnel);
         document.addEventListener("keydown", function (e) {
           if (e.key === "Escape" && !overlay.hidden) closeFunnel();
-          if (e.key !== "Enter" || e.isComposing || e.repeat || overlay.hidden || QUIZ.indexOf(flow[idx]) < 0) return;
+          if (e.key !== "Enter" || e.isComposing || e.repeat || overlay.hidden || (QUIZ.indexOf(flow[idx]) < 0 && flow[idx] !== "q-projection")) return;
           // Preserve native buttons and Shift+Enter newlines. Manual question screens support Enter.
           if (e.target.closest("button, a") || (e.target.tagName === "TEXTAREA" && e.shiftKey)) return;
           e.preventDefault();
