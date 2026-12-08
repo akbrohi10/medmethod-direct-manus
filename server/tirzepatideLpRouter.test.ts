@@ -19,6 +19,7 @@ const h = vi.hoisted(() => {
   };
   return { records, store, config: vi.fn(), getShipping: vi.fn(), updateShipping: vi.fn(),
     create: vi.fn(), capture: vi.fn(), status: vi.fn(), network: vi.fn<typeof fetch>(),
+    netvalveConfig: vi.fn(), fields: vi.fn(), netvalveCreate: vi.fn(), netvalveCapture: vi.fn(), netvalveStatus: vi.fn(),
     process: vi.fn(), resend: vi.fn(), deliveryFactory: vi.fn(), samples: vi.fn(), documents: vi.fn() };
 });
 vi.mock("./_core/env", () => ({ ENV: { cookieSecret: "router-test-only-not-a-production-secret" } }));
@@ -29,6 +30,9 @@ vi.mock("./tirzepatideLpPayment", async importOriginal => {
   const actual = await importOriginal<typeof import("./tirzepatideLpPayment")>();
   return { ...actual, createTirzepatideLpPaymentService: () => ({ create: h.create, capture: h.capture, status: h.status }) };
 });
+vi.mock("./tirzepatideLpNetvalve", () => ({getTirzepatideLpNetvalveConfig: h.netvalveConfig,
+  initializeTirzepatideLpNetvalveFields: h.fields,
+  createTirzepatideLpNetvalvePaymentService: () => ({create: h.netvalveCreate, capture: h.netvalveCapture, status: h.netvalveStatus})}));
 vi.mock("./tirzepatideLpDelivery", async importOriginal => {
   const actual = await importOriginal<typeof import("./tirzepatideLpDelivery")>();
   return { ...actual, createTirzepatideLpDelivery: (deps: TirzepatideLpDeliveryDependencies) => {
@@ -88,6 +92,9 @@ beforeEach(() => {
   vi.restoreAllMocks(); vi.clearAllMocks(); h.records.clear(); vi.spyOn(Date, "now").mockReturnValue(NOW);
   h.network.mockReset().mockImplementation(async () => { throw new Error("Network forbidden in router tests"); }); vi.stubGlobal("fetch", h.network);
   h.config.mockReset().mockResolvedValue({ mode: "live", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY" });
+  h.netvalveConfig.mockReset().mockReturnValue({mode: "sandbox", apiKey: "MOCK_API_KEY", clientId: "MOCK_CLIENT", siteId: "MOCK_SITE"});
+  h.fields.mockReset().mockResolvedValue({provider: "netvalve", mode: "sandbox", scriptSrc: "https://sdk.sandbox-netvalve.com/fields.js", integrity: "MOCK", paymentToken: ORDER_UUID});
+  h.netvalveCreate.mockReset(); h.netvalveCapture.mockReset(); h.netvalveStatus.mockReset();
   h.getShipping.mockReset().mockResolvedValue(fixtureConfig()); h.updateShipping.mockReset().mockResolvedValue(fixtureConfig());
   h.store.isConfigured.mockReturnValue(true); h.store.list.mockReset().mockImplementation(async () => [...h.records.values()]);
   h.store.findByPaymentToken.mockReset().mockResolvedValue(null); h.store.findByResumeToken.mockReset().mockResolvedValue(null);
@@ -133,15 +140,12 @@ describe("actual Tirzepatide LP router callers", () => {
     expect(h.getShipping).not.toHaveBeenCalled(); expect(h.status).not.toHaveBeenCalled(); expect(h.store.findByResumeToken).not.toHaveBeenCalled();
   });
 
-  it("returns public configuration only, demands secure storage, and does not allow live credentials for demo", async () => {
-    expect(await caller().api.config({ demo_mode: false })).toEqual({ clientId: "PUBLIC_FIXTURE", mode: "live" });
-    expect(h.config).toHaveBeenCalledWith(undefined);
+  it("returns only NetValve Sandbox identity, demands secure storage and keeps shared PayPal configuration untouched", async () => {
+    expect(await caller().api.config({ demo_mode: false })).toEqual({ provider: "netvalve", mode: "sandbox" });
+    expect(h.netvalveConfig).toHaveBeenCalledWith(); expect(h.config).not.toHaveBeenCalled();
     await expect(caller().api.config({ demo_mode: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
     const demoCaller = caller({demoHeader: issueTirzepatideDemoCapability().token}).api;
-    await expect(demoCaller.config({ demo_mode: true })).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    h.config.mockResolvedValue({ mode: "sandbox", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY" });
-    expect(await demoCaller.config({ demo_mode: true })).toEqual({ clientId: "PUBLIC_FIXTURE", mode: "sandbox" });
-    expect(h.config).toHaveBeenLastCalledWith({ demo_mode: true });
+    await expect(demoCaller.config({ demo_mode: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
     h.store.isConfigured.mockReturnValue(false); await expect(caller().api.config({ demo_mode: false })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
@@ -265,12 +269,10 @@ describe("secret-gated simulated walkthrough router", () => {
     }
     expect(h.config).not.toHaveBeenCalled(); expect(h.create).not.toHaveBeenCalled(); expect(h.records.size).toBe(0);
   });
-  it("forces Sandbox server configuration despite a false browser demo flag", async () => {
-    h.config.mockResolvedValue({mode: "sandbox", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY"});
-    expect(await demoApi().config({demo_mode: false})).toEqual({mode: "sandbox", clientId: "PUBLIC_FIXTURE"});
-    expect(h.config).toHaveBeenLastCalledWith({demo_mode: true});
-    h.config.mockResolvedValue({mode: "live", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY"});
-    await expect(demoApi().config({demo_mode: false})).rejects.toMatchObject({code: "BAD_REQUEST"});
+  it("denies provider configuration for signed demo even with a false browser demo flag", async () => {
+    await expect(demoApi().config({demo_mode: false})).rejects.toMatchObject({code: "FORBIDDEN"});
+    await expect(demoApi().netvalveFields()).rejects.toMatchObject({code: "FORBIDDEN"});
+    expect(h.config).not.toHaveBeenCalled(); expect(h.netvalveConfig).not.toHaveBeenCalled(); expect(h.fields).not.toHaveBeenCalled();
   });
   it("persists a duplicate-safe dummy walkthrough with no provider capture, outbox, PDFs or deliveries", async () => {
     const api = demoApi(), input = {checkout_uuid: UUID, phase1: phase1()};
@@ -286,17 +288,17 @@ describe("secret-gated simulated walkthrough router", () => {
   });
   it("never routes a synthetic demo record through the actual provider endpoints", async () => {
     const api = demoApi(), result = await api.demoCheckout({checkout_uuid: UUID, phase1: phase1()});
-    for (const patient of [api, caller().api]) {
-      await expect(patient.capture(result.auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
-      await expect(patient.status(result.auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
-      await expect(patient.complete({auth: result.auth, medical})).rejects.toMatchObject({code: "BAD_REQUEST"});
+    for (const [patient, code] of [[api, "FORBIDDEN"], [caller().api, "BAD_REQUEST"]] as const) {
+      await expect(patient.capture(result.auth)).rejects.toMatchObject({code});
+      await expect(patient.status(result.auth)).rejects.toMatchObject({code});
+      await expect(patient.complete({auth: result.auth, medical})).rejects.toMatchObject({code});
     }
     expect(h.capture).not.toHaveBeenCalled(); expect(h.status).not.toHaveBeenCalled(); expect(h.process).not.toHaveBeenCalled();
   });
   it("prevents secret demo callers from capturing or restoring real patient orders", async () => {
     seed(); const api = demoApi();
-    await expect(api.capture(auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
-    await expect(api.status(auth)).rejects.toMatchObject({code: "BAD_REQUEST"});
+    await expect(api.capture(auth)).rejects.toMatchObject({code: "FORBIDDEN"});
+    await expect(api.status(auth)).rejects.toMatchObject({code: "FORBIDDEN"});
     await expect(api.restore({payment_token: TOKEN})).rejects.toMatchObject({code: "FORBIDDEN"});
     await expect(api.resume({token: TOKEN})).rejects.toMatchObject({code: "FORBIDDEN"});
     expect(h.capture).not.toHaveBeenCalled(); expect(h.status).not.toHaveBeenCalled(); expect(h.store.findByPaymentToken).not.toHaveBeenCalled(); expect(h.store.findByResumeToken).not.toHaveBeenCalled();

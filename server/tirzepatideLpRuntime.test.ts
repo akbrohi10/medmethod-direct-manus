@@ -5,6 +5,8 @@ import type { TirzepatideLpLockedRecord, TirzepatideLpPaymentDependencies } from
 import type { TirzepatideLpOrderRecord } from "./tirzepatideLpRecords";
 import type { TirzepatideLpDeliveryDependencies } from "./tirzepatideLpDelivery";
 import type { Glp1ShippingConfig } from "./tirzepatideLpShipping";
+import type { TirzepatideLpPaymentService } from "./tirzepatideLpPayment";
+import type { TirzepatideLpNetvalveDependencies } from "./tirzepatideLpNetvalve";
 
 const h = vi.hoisted(() => {
   const records = new Map<string, TirzepatideLpOrderRecord>();
@@ -23,6 +25,9 @@ const h = vi.hoisted(() => {
   return { records, store, save, hash, provider: vi.fn<typeof fetch>(), network: vi.fn<typeof fetch>(),
     config: vi.fn(), shippingConfig: vi.fn(), quote: vi.fn(), factory: vi.fn(),
     process: vi.fn<(uuid: string) => Promise<void>>(), deliveryFactory: vi.fn(), documents: vi.fn(),
+    netvalveConfig: vi.fn(), netvalveProvider: vi.fn<typeof fetch>(),
+    legacy: undefined as TirzepatideLpPaymentService | undefined,
+    netvalveDeps: undefined as TirzepatideLpNetvalveDependencies<TirzepatidePhase1> | undefined,
     deps: undefined as TirzepatideLpPaymentDependencies<TirzepatidePhase1> | undefined,
     deliveryDeps: undefined as TirzepatideLpDeliveryDependencies | undefined,
     providerState: "APPROVED" as "APPROVED" | "COMPLETED" | "DECLINED",
@@ -41,7 +46,14 @@ vi.mock("./tirzepatideLpPayment", async importOriginal => {
   const actual = await importOriginal<typeof import("./tirzepatideLpPayment")>();
   return { ...actual, createTirzepatideLpPaymentService: (deps: TirzepatideLpPaymentDependencies<TirzepatidePhase1>) => {
     h.factory(deps); h.deps = { ...deps, fetch: h.provider, now: () => Date.now() };
-    return actual.createTirzepatideLpPaymentService(h.deps);
+    h.legacy = actual.createTirzepatideLpPaymentService(h.deps); return h.legacy;
+  } };
+});
+vi.mock("./tirzepatideLpNetvalve", async importOriginal => {
+  const actual = await importOriginal<typeof import("./tirzepatideLpNetvalve")>();
+  return { ...actual, createTirzepatideLpNetvalvePaymentService: (deps: TirzepatideLpNetvalveDependencies<TirzepatidePhase1>) => {
+    h.netvalveDeps = { ...deps, config: h.netvalveConfig, fetch: h.netvalveProvider, now: () => Date.now() };
+    return actual.createTirzepatideLpNetvalvePaymentService(h.netvalveDeps);
   } };
 });
 vi.mock("./tirzepatideLpDelivery", () => ({ createTirzepatideLpDelivery: (deps: TirzepatideLpDeliveryDependencies) => {
@@ -115,6 +127,16 @@ beforeEach(() => {
   h.store.findByResumeToken.mockImplementation(async token => [...h.records.values()].find(record => record.resumeTokenHash === h.hash(token))?.clientCheckoutUUID ?? null);
   h.config.mockReset().mockImplementation(async options => ({ mode: options?.demo_mode ? "sandbox" : "live", clientId: "PUBLIC_FIXTURE", clientSecret: "LOCAL_TEST_ONLY" }));
   h.shippingConfig.mockReset().mockResolvedValue(shippingConfig()); h.documents.mockReset().mockResolvedValue(documentFields);
+  h.netvalveConfig.mockReset().mockReturnValue({mode: "sandbox", apiKey: "MOCK_ONLY_API_KEY", clientId: "MOCK_ONLY_CLIENT", siteId: "MOCK_ONLY_SITE"});
+  h.netvalveProvider.mockReset().mockImplementation(async (url, init) => {
+    const path = String(url), r = [...h.records.values()].find(record => record.provider === "netvalve")!;
+    if (path.endsWith("/sale") && init?.method === "POST") return response({transactionID: "123", responseCode: "GTW_1000", responseCodeType: "APPROVED"});
+    if (path.includes("/inquiry?")) return response({transactionID: "123", siteId: "MOCK_ONLY_SITE", transactionType: "SALE", currency: "USD",
+      amount: r.totalCents / 100, responseCode: "GTW_1000", responseCodeType: "APPROVED"});
+    if (path.includes("/order?")) return response({clientOrderId: r.paypalOrderId, currency: "USD", orderAmount: r.totalCents / 100,
+      transactions: [{transactionId: "123", transactionType: "SALE", currency: "USD", amount: r.totalCents / 100, status: "APPROVED"}]});
+    throw new Error("Unexpected mocked NetValve request");
+  });
   h.provider.mockReset().mockImplementation(async (url, init) => {
     const path = String(url);
     if (path.endsWith("/v1/oauth2/token")) return response({ access_token: "MOCK_ONLY" });
@@ -135,63 +157,60 @@ afterEach(() => { expect(h.network).not.toHaveBeenCalled(); vi.unstubAllGlobals(
 
 describe("actual Tirzepatide LP runtime with mocked boundaries", () => {
   it("rejects browser amount/card and non-allowlisted phase-1 input before storage or provider calls", async () => {
-    expect(h.deps).toBeDefined();
-    const validate = vi.spyOn(h.deps!, "validate");
+    expect(h.netvalveDeps).toBeDefined();
     for (const input of [
       { checkout_uuid: UUID, phase1: phase1(), demo_mode: false, amount: "0.01" },
       { checkout_uuid: UUID, phase1: { ...phase1(), shipping_fee: "0.00" }, demo_mode: false },
       { checkout_uuid: UUID, phase1: { ...phase1(), card_number: "TEST-NOT-A-CARD" }, demo_mode: false },
       { checkout_uuid: UUID, phase1: { ...phase1(), browser_health_metadata: "untrusted" }, demo_mode: false },
     ]) await expect(createTirzepatideOrder(input, ORIGIN)).rejects.toMatchObject({ code: "invalid_input" });
-    // The payment service screens monetary/card fields before the runtime validator.
-    expect(validate).toHaveBeenCalledTimes(1);
-    expect(h.store.withRecord).not.toHaveBeenCalled(); expect(h.provider).not.toHaveBeenCalled();
+    expect(h.store.withRecord).not.toHaveBeenCalled(); expect(h.provider).not.toHaveBeenCalled(); expect(h.netvalveProvider).not.toHaveBeenCalled();
   });
 
   it("quotes shipping_state, passes a frozen context, and freezes plan fees across an idempotent replay", async () => {
-    const quoteShipping = h.deps!.quoteShipping!;
-    const quote = vi.spyOn(h.deps!, "quoteShipping").mockImplementation(async context => {
+    const quoteShipping = h.netvalveDeps!.quoteShipping!;
+    const quote = vi.spyOn(h.netvalveDeps!, "quoteShipping").mockImplementation(async context => {
       expect(Object.isFrozen(context)).toBe(true); expect(Object.isFrozen(context.snapshot)).toBe(true);
-      expect(context).toMatchObject({ plan: "quarter", medicationCents: 29900, mode: "live", is_test: false });
+      expect(context).toMatchObject({ plan: "quarter", medicationCents: 29900, mode: "sandbox", is_test: true });
       expect(context.snapshot.state).toBe("Texas"); expect(context.snapshot.shipping_state).toBe("North Carolina");
       return quoteShipping(context);
     });
     const input = { checkout_uuid: UUID, phase1: phase1({ plan: "quarter" }), demo_mode: false };
     const first = await createTirzepatideOrder(input, ORIGIN);
-    expect(first).toMatchObject({ amount: "359.00", shipping_fee: "60.00", mode: "live", is_test: false });
+    expect(first).toMatchObject({ amount: "359.00", shipping_fee: "60.00", mode: "sandbox", is_test: true });
     expect(Object.keys(first).sort()).toEqual(["amount", "internalOrderUUID", "is_test", "mode", "paymentToken", "paypalOrderId", "shipping_fee"].sort());
     expect(first.paymentToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(current()).toMatchObject({ publicOrigin: ORIGIN, nextSweepAt: NOW, shippingCents: 6000,
+    expect(current()).toMatchObject({ provider: "netvalve", publicOrigin: ORIGIN, nextSweepAt: NOW, shippingCents: 6000,
       shipping: { pharmacy_route: "Promise", shipments_in_plan: 2, vials_per_shipment: 3 } });
     const changed = shippingConfig(); changed.fees.Promise.other_state_per_shipment_cents = 9900;
     changed.plans.quarter.shipments_in_plan = 4; h.shippingConfig.mockResolvedValue(changed);
     expect(await createTirzepatideOrder(input, ORIGIN)).toEqual(first);
     expect(quote).toHaveBeenCalledTimes(1); expect(h.quote).toHaveBeenCalledWith(expect.objectContaining({ state: "North Carolina", plan: "quarter" }));
-    expect(h.provider).toHaveBeenCalledTimes(2);
+    expect(h.provider).not.toHaveBeenCalled(); expect(h.netvalveProvider).not.toHaveBeenCalled(); expect(h.config).not.toHaveBeenCalled();
   });
 
   it("forces dummy email or explicit demo into sandbox/test and never prepares a live event", async () => {
-    const onVerified = vi.spyOn(h.deps!, "onVerified");
+    const onVerified = vi.spyOn(h.netvalveDeps!, "onVerified");
     for (const input of [
       { checkout_uuid: UUID, phase1: phase1({ email: "TEST+TIRZ@medmethoddirect.com" }), demo_mode: false },
       { checkout_uuid: UUID, phase1: phase1(), demo_mode: true },
     ]) {
       h.records.clear(); h.providerState = "APPROVED";
       const result = await createTirzepatideOrder(input, ORIGIN);
-      expect(h.config).toHaveBeenLastCalledWith({ demo_mode: true });
       expect(result).toMatchObject({ mode: "sandbox", is_test: true }); expect(current().demo_mode).toBe(true);
-      h.providerState = "COMPLETED";
-      const receipt = await tirzepatideLpPayment.status({ ...auth, paymentToken: result.paymentToken });
+      const receipt = await tirzepatideLpPayment.capture({ ...auth, paypalOrderId: result.paypalOrderId, paymentToken: result.paymentToken, netvalvePaymentToken: ORDER_UUID });
       expect(receipt).toMatchObject({ status: "COMPLETED", mode: "sandbox", is_test: true });
       expect(current().outbox).toBeUndefined(); expect(current().verifiedPayment?.is_test).toBe(true);
     }
     expect(onVerified).not.toHaveBeenCalled();
-    expect(h.provider.mock.calls.every(([url]) => String(url).startsWith("https://api-m.sandbox.paypal.com/"))).toBe(true);
+    expect(h.provider).not.toHaveBeenCalled(); expect(h.config).not.toHaveBeenCalled();
+    expect(h.netvalveProvider.mock.calls.every(([url]) => String(url).startsWith("https://payment-api.uat.sandbox-netvalve.com/"))).toBe(true);
   });
 
-  it("prepares the live paid outbox from verified server payment/clock only without exposing clinical/card/capability receipt metadata", async () => {
+  it("preserves historical PayPal live paid outbox from verified server payment/clock without exposing clinical/card/capability receipt metadata", async () => {
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
-    const result = await createTirzepatideOrder({ checkout_uuid: UUID, phase1: phase1(), demo_mode: false }, ORIGIN);
+    // Historical fixture setup is explicit: new runtime orders are never sent to PayPal.
+    const result = await h.legacy!.create({ checkout_uuid: UUID, phase1: phase1(), demo_mode: false });
     h.providerState = "COMPLETED";
     const receipt = await tirzepatideLpPayment.status({ ...auth, paymentToken: result.paymentToken });
     expect(receipt.status).toBe("COMPLETED");

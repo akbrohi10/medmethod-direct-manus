@@ -68,6 +68,8 @@ export type TirzepatidePaymentReference = {
   order_id: string; capture_id: string; amount_cents: number; shipping_fee_cents: number;
   currency: "USD"; environment: "sandbox" | "live"; paid_at: string;
   capture_status: "COMPLETED"; is_test: boolean;
+  /** Trusted server-stored provider identity; absent on historical PayPal records. */
+  payment_processor?: "paypal" | "netvalve";
   shipping?: {pharmacy_route: "HoustonRx" | "Promise" | "West Egg"; shipping_service: string; shipments_in_plan: number; vials_per_shipment: number};
 };
 export function tirzepatidePaidPayload(p: TirzepatidePhase1, orderId: string, payment: TirzepatidePaymentReference, submittedAt: string) {
@@ -78,7 +80,9 @@ export function tirzepatidePaidPayload(p: TirzepatidePhase1, orderId: string, pa
     || payment.currency !== "USD" || !Number.isSafeInteger(payment.shipping_fee_cents) || payment.shipping_fee_cents < 0
     || !Number.isSafeInteger(payment.amount_cents) || payment.amount_cents !== medicationCents + payment.shipping_fee_cents
     || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)
-    || !/^[A-Z0-9]{6,64}$/.test(payment.order_id) || !/^[A-Z0-9]{6,64}$/.test(payment.capture_id)
+    || (payment.payment_processor !== undefined && !["paypal", "netvalve"].includes(payment.payment_processor))
+    || !/^[A-Z0-9]{6,64}$/.test(payment.order_id)
+    || !(payment.payment_processor === "netvalve" ? /^[1-9][0-9]{0,19}$/ : /^[A-Z0-9]{6,64}$/).test(payment.capture_id)
     || !Number.isFinite(Date.parse(payment.paid_at)) || !Number.isFinite(Date.parse(submittedAt))) {
     throw new Error("A verified live payment is required.");
   }
@@ -103,7 +107,9 @@ function paidFields(p: TirzepatidePhase1, orderId: string, payment: TirzepatideP
     medication_choice: p.medication_choice === "Not Sure" ? "Not sure" : p.medication_choice,
     plan: p.plan === "monthly" ? "Monthly" : "3-Month", amount_paid: (payment.amount_cents / 100).toFixed(2),
     shipping_fee: (payment.shipping_fee_cents / 100).toFixed(2), currency: payment.currency,
-    payment_processor: "paypal", payment_transaction_id: payment.capture_id, paid_at: payment.paid_at,
+    payment_processor: payment.payment_processor === "netvalve" ? "corepay" : "paypal",
+    ...(payment.payment_processor === "netvalve" ? {payment_gateway: "netvalve"} : {}),
+    payment_transaction_id: payment.capture_id, paid_at: payment.paid_at,
     ...(payment.shipping ? {pharmacy_route: payment.shipping.pharmacy_route, shipping_service: payment.shipping.shipping_service,
       shipments_in_plan: payment.shipping.shipments_in_plan, vials_per_shipment: payment.shipping.vials_per_shipment,
       cerbo_task_description: `Route: ${payment.shipping.pharmacy_route} · Shipping $${(payment.shipping_fee_cents / 100).toFixed(2)}`} : {}),

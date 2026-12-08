@@ -194,7 +194,7 @@ export async function generateTirzepatideDocuments(
       `Medication interest: ${paid.medication_choice}`,
       `Plan: ${paid.plan} - Tirzepatide (${p.plan === "monthly" ? "1-Month" : "3-Month"} Supply)`,
       `${isAdminTest ? "Sample amount (not paid)" : "Amount paid"}: USD ${paid.amount_paid}; shipping fee: USD ${paid.shipping_fee}`,
-      `Payment processor: paypal; transaction ID: ${input.payment.capture_id}; provider order ID: ${input.payment.order_id}`,
+      `Payment processor: ${paid.payment_processor}${input.payment.payment_processor === "netvalve" ? " (NetValve gateway)" : ""}; transaction ID: ${input.payment.capture_id}; provider order ID: ${input.payment.order_id}`,
       `Payment status: ${input.payment.capture_status}; environment: ${input.payment.environment}; test: ${input.payment.is_test}`,
       `${isAdminTest ? "Sample payment timestamp (not verified)" : "Paid at (server-verified)"}: ${input.payment.paid_at}`,
       `Submitted at (server): ${input.submitted_at}`,

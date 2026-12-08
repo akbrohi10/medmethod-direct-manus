@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { publicProcedure, router, superAdminOrAdminProcedure } from "../_core/trpc";
-import { getIntakeTextPaymentConfig } from "../intakeTextPaymentService";
+import { getTirzepatideLpNetvalveConfig, initializeTirzepatideLpNetvalveFields } from "../tirzepatideLpNetvalve";
 import { getTirzepatideShippingConfig, updateTirzepatideShippingConfig } from "../tirzepatideLpConfiguration";
 import { patientQuote, Glp1ShippingUnservedError } from "../tirzepatideLpShipping";
 import { TirzepatideLpPaymentError, type TirzepatideLpCaptureInput } from "../tirzepatideLpPayment";
@@ -18,10 +18,12 @@ import { validateTirzepatidePhase1 } from "../tirzepatideLpModel";
 import { tirzepatideMedicalSchema } from "../tirzepatideLpMedical";
 
 const auth = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
+const captureAuth = auth.extend({netvalvePaymentToken: z.string().uuid().optional()}).strict();
 const capability = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const simulation = createTirzepatideDemoSimulation({store: tirzepatideLpStore});
 const denied = () => new TRPCError({code: "FORBIDDEN", message: "This demo link is unavailable or expired. Request a new link from an administrator."});
 const hotjarSimulationRoutes = new Set(["hotjarTestInfo", "demoInfo", "demoCheckout", "demoComplete", "quote"]);
+const providerRoutes = new Set(["config", "netvalveFields", "createOrder", "capture", "status", "retryDeclined", "complete", "restore", "resume"]);
 const patient = publicProcedure.use(async ({ctx, next, path}) => {
   ctx.res.setHeader("Cache-Control", "no-store, private"); ctx.res.setHeader("Referrer-Policy", "no-referrer");
   try { tirzepatideLpOrigin(ctx.req); } catch { throw new TRPCError({code: "FORBIDDEN", message: "Checkout origin is unavailable."}); }
@@ -30,6 +32,7 @@ const patient = publicProcedure.use(async ({ctx, next, path}) => {
   try { tirzDemo = validateTirzepatideDemoHeader(ctx.req); } catch { throw denied(); }
   const tirzOpenDemo = !tirzDemo && isTirzepatideOpenDemoHeader(ctx.req);
   if (tirzHotjarTest && (!tirzDemo || tirzOpenDemo || !hotjarSimulationRoutes.has(path.split(".").at(-1)!))) throw denied();
+  if ((tirzDemo || tirzOpenDemo || tirzHotjarTest) && providerRoutes.has(path.split(".").at(-1)!)) throw denied();
   const tirzDemoKeragon = !tirzHotjarTest && !!tirzDemo && ctx.req.headers[TIRZEPATIDE_LP_KERAGON_HEADER] === "1";
   return next({ctx: {...ctx, tirzDemo, tirzOpenDemo, tirzHotjarTest, tirzDemoKeragon}});
 });
@@ -43,7 +46,7 @@ async function safe<T>(work: () => Promise<T>): Promise<T> {
     throw new TRPCError({code: "BAD_REQUEST", message: e instanceof TirzepatideLpPaymentError ? e.message : "This request could not be completed. Please check your information or contact the Care Team; do not make another payment."});
   }
 }
-/** Synthetic records can never be passed to the actual PayPal service, even without a demo header. */
+/** Synthetic records can never be passed to either processor, even without a demo header. */
 async function guardProviderOrder(value: TirzepatideLpCaptureInput, demo: boolean) {
   await tirzepatideLpStore.withRecord(value.clientCheckoutUUID, async locked => {
     const record = await locked.read();
@@ -112,12 +115,16 @@ export const tirzepatideLpRouter = router({
   config: patient.input(z.object({demo_mode: z.boolean()}).strict()).query(({input, ctx}) => {
     if (input.demo_mode && !ctx.tirzDemo) throw denied();
     return safe(async () => {
-      const demo = !!ctx.tirzDemo;
-      const config = await getIntakeTextPaymentConfig(demo ? {demo_mode: true} : undefined);
-      if (!config.clientId || !config.clientSecret || !tirzepatideLpStore.isConfigured() || (demo && config.mode !== "sandbox")) throw new Error();
-      return {clientId: config.clientId, mode: config.mode};
+      if (!tirzepatideLpStore.isConfigured()) throw new Error();
+      const config = await getTirzepatideLpNetvalveConfig();
+      if (config.mode !== "sandbox") throw new Error();
+      return {provider: "netvalve" as const, mode: "sandbox" as const};
     });
   }),
+  netvalveFields: patient.query(() => safe(async () => {
+    if (!tirzepatideLpStore.isConfigured()) throw new Error();
+    return initializeTirzepatideLpNetvalveFields();
+  })),
   quote: patient.input(z.object({state: z.string().trim().min(1).max(50), plan: z.enum(["monthly", "quarter"])}).strict()).query(({input}) => safe(async () => {
     try { return {served: true, ...patientQuote({...input, config: await getTirzepatideShippingConfig()})}; }
     catch (e) { if (!(e instanceof Glp1ShippingUnservedError)) throw e;
@@ -129,16 +136,16 @@ export const tirzepatideLpRouter = router({
       if (input.demo_mode && !ctx.tirzDemo) throw denied();
       return safe(() => createTirzepatideOrder({...input, demo_mode: !!ctx.tirzDemo}, tirzepatideLpOrigin(ctx.req)));
     }),
-  capture: patient.input(auth).mutation(({input, ctx}) => safe(async () => {
+  capture: patient.input(captureAuth).mutation(({input, ctx}) => safe(async () => {
     await guardProviderOrder(input, !!ctx.tirzDemo);
     const receipt = await tirzepatideLpPayment.capture(input);
-    if (receipt.status === "COMPLETED" && !ctx.tirzDemo) kickTirzepatideDelivery(input.clientCheckoutUUID);
+    if (receipt.status === "COMPLETED" && receipt.mode === "live" && !receipt.is_test && !ctx.tirzDemo) kickTirzepatideDelivery(input.clientCheckoutUUID);
     return receipt;
   })),
   status: patient.input(auth).mutation(({input, ctx}) => safe(async () => {
     await guardProviderOrder(input, !!ctx.tirzDemo);
     const receipt = await tirzepatideLpPayment.status(input);
-    if (receipt.status === "COMPLETED" && !ctx.tirzDemo) kickTirzepatideDelivery(input.clientCheckoutUUID);
+    if (receipt.status === "COMPLETED" && receipt.mode === "live" && !receipt.is_test && !ctx.tirzDemo) kickTirzepatideDelivery(input.clientCheckoutUUID);
     return receipt;
   })),
   retryDeclined: patient.input(auth).mutation(({input, ctx}) => safe(async () => { await guardProviderOrder(input, !!ctx.tirzDemo); return retryTirzepatideDeclined(input); })),

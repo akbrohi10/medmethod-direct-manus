@@ -4,10 +4,11 @@ import { resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { beforeTirzepatideLpPhase1Graphics } from "./fixtures/tirzepatideLpPhase1GraphicsDelta";
+import { beforeTirzepatideLpNetvalve } from "./fixtures/tirzepatideLpNetvalveDelta";
 
 // Inspect scripts / small target fragments only: the page contains large embedded images.
 const publicDir = resolve(import.meta.dirname, "../client/public");
-const html = readFileSync(resolve(publicDir, "tirzepatide-lp.html"), "utf8");
+const html = beforeTirzepatideLpNetvalve(readFileSync(resolve(publicDir, "tirzepatide-lp.html"), "utf8"));
 const graphics = readFileSync(resolve(publicDir, "assets/tirzepatide-lp-phase1-graphics.js"), "utf8");
 const css = readFileSync(resolve(publicDir, "assets/tirzepatide-lp-phase1-graphics.css"), "utf8");
 const baseline = beforeTirzepatideLpPhase1Graphics(html);

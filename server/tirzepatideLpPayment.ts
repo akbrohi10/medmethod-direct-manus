@@ -27,12 +27,13 @@ export type TirzepatideLpShippingReference = {
   shipping_service: string; shipments_in_plan: number; vials_per_shipment: number; config_updated_at: string;
 };
 export type TirzepatideLpVerifiedPayment = {
-  provider: "paypal"; status: "COMPLETED"; internalOrderUUID: string;
+  provider: "paypal" | "netvalve"; status: "COMPLETED"; internalOrderUUID: string;
   paypalOrderId: string; captureId: string; currency: "USD";
   amount: string; shipping_fee: string; mode: TirzepatideLpMode; is_test: boolean; verifiedAt: number;
   shipping?: TirzepatideLpShippingReference;
 };
 export type TirzepatideLpReceipt = {
+  provider?: "paypal" | "netvalve";
   internalOrderUUID: string; paypalOrderId: string; captureId: string | null;
   amount: string; shipping_fee: string; mode: TirzepatideLpMode; is_test: boolean;
   /** Payment status only; never a fulfillment/clinical confirmation. */
@@ -53,6 +54,10 @@ export type TirzepatideLpPaymentRecord<T extends TirzepatideLpSnapshot = Tirzepa
   readonly internalOrderUUID: string;
   readonly clientCheckoutUUID: string;
   readonly fingerprint: string;
+  /** Missing on pre-migration records means PayPal. Never infer from global settings. */
+  readonly provider?: "paypal" | "netvalve";
+  /** Native NetValve transaction reference, persisted before reconciliation. */
+  netvalveTransactionId?: string;
   readonly paymentToken: string;
   readonly snapshot: T;
   readonly plan: TirzepatideLpPlan;
@@ -111,6 +116,8 @@ export type TirzepatideLpPaymentDependencies<T extends TirzepatideLpSnapshot> = 
 };
 export type TirzepatideLpCaptureInput = {
   clientCheckoutUUID: string; paymentToken: string; paypalOrderId: string;
+  /** Ephemeral token from NetValve's secure fields; never a raw card value. */
+  netvalvePaymentToken?: string;
 };
 export type TirzepatideLpCreateResult = {
   internalOrderUUID: string; paypalOrderId: string; paymentToken: string;

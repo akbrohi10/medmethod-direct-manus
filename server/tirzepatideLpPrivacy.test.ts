@@ -51,7 +51,7 @@ function directives(policy = normalPolicy): Map<string, string[]> {
 }
 
 // A focused source matcher for the policy's explicit HTTPS hosts, data: and
-// 'self'. This is not a substitute for real browser PayPal initialization QA.
+// 'self'. This is not a substitute for real browser NetValve initialization QA.
 function permits(directive: string, target: string, policy = normalPolicy): boolean {
   const parsed = directives(policy);
   const sources = parsed.get(directive) ?? parsed.get("default-src") ?? [];
@@ -106,7 +106,8 @@ describe("standalone Tirzepatide LP privacy integration", () => {
     expect(directives(policy).get("connect-src")).toEqual(["'self'"]);
     expect(directives(policy).get("frame-src")).toEqual(["'none'"]);
     expect(permits("script-src", "https://www.paypal.com/sdk/js", policy)).toBe(false);
-    expect(policy).not.toMatch(/paypal|report-uri|report-to/i);
+    expect(permits("script-src", "https://tokenfield.uat.sandbox-netvalve.com/sdk/index.js", policy)).toBe(false);
+    expect(policy).not.toMatch(/paypal|netvalve|report-uri|report-to/i);
     expect(h.raw.sendFile).toHaveBeenCalledOnce();
     expect(JSON.stringify([...h.headers])).not.toContain(query.demo ?? "no-token-present");
   });
@@ -139,25 +140,30 @@ describe("normal LP CSP resource allowlist", () => {
     }
   });
 
-  it.each(["paypal.com", "www.paypal.com", "www.sandbox.paypal.com", "paypalobjects.com", "www.paypalobjects.com", "c.paypalobjects.com"])(
-    "permits existing PayPal SDK/card-field resources on %s", host => {
+  it("permits only the verified Sandbox SDK and secure-field origin", () => {
+    for (const directive of ["script-src", "connect-src", "frame-src"]) {
+      expect(permits(directive, "https://tokenfield.uat.sandbox-netvalve.com/sdk/index.js")).toBe(true);
+      expect(directives().get(directive)?.filter(value => value.startsWith("https://"))).toEqual([
+        "https://tokenfield.uat.sandbox-netvalve.com",
+      ]);
+    }
+    expect(directives().get("form-action")).toEqual(["'self'"]);
+    expect(directives().get("img-src")).toEqual(["'self'", "data:"]);
+  });
+
+  it.each(["paypal.com", "www.paypal.com", "www.sandbox.paypal.com", "paypalobjects.com", "www.paypalobjects.com", "c.paypalobjects.com", "api.netvalve.com", "payment-api.uat.sandbox-netvalve.com", "tokenfield.netvalve.com", "other.sandbox-netvalve.com"])(
+    "does not authorize browser payment traffic to %s", host => {
       for (const directive of ["script-src", "connect-src", "img-src", "frame-src", "form-action"]) {
-        expect(permits(directive, `https://${host}/resource`)).toBe(true);
+        expect(permits(directive, `https://${host}/resource`)).toBe(false);
       }
     },
   );
 
-  it("keeps both PayPal apex and wildcard origins explicit, and permits the actual SDK URL", () => {
-    for (const directive of ["script-src", "connect-src", "frame-src"]) {
-      expect(directives().get(directive)).toEqual(expect.arrayContaining([
-        "https://paypal.com", "https://*.paypal.com", "https://paypalobjects.com", "https://*.paypalobjects.com",
-      ]));
+  it("denies lookalike or insecure Sandbox origins", () => {
+    for (const host of ["tokenfield.uat.sandbox-netvalve.com.evil.example", "evil-tokenfield.uat.sandbox-netvalve.com"]) {
+      expect(permits("script-src", `https://${host}/sdk/index.js`)).toBe(false);
     }
-    const transport = readFileSync(new URL("../client/tirzepatide-lp-transport.ts", import.meta.url), "utf8");
-    const sdkUrl = transport.match(/const SDK_URL = "([^"]+)";/)?.[1];
-    expect(sdkUrl).toBe("https://www.paypal.com/sdk/js");
-    expect(permits("script-src", sdkUrl!)).toBe(true);
-    expect(permits("frame-src", "https://www.paypal.com/card-fields")).toBe(true);
+    expect(permits("script-src", "http://tokenfield.uat.sandbox-netvalve.com/sdk/index.js")).toBe(false);
   });
 
   it("denies external tracker/recording scripts, connections, pixels and frames by default", () => {
@@ -169,6 +175,7 @@ describe("normal LP CSP resource allowlist", () => {
       "www.googletagmanager.com", "www.googleadservices.com", "stats.g.doubleclick.net",
       "cdn.segment.com", "api.mixpanel.com", "cdn.amplitude.com", "www.clarity.ms",
       "services.leadconnectorhq.com", "sprucehealth.com", "hooks.keragon.com", "unlisted-tracker.example",
+      "sentry.io", "o4510495069896704.ingest.us.sentry.io", "browser.sentry-cdn.com",
     ];
     for (const host of trackers) {
       for (const directive of ["script-src", "connect-src", "img-src", "frame-src", "form-action", "media-src"]) {

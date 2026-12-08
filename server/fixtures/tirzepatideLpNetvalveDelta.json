@@ -1,0 +1,42 @@
+{
+  "beforeSHA256": "86eca4082a9b8a1ed2ce564d3b5c32fe8554d66f89396c64c125b8098e0acba0",
+  "afterSHA256": "19b81414607b155b5079d275d846833ff45606f69fc460eac4c2ef969ac7a817",
+  "patches": [
+    {
+      "before": "    <script src=\"/assets/tirzepatide-lp-transport.js?v=2ef2913e\"></script>\n",
+      "after": "    <script src=\"/assets/tirzepatide-lp-transport.js?v=c6f9ccec\"></script>\n"
+    },
+    {
+      "before": "            $(\"demoCheckoutNote\").textContent = \"Simulated checkout — no PayPal transaction or charge. Dummy card display only.\";\n",
+      "after": "            $(\"demoCheckoutNote\").textContent = \"Simulated checkout — no payment transaction or charge. Dummy card display only.\";\n"
+    },
+    {
+      "before": "            $(\"demoCheckoutNote\").textContent = \"PayPal sandbox checkout — test payment only; no real charge. Secure card fields cannot be prefilled.\";\n",
+      "after": "            $(\"demoCheckoutNote\").textContent = \"Sandbox checkout — test payment only; no real charge. Secure card fields cannot be prefilled.\";\n"
+    },
+    {
+      "before": "          \"v-checkout\": \"Secure payment · Card details are handled only by PayPal.\",\n",
+      "after": "          \"v-checkout\": \"Corepay / NetValve Sandbox · Secure card fields. No real charge.\",\n"
+    },
+    {
+      "before": "          if (demoEnabled && demoInfo.checkout === \"simulated\" && id === \"v-checkout\") return \"Simulated checkout — no PayPal transaction or charge. Dummy card display only.\";\n",
+      "after": "          if (demoEnabled && demoInfo.checkout === \"simulated\" && id === \"v-checkout\") return \"Simulated checkout — no payment transaction or charge. Dummy card display only.\";\n"
+    },
+    {
+      "before": "              <div class=\"fn-field\" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>Expiry (MM/YY)</label><div class=\"securecontainer\" id=\"cardExp\" aria-label=\"Secure card expiry\" data-hj-suppress data-cs-mask></div></div>\n",
+      "after": "              <div class=\"fn-field\" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>Expiry (MM/YYYY)</label><div class=\"securecontainer\" id=\"cardExp\" aria-label=\"Secure card expiry\" data-hj-suppress data-cs-mask></div></div>\n"
+    },
+    {
+      "before": "        function defaultNote(id) {\n",
+      "after": "        function netvalveSandboxReceipt() {\n          var receipt = api && api.getReceipt();\n          return !demoEnabled && receipt && receipt.status === \"COMPLETED\" && receipt.provider === \"netvalve\" && receipt.mode === \"sandbox\" && receipt.is_test === true;\n        }\n        function defaultNote(id) {\n"
+    },
+    {
+      "before": "          if (FOOT_NOTES[id]) return FOOT_NOTES[id];\n",
+      "after": "          if (netvalveSandboxReceipt() && (P2.indexOf(id) > -1 || id === \"v-confirm\")) return \"SANDBOX TEST — no real charge, clinical submission or patient messages.\";\n          if (FOOT_NOTES[id]) return FOOT_NOTES[id];\n"
+    },
+    {
+      "before": "          if (id === \"p2-intro\") fillCarryover();\n",
+      "after": "          if (id === \"p2-intro\") { fillCarryover(); if (netvalveSandboxReceipt()) { $(\"p2PaymentStatus\").textContent = \"Sandbox payment verified — no real charge\"; $(\"p2PaymentStatus\").parentElement.nextElementSibling.textContent = \"Test medical file only — not sent for clinical review.\"; } }\n"
+    }
+  ]
+}

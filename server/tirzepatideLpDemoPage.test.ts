@@ -261,7 +261,7 @@ describe("tirzepatide LP secret-gated HTML demo", () => {
       expect(h.$(id).textContent).toBe(value); expect(h.$(id).querySelectorAll("input")).toHaveLength(0);
       expect(h.$(id).getAttribute("aria-label")).toContain("display only");
     }
-    expect(h.$("demoCheckoutNote").textContent).toBe("Simulated checkout — no PayPal transaction or charge. Dummy card display only.");
+    expect(h.$("demoCheckoutNote").textContent).toBe("Simulated checkout — no payment transaction or charge. Dummy card display only.");
     expect(h.$("fnFootNote").textContent).not.toContain("handled only by PayPal");
     await h.next();
     expect(JSON.stringify(h.api.submit.mock.calls)).not.toContain("4012");

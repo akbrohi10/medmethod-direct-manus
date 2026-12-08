@@ -3,6 +3,7 @@ import superjson from "superjson";
 import type { AppRouter } from "../server/routers";
 import { createTirzepatideLpDemoTransport } from "./tirzepatide-lp-demo-transport";
 import { createTirzepatideDemoSimulationTransport, type TirzepatideDemoSimulationRpc } from "./tirzepatide-lp-demo-simulation";
+import { createTirzepatideLpNetvalveTransport, type TirzepatideLpNetvalveRpc } from "./tirzepatide-lp-netvalve";
 import {
   validateTirzepatidePhase1,
   type TirzepatidePhase1,
@@ -737,8 +738,6 @@ const client = createTRPCProxyClient<AppRouter>({
     }),
   ],
 });
-const payment = (client as unknown as { tirzepatideLp: TirzepatideLpRpc })
-  .tirzepatideLp;
 if (typeof window !== "undefined") {
   Object.defineProperty(window, "MmdTirzepatideLpGetHotjarTestInfo", {
     value: () => hotjarTestEntry.requested && hotjarTestEntry.token && demoEntry.token && demoEntry.token !== "open"
@@ -749,8 +748,11 @@ if (typeof window !== "undefined") {
     value: createTirzepatideLpDemoTransport({
       requested: demoEntry.requested,
       rpcDemoInfo: () => client.tirzepatideLp.demoInfo.query(),
-      createNormal: () => createTirzepatideLpTransport({rpc: payment, browser: window, demoMode: false}),
-      createSandbox: () => createTirzepatideLpTransport({rpc: payment, browser: window, demoMode: true}),
+      createNormal: () => createTirzepatideLpNetvalveTransport({
+        rpc: client.tirzepatideLp as unknown as TirzepatideLpNetvalveRpc, browser: window,
+      }),
+      // The demo is simulated. A stale real-provider demo authorization fails closed.
+      createSandbox: () => { throw failure(TIRZEPATIDE_LP_CARD_UNAVAILABLE_MESSAGE); },
       createSimulated: () => createTirzepatideDemoSimulationTransport({
         rpc: client.tirzepatideLp as unknown as TirzepatideDemoSimulationRpc,
         randomUUID: () => window.crypto.randomUUID(),

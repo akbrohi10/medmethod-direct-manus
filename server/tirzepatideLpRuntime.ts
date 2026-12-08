@@ -1,7 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { createTirzepatideLpStore } from "./tirzepatideLpStore";
-import { createTirzepatideLpPaymentService, TirzepatideLpPaymentError, type TirzepatideLpCaptureInput } from "./tirzepatideLpPayment";
+import { createTirzepatideLpPaymentService, TirzepatideLpPaymentError, type TirzepatideLpCaptureInput, type TirzepatideLpPaymentDependencies, type TirzepatideLpPaymentService } from "./tirzepatideLpPayment";
+import { createTirzepatideLpNetvalvePaymentService } from "./tirzepatideLpNetvalve";
 import { validateTirzepatidePhase1, tirzepatidePaidPayload } from "./tirzepatideLpModel";
 import { getTirzepatideShippingConfig } from "./tirzepatideLpConfiguration";
 import { quoteTirzepatideLpShipping } from "./tirzepatideLpShipping";
@@ -23,7 +24,7 @@ export function tirzepatideLpOrigin(req: {headers: {origin?: string; host?: stri
 const envelope = z.object({checkout_uuid: z.string().uuid(), phase1: z.unknown(), demo_mode: z.boolean().default(false)}).strict();
 export const tirzepatideLpStore = createTirzepatideLpStore<TirzepatideLpOrderRecord>();
 const cents = (value: string) => { if (!/^\d+\.\d{2}$/.test(value)) throw new Error("Payment amount is unavailable."); const [a,b] = value.split("."); return Number(a)*100+Number(b); };
-export const tirzepatideLpPayment = createTirzepatideLpPaymentService({
+const paymentDependencies = {
   store: tirzepatideLpStore,
   validate: async raw => {
     const input = envelope.parse(raw);
@@ -39,11 +40,60 @@ export const tirzepatideLpPayment = createTirzepatideLpPaymentService({
   onVerified: event => tirzepatidePaidPayload(event.snapshot, event.eventId, {
     order_id: event.payment.paypalOrderId, capture_id: event.payment.captureId,
     amount_cents: cents(event.payment.amount), shipping_fee_cents: cents(event.payment.shipping_fee), currency: event.payment.currency,
+    payment_processor: event.payment.provider,
     environment: event.payment.mode, capture_status: event.payment.status, is_test: event.payment.is_test,
     paid_at: new Date(event.payment.verifiedAt).toISOString(), shipping: event.payment.shipping,
   }, new Date(event.payment.verifiedAt).toISOString()),
   log: (event, metadata) => console.info(event, metadata),
-});
+} satisfies TirzepatideLpPaymentDependencies<ReturnType<typeof validateTirzepatidePhase1>>;
+// Both processors use the same validation, immutable shipping quote and safe logging.
+// Legacy PayPal is retained ONLY for records already present before this migration.
+const legacyPayment = createTirzepatideLpPaymentService(paymentDependencies);
+const netvalvePayment = createTirzepatideLpNetvalvePaymentService(paymentDependencies);
+const authSchema = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
+const captureSchema = authSchema.extend({netvalvePaymentToken: z.string().uuid().optional()}).strict();
+const providerOf = (record: TirzepatideLpOrderRecord) => record.provider ?? "paypal";
+function verifiedRecord(record: TirzepatideLpOrderRecord): boolean {
+  const payment = record.verifiedPayment;
+  return !!payment && !record.demoSimulation && payment.provider === providerOf(record)
+    && payment.internalOrderUUID === record.internalOrderUUID && payment.paypalOrderId === record.paypalOrderId
+    && payment.status === "COMPLETED" && payment.currency === "USD" && !!payment.captureId
+    && payment.mode === record.mode && payment.is_test === record.is_test
+    && cents(payment.amount) === record.totalCents && cents(payment.shipping_fee) === record.shippingCents;
+}
+async function paymentService(input: TirzepatideLpCaptureInput, capture: boolean) {
+  const parsed = (capture ? captureSchema : authSchema).safeParse(input);
+  if (!parsed.success) throw new TirzepatideLpPaymentError("invalid_token");
+  const provider = await tirzepatideLpStore.withRecord(input.clientCheckoutUUID.toLowerCase(), async locked => {
+    const record = await locked.read();
+    if (!record || !/^[A-Za-z0-9_-]{43}$/.test(record.paymentToken)
+      || !timingSafeEqual(Buffer.from(record.paymentToken), Buffer.from(input.paymentToken))) throw new TirzepatideLpPaymentError("invalid_token");
+    if (record.paypalOrderId !== input.paypalOrderId || record.demoSimulation
+      || (record.verifiedPayment && !verifiedRecord(record))) throw new TirzepatideLpPaymentError("payment_binding_rejected");
+    const provider = providerOf(record);
+    if (provider === "paypal" && input.netvalvePaymentToken !== undefined) throw new TirzepatideLpPaymentError("invalid_token");
+    if (provider !== "paypal" && provider !== "netvalve") throw new TirzepatideLpPaymentError("payment_binding_rejected");
+    return provider;
+  });
+  // Release the store lock before delegation: each processor acquires its own lock.
+  return provider === "netvalve" ? netvalvePayment : legacyPayment;
+}
+export const tirzepatideLpPayment: TirzepatideLpPaymentService = {
+  async create(raw) {
+    let input: Awaited<ReturnType<typeof paymentDependencies.validate>>;
+    try { input = await paymentDependencies.validate(raw); }
+    catch { throw new TirzepatideLpPaymentError("invalid_input"); }
+    const provider = await tirzepatideLpStore.withRecord(input.clientCheckoutUUID.toLowerCase(), async locked => {
+      const record = await locked.read();
+      if (record?.demoSimulation) throw new TirzepatideLpPaymentError("payment_binding_rejected");
+      return record ? providerOf(record) : "netvalve";
+    });
+    if (provider !== "paypal" && provider !== "netvalve") throw new TirzepatideLpPaymentError("payment_binding_rejected");
+    return (provider === "paypal" ? legacyPayment : netvalvePayment).create(raw);
+  },
+  async capture(input) { return (await paymentService(input, true)).capture(input); },
+  async status(input) { return (await paymentService(input, false)).status(input); },
+};
 
 export async function createTirzepatideOrder(input: unknown, origin: string) {
   const result = await tirzepatideLpPayment.create(input);
@@ -74,21 +124,23 @@ export async function retryTirzepatideDeclined(auth: TirzepatideLpCaptureInput) 
 }
 
 export async function restoreTirzepatidePayment(paymentToken: string) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(paymentToken)) throw new Error("Your saved file is unavailable.");
   const uuid = await tirzepatideLpStore.findByPaymentToken(paymentToken);
   if (!uuid) throw new Error("Your saved file is unavailable.");
   return tirzepatideLpStore.withRecord(uuid, async locked => {
     const record = await locked.read();
-    if (!record?.verifiedPayment || record.paymentToken !== paymentToken) throw new Error("Your saved file is unavailable.");
+    if (!record || !verifiedRecord(record) || record.paymentToken !== paymentToken) throw new Error("Your saved file is unavailable.");
     return {phase1: record.snapshot, auth: {clientCheckoutUUID: uuid, paymentToken, paypalOrderId: record.paypalOrderId!}, status: record.completedAt ? "completed" as const : "paid" as const};
   });
 }
 
 export async function resumeTirzepatideFile(token: string) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("This resume link is unavailable or has expired.");
   const uuid = await tirzepatideLpStore.findByResumeToken(token);
   if (!uuid) throw new Error("This resume link is unavailable or has expired.");
   return tirzepatideLpStore.withRecord(uuid, async locked => {
     const record = await locked.read();
-    if (!record?.verifiedPayment || record.completedAt || record.resumeConsumedAt || !record.resumeExpiresAt || record.resumeExpiresAt <= Date.now()
+    if (!record || !verifiedRecord(record) || record.completedAt || record.resumeConsumedAt || !record.resumeExpiresAt || record.resumeExpiresAt <= Date.now()
       || record.resumeTokenHash !== tirzepatideLpStore.hashCapability(token)) throw new Error("This resume link is unavailable or has expired.");
     record.resumeConsumedAt = Date.now(); record.resumeTokenHash = undefined; record.resumeToken = undefined;
     await locked.save(record);
@@ -100,6 +152,7 @@ export function tirzepatidePaymentReference(record: TirzepatideLpOrderRecord) {
   const payment = record.verifiedPayment;
   if (!payment) throw new Error("Payment is not confirmed.");
   return {order_id: payment.paypalOrderId, capture_id: payment.captureId, amount_cents: cents(payment.amount),
+    ...(record.provider ? {payment_processor: record.provider} : {}),
     shipping_fee_cents: cents(payment.shipping_fee), currency: payment.currency, environment: payment.mode,
     capture_status: payment.status, is_test: payment.is_test, paid_at: new Date(payment.verifiedAt).toISOString(), shipping: payment.shipping};
 }
@@ -108,16 +161,18 @@ export async function completeTirzepatideFile(auth: TirzepatideLpCaptureInput, r
   const receipt = await tirzepatideLpPayment.status(auth);
   if (receipt.status !== "COMPLETED") throw new Error("Please complete payment before submitting your medical file.");
   const {validateTirzepatideMedical} = await import("./tirzepatideLpMedical");
-  await tirzepatideLpStore.withRecord(auth.clientCheckoutUUID, async locked => {
+  const deliver = await tirzepatideLpStore.withRecord(auth.clientCheckoutUUID, async locked => {
     const record = await locked.read();
-    if (!record?.verifiedPayment || record.paymentToken !== auth.paymentToken || record.paypalOrderId !== auth.paypalOrderId) throw new Error("Your saved file is unavailable.");
-    if (record.completedAt) return;
+    if (!record || !verifiedRecord(record) || record.paymentToken !== auth.paymentToken || record.paypalOrderId !== auth.paypalOrderId) throw new Error("Your saved file is unavailable.");
+    const deliver = record.verifiedPayment!.mode === "live" && !record.verifiedPayment!.is_test && receipt.mode === "live" && !receipt.is_test;
+    if (record.completedAt) return deliver;
     record.medical = validateTirzepatideMedical(rawMedical, record.snapshot);
-    record.completedAt = Date.now(); record.nextSweepAt = Date.now();
+    record.completedAt = Date.now(); record.nextSweepAt = deliver ? Date.now() : Number.MAX_SAFE_INTEGER;
     record.resumeToken = undefined; record.resumeTokenHash = undefined; record.resumeConsumedAt ??= Date.now();
     await locked.save(record); // Durable medical/consent/signature data before patient confirmation.
+    return deliver;
   });
-  kickTirzepatideDelivery(auth.clientCheckoutUUID);
+  if (deliver) kickTirzepatideDelivery(auth.clientCheckoutUUID);
   return {status: "completed" as const};
 }
 
