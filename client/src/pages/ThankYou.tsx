@@ -4,9 +4,10 @@
    - Dotted timeline layout for next steps (no boxes)
    - Step 4: Create patient account
    ============================================================================= */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { installPhysicianScheduleListener } from "@/lib/metaScheduleBooking";
+import { homepagePayPalDemoConfirmationRequested } from "@shared/homepagePayPalDemo";
 import { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus } from "lucide-react";
 
 const BRAND_PINK = "#E8339E";
@@ -45,11 +46,15 @@ const STEPS = [
 ];
 
 export default function ThankYou() {
-  useEffect(() => installPhysicianScheduleListener(), []);
+  const [homepageDemo] = useState(() => typeof window !== "undefined" && homepagePayPalDemoConfirmationRequested(window));
+  useEffect(() => {
+    if (homepageDemo) return;
+    return installPhysicianScheduleListener();
+  }, [homepageDemo]);
   // Track the completed appointment-deposit handoff once per browser session.
   // This route is reached after the $50 payment, before the calendar choice.
   useEffect(() => {
-    if (thankYouConversionTracked) return;
+    if (homepageDemo || thankYouConversionTracked) return;
 
     try {
       if (window.sessionStorage.getItem(THANK_YOU_CONVERSION_STORAGE_KEY) === "1") return;
@@ -66,7 +71,7 @@ export default function ThankYou() {
     };
 
     w.dataLayer?.push({ event: "booking_complete" });
-  }, []);
+  }, [homepageDemo]);
 
   return (
     <>

@@ -814,7 +814,9 @@ export default function LpConsultationModal2({
   const handlePaymentComplete = async (piId?: string) => {
     if (isHomepageDemo) {
       setDemoPaid(true);
-      return; // No real booking calendar, GHL message or scheduled balance.
+      // The owner accepts the existing Live calendar; retain demo tracking exclusions.
+      window.location.assign("/thank-you?prefill=demo");
+      return; // No payment webhook, patient email or scheduled balance for Sandbox.
     }
     // Fire GHL payment webhook with all 14 required fields
     await submitPaymentWebhook(piId);

@@ -123,7 +123,7 @@ describe("actual modal success callback and automation guards", () => {
     const setDemoPaid = vi.fn(), submitPaymentWebhook = vi.fn(), assign = vi.fn();
     const js = ts.transpileModule(snippet, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
     await runInNewContext(js, { isHomepageDemo: demo, setDemoPaid, submitPaymentWebhook, window: { location: { assign } } });
-    if (demo) { expect(setDemoPaid).toHaveBeenCalledWith(true); expect(submitPaymentWebhook).not.toHaveBeenCalled(); expect(assign).not.toHaveBeenCalled(); }
+    if (demo) { expect(setDemoPaid).toHaveBeenCalledWith(true); expect(submitPaymentWebhook).not.toHaveBeenCalled(); expect(assign).toHaveBeenCalledOnce(); expect(assign).toHaveBeenCalledWith("/thank-you?prefill=demo"); }
     else { expect(setDemoPaid).not.toHaveBeenCalled(); expect(submitPaymentWebhook).toHaveBeenCalledWith("MOCK"); expect(assign).toHaveBeenCalledWith("/thank-you"); }
   });
   it("blocks demo lead/payment messages and GHL booking listener; hides referral/skip controls", () => {

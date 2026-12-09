@@ -1,5 +1,6 @@
 /** Test-only exact inverse of the homepage demo change; unknown mutations fail closed. */
 import { createHash } from "node:crypto";
+import { beforeHomepagePayPalDemoRedirect } from "./homepagePayPalDemoRedirectScope";
 const entries = {
   "client/index.html": {
     "beforeSHA": "552916020af9626a0a6cf433b111f479fffb74ea340353b7589dbbc446df3bb3",
@@ -457,6 +458,7 @@ export function beforeHomepagePayPalDemo(file: string, source: string): string {
   if (!entry) return source;
   const sha = (value: string) => createHash("sha256").update(value).digest("hex");
   if (sha(source) === entry.beforeSHA) return source;
+  source = beforeHomepagePayPalDemoRedirect(file, source);
   if (sha(source) !== entry.afterSHA) throw Error("Homepage PayPal demo source scope mismatch");
   for (const fragment of [...entry.fragments].reverse()) {
     if (source.slice(fragment.start, fragment.end) !== fragment.after) throw Error("Homepage PayPal demo fragment mismatch");

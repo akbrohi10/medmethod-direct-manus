@@ -1,13 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync as originalReadFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import vm from "node:vm";
 import { PHYSICIAN_CALENDAR_ID, installPhysicianScheduleListener, isPhysicianBookingComplete } from "../client/src/lib/metaScheduleBooking";
 import { metaLeadFrameHtml, metaLeadRequestExcluded } from "./metaLeadTracking";
 import { beforeMetaSchedule, metaScheduleHash } from "./fixtures/metaScheduleScope";
+import { beforeHomepagePayPalDemoRedirect } from "./fixtures/homepagePayPalDemoRedirectScope";
 
 const root = process.cwd();
+function readFileSync(file: string, encoding: "utf8"): string {
+  const path = file.replace(root + "/", "");
+  const source = originalReadFileSync(file, encoding);
+  return path === "client/src/pages/ThankYou.tsx" ? beforeHomepagePayPalDemoRedirect(path, source) : source;
+}
 const source = readFileSync(resolve(root, "client/public/meta-lead.js"), "utf8");
 const ORIGIN = "https://link.sendmeapro.com";
 const UUID = "00000000-0000-4000-8000-000000000001";

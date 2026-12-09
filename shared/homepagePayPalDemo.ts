@@ -15,3 +15,11 @@ export function homepagePayPalDemoRequested(browser: {
     new URLSearchParams(browser.location.search).getAll("prefill").includes("demo")
   );
 }
+
+/** Confirmation-only tracking exclusion; never selects payment credentials. */
+export function homepagePayPalDemoConfirmationRequested(browser: {
+  location: { pathname: string; search: string };
+}): boolean {
+  return browser.location.pathname === "/thank-you" &&
+    new URLSearchParams(browser.location.search).getAll("prefill").includes("demo");
+}
