@@ -36,6 +36,8 @@ interface PayPalPaymentFormProps {
   patientPhone: string;
   landingPage?: string;
   metaLeadExcluded?: boolean;
+  /** Dedicated homepage test: never select Live or save a future-charge method. */
+  homepageDemo?: boolean;
   /** Only the masterclass appointment deposit offers the Apple Pay saved-method flow. */
   enableApplePay?: boolean;
   consultationTotalAmountCents: number;
@@ -253,6 +255,7 @@ function CardFormInner({
 function PayPalCardFormWithProvider({
   orderId,
   paymentId,
+  homepageDemo,
   consultationTotalAmountCents,
   remainingAmountCents,
   referralCreditAmountCents,
@@ -262,6 +265,7 @@ function PayPalCardFormWithProvider({
 }: {
   orderId: string;
   paymentId: number;
+  homepageDemo: boolean;
   consultationTotalAmountCents: number;
   remainingAmountCents: number;
   referralCreditAmountCents: number;
@@ -273,7 +277,12 @@ function PayPalCardFormWithProvider({
 
   const captureOrder = trpc.paypal.captureOrder.useMutation({
     onSuccess: (result, variables) => {
-      if (result.success === true) armVerifiedPaymentLead("/thank-you", "paypal", variables.orderId, result.metaLeadLivePayment === true);
+      if (homepageDemo && (result.success !== true || result.homepageDemo !== true)) {
+        onError("Sandbox payment could not be verified. Do not make another payment.");
+        setSubmitting(false);
+        return;
+      }
+      if (!homepageDemo && result.success === true) armVerifiedPaymentLead("/thank-you", "paypal", variables.orderId, "metaLeadLivePayment" in result && result.metaLeadLivePayment === true);
       onComplete();
     },
     onError: (err) => {
@@ -287,7 +296,7 @@ function PayPalCardFormWithProvider({
       createOrder={() => Promise.resolve(orderId)}
       onApprove={({ orderID }) => {
         // PayPal has approved the card — confirm in our DB
-        captureOrder.mutate({ orderId: orderID, paymentId });
+        captureOrder.mutate({ orderId: orderID, paymentId, ...(homepageDemo ? { homepageDemo: true as const } : {}) });
       }}
       onError={(err) => {
         onError(`Payment failed: ${String(err)}`);
@@ -314,6 +323,7 @@ export default function PayPalPaymentForm({
   patientPhone,
   landingPage,
   metaLeadExcluded = true,
+  homepageDemo = false,
   enableApplePay = false,
   consultationTotalAmountCents,
   remainingAmountCents,
@@ -323,14 +333,14 @@ export default function PayPalPaymentForm({
   onError,
   onPaymentId,
 }: PayPalPaymentFormProps) {
-  const clientIdQuery = trpc.paypal.getPublicClientId.useQuery();
+  const clientIdQuery = trpc.paypal.getPublicClientId.useQuery(homepageDemo ? { homepageDemo: true } : undefined);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [paymentId, setPaymentId] = useState<number | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [applePayAvailable, setApplePayAvailable] = useState<boolean | null>(enableApplePay ? null : false);
   const [selectedMethod, setSelectedMethod] = useState<"apple_pay" | "card">(enableApplePay ? "apple_pay" : "card");
   const createdRef = useRef(false);
-  const applePayConfigured = enableApplePay && clientIdQuery.data?.applePayVaultWebhookConfigured === true;
+  const applePayConfigured = !homepageDemo && enableApplePay && clientIdQuery.data?.applePayVaultWebhookConfigured === true;
   const useCard = !applePayConfigured || selectedMethod === "card";
 
   const createOrderMutation = trpc.paypal.createOrder.useMutation();
@@ -339,13 +349,17 @@ export default function PayPalPaymentForm({
     if (!useCard) return;
     if (createdRef.current) return;
     if (!clientIdQuery.data?.clientId) return;
+    if (homepageDemo && (landingPage !== "/" || clientIdQuery.data.mode !== "sandbox")) {
+      setInitError("Sandbox checkout is unavailable. Live payment is disabled for this test.");
+      return;
+    }
     createdRef.current = true;
 
     createOrderMutation.mutate(
-      { patientName, patientEmail, patientPhone, landingPage },
+      { patientName, patientEmail, patientPhone, landingPage, ...(homepageDemo ? { homepageDemo: true as const } : {}) },
       {
         onSuccess: (data) => {
-          rememberPaymentLeadProvenance("paypal", data.orderId, { excluded: metaLeadExcluded });
+          rememberPaymentLeadProvenance("paypal", data.orderId, { excluded: homepageDemo || metaLeadExcluded });
           setOrderId(data.orderId);
           setPaymentId(data.paymentId);
           onPaymentId?.(data.paymentId);
@@ -390,7 +404,7 @@ export default function PayPalPaymentForm({
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center">
         <p className="text-sm font-semibold text-amber-700 mb-1">Payment not configured</p>
         <p className="text-xs text-amber-600">
-          PayPal has not been set up yet. Please contact the clinic to complete your booking.
+          {homepageDemo ? "PayPal Sandbox credentials are missing. Live payment is disabled for this test." : "PayPal has not been set up yet. Please contact the clinic to complete your booking."}
         </p>
       </div>
     );
@@ -416,7 +430,7 @@ export default function PayPalPaymentForm({
         clientId: clientIdQuery.data.clientId,
         components: applePayConfigured ? "card-fields,applepay" : "card-fields",
         intent: "capture",
-        vault: true,
+        vault: !homepageDemo,
         ...(mode === "sandbox" ? { currency: "USD", "buyer-country": "US" } : {}),
       }}
     >
@@ -438,6 +452,7 @@ export default function PayPalPaymentForm({
         <PayPalCardFormWithProvider
           orderId={orderId}
           paymentId={paymentId}
+          homepageDemo={homepageDemo}
           consultationTotalAmountCents={consultationTotalAmountCents}
           remainingAmountCents={remainingAmountCents}
           referralCreditAmountCents={referralCreditAmountCents}

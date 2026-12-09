@@ -27,6 +27,7 @@ import { publicProcedure, router, superAdminOrAdminProcedure } from "../_core/tr
 import { sendPaymentEmailSafely } from "../emailService";
 import { formatUsdFromCents, STANDARD_CONSULTATION_PRICING } from "../referralCredits";
 import { createWl2OneTimePaymentRecord, WL2_ONE_TIME_PAYMENT } from "../wl2OneTimePayment";
+import { HOMEPAGE_PAYPAL_DEMO_SOURCE, isHomepagePayPalDemoPayment } from "../../shared/homepagePayPalDemo";
 
 // ─── PayPal REST API helpers ──────────────────────────────────────────────────
 
@@ -95,11 +96,11 @@ export async function chargePayPalVault(
   mode: PayPalMode,
   vaultPaymentSource: PayPalVaultPaymentSource = "card",
 ): Promise<{ success: boolean; captureId?: string; error?: string }> {
-  const client = await getPayPalClient(mode);
-  if (!client) return { success: false, error: `PayPal ${mode} credentials not configured` };
-
   const payment = await getPaymentById(paymentId);
   if (!payment) return { success: false, error: "Payment record not found" };
+  if (isHomepagePayPalDemoPayment(payment)) return { success: false, error: "Homepage Sandbox tests cannot charge a future balance" };
+  const client = await getPayPalClient(mode);
+  if (!client) return { success: false, error: `PayPal ${mode} credentials not configured` };
   const remainingAmountUsd = formatUsdFromCents(payment.remainingAmount);
 
   // Create order using saved payment method (vault token)
@@ -262,16 +263,19 @@ export const paypalRouter = router({
    * Public: get the active client ID + vault intent for the current mode.
    * Used by the frontend PayPal SDK to initialize the button.
    */
-  getPublicClientId: publicProcedure.query(async () => {
+  getPublicClientId: publicProcedure
+    .input(z.object({ homepageDemo: z.literal(true).optional() }).strict().optional())
+    .query(async ({ input }) => {
+    const homepageDemo = input?.homepageDemo === true;
     const settings = await getPaypalSettings();
-    if (!settings) return { clientId: null, mode: "sandbox" as PayPalMode, activeProvider: "stripe" };
-    const mode = settings.mode ?? "sandbox";
-    const clientId =
+    if (!settings) return { clientId: null, mode: "sandbox" as PayPalMode, activeProvider: homepageDemo ? "paypal" : "stripe" };
+    const mode = homepageDemo ? "sandbox" : settings.mode ?? "sandbox";
+    const clientId = homepageDemo && !settings.sandboxClientSecret ? null :
       mode === "live" ? settings.liveClientId : settings.sandboxClientId;
     return {
       clientId: clientId ?? null,
       mode,
-      activeProvider: settings.activeProvider ?? "stripe",
+      activeProvider: homepageDemo ? "paypal" : settings.activeProvider ?? "stripe",
       applePayVaultWebhookConfigured: mode === "live"
         ? !!settings.liveWebhookId
         : !!settings.sandboxWebhookId,
@@ -289,13 +293,21 @@ export const paypalRouter = router({
         patientEmail: z.string().email(),
         patientPhone: z.string(),
         landingPage: z.string().optional(),
+        homepageDemo: z.literal(true).optional(),
       })
     )
     .mutation(async ({ input }) => {
+      const homepageDemo = input.homepageDemo === true;
+      if (homepageDemo && input.landingPage !== "/") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Sandbox override is only available for the homepage" });
+      }
+      if (!homepageDemo && input.landingPage === HOMEPAGE_PAYPAL_DEMO_SOURCE) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid homepage payment source" });
+      }
       const settings = await getPaypalSettings();
       if (!settings) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PayPal not configured" });
 
-      const mode = settings.mode ?? "sandbox";
+      const mode = homepageDemo ? "sandbox" : settings.mode ?? "sandbox";
       const client = await getPayPalClient(mode);
       if (!client) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `PayPal ${mode} credentials not configured` });
 
@@ -304,7 +316,7 @@ export const paypalRouter = router({
         patientName: input.patientName,
         patientEmail: input.patientEmail,
         patientPhone: input.patientPhone,
-        landingPage: input.landingPage ?? "",
+        landingPage: homepageDemo ? HOMEPAGE_PAYPAL_DEMO_SOURCE : input.landingPage ?? "",
         status: "pending",
         consultationTotalAmount: STANDARD_CONSULTATION_PRICING.consultationTotalAmount,
         depositAmount: STANDARD_CONSULTATION_PRICING.depositAmount,
@@ -337,16 +349,14 @@ export const paypalRouter = router({
           payment_source: {
             card: {
               attributes: {
-                vault: {
-                  store_in_vault: "ON_SUCCESS",
-                },
+                ...(!homepageDemo ? { vault: { store_in_vault: "ON_SUCCESS" } } : {}),
                 verification: {
                   method: "SCA_WHEN_REQUIRED",
                 },
               },
               experience_context: {
-                return_url: "https://medmethoddirect.com/thank-you",
-                cancel_url: "https://medmethoddirect.com",
+                return_url: homepageDemo ? "https://medmethoddirect.com/?prefill=demo" : "https://medmethoddirect.com/thank-you",
+                cancel_url: homepageDemo ? "https://medmethoddirect.com/?prefill=demo" : "https://medmethoddirect.com",
               },
             },
           },
@@ -372,13 +382,23 @@ export const paypalRouter = router({
       z.object({
         orderId: z.string(),
         paymentId: z.number(),
+        homepageDemo: z.literal(true).optional(),
       })
     )
     .mutation(async ({ input }) => {
+      const payment = await getPaymentById(input.paymentId);
+      if (!payment || payment.paymentProvider !== "paypal" || payment.paypalOrderId !== input.orderId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Payment order does not match the checkout record" });
+      }
+      const homepageDemo = isHomepagePayPalDemoPayment(payment);
+      if ((input.homepageDemo && !homepageDemo) || (homepageDemo && payment.paypalMode !== "sandbox")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Sandbox payment mode does not match the checkout record" });
+      }
+      if (homepageDemo && payment.status === "deposit_paid") return { success: true, captureId: null, hasVaultToken: false, homepageDemo: true };
       const settings = await getPaypalSettings();
       if (!settings) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PayPal not configured" });
 
-      const mode = settings.mode ?? "sandbox";
+      const mode = (payment.paypalMode ?? settings.mode ?? "sandbox") as PayPalMode;
       const client = await getPayPalClient(mode);
       if (!client) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PayPal credentials not configured" });
 
@@ -389,6 +409,7 @@ export const paypalRouter = router({
           headers: {
             Authorization: `Bearer ${client.token}`,
             "Content-Type": "application/json",
+            ...(homepageDemo ? { "PayPal-Request-Id": `homepage-sandbox-capture-${input.paymentId}`, Prefer: "return=representation" } : {}),
           },
         }
       );
@@ -422,12 +443,24 @@ export const paypalRouter = router({
           };
         };
         purchase_units?: Array<{
-          payments?: { captures?: Array<{ id: string; status: string }> };
+          custom_id?: string;
+          payments?: { captures?: Array<{ id: string; status: string; amount?: { currency_code: string; value: string } }> };
         }>;
       };
 
       if (capture.status !== "COMPLETED") {
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `PayPal capture status: ${capture.status}` });
+      }
+
+      if (homepageDemo) {
+        const units = capture.purchase_units;
+        const captures = units?.[0]?.payments?.captures;
+        const nativeCapture = captures?.[0];
+        if (capture.id !== input.orderId || units?.length !== 1 || units[0].custom_id !== String(payment.id) || captures?.length !== 1 || !nativeCapture?.id || nativeCapture.status !== "COMPLETED" || nativeCapture.amount?.currency_code !== "USD" || nativeCapture.amount.value !== formatUsdFromCents(payment.depositAmount)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Sandbox capture could not be verified for this deposit. Do not make another payment." });
+        }
+        await updatePayment(input.paymentId, { status: "deposit_paid" });
+        return { success: true, captureId: nativeCapture.id, hasVaultToken: false, homepageDemo: true };
       }
 
       // Log the full payment_source for debugging vault token extraction
@@ -706,6 +739,7 @@ export const paypalRouter = router({
       if (payment.paymentProvider !== "paypal") {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Payment is not a PayPal payment" });
       }
+      if (isHomepagePayPalDemoPayment(payment)) throw new TRPCError({ code: "BAD_REQUEST", message: "Homepage Sandbox tests cannot schedule appointments or future charges" });
       if (payment.status === "fully_paid") return { success: true, alreadyPaid: true };
       if (payment.scheduledChargePaymentCronTaskUid && !payment.scheduledChargePaymentCronTaskUid.startsWith("cancelled")) {
         return { success: true, alreadyScheduled: true };

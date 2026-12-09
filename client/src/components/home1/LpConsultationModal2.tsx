@@ -25,6 +25,8 @@ interface Props {
   landingPage?: string;
   /** Opens directly at checkout without removing the full reusable intake flow. */
   startAtPayment?: boolean;
+  /** Only the homepage can request the dedicated Sandbox payment test. */
+  homepageDemo?: boolean;
 }
 
 const SERVICE_OPTIONS = [
@@ -465,7 +467,10 @@ export default function LpConsultationModal2({
   onClose,
   landingPage = "/lp/hrt2",
   startAtPayment = false,
+  homepageDemo = false,
 }: Props) {
+  const isHomepageDemo = homepageDemo && landingPage === "/" && startAtPayment;
+  const [demoPaid, setDemoPaid] = useState(false);
   const [, navigate] = useLocation();
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [step, setStep] = useState(() => startAtPayment ? DIRECT_CONTACT_STEP_VALUE : 0);
@@ -486,12 +491,12 @@ export default function LpConsultationModal2({
   const [referralPricing, setReferralPricing] = useState<ReferralPricing>(STANDARD_CONSULTATION_PRICING);
   const [chargeScheduled, setChargeScheduled] = useState(false);
   // Fetch the active payment provider (stripe | paypal) — public endpoint, no auth needed
-  const activeProviderQuery = trpc.paypal.getPublicClientId.useQuery(undefined, {
+  const activeProviderQuery = trpc.paypal.getPublicClientId.useQuery(isHomepageDemo ? { homepageDemo: true } : undefined, {
     enabled: open,
   });
-  const activeProvider = activeProviderQuery.data?.activeProvider ?? "stripe";
+  const activeProvider = isHomepageDemo ? "paypal" : activeProviderQuery.data?.activeProvider ?? "stripe";
   const currentPaymentId = activeProvider === "paypal" ? paypalPaymentId : stripePaymentId;
-  const referralCodeEnabled = landingPage === "/";
+  const referralCodeEnabled = landingPage === "/" && !isHomepageDemo;
   const remainingBalanceLabel = dollarsFromCents(referralPricing.remainingAmount);
   const consultationTotalLabel = dollarsFromCents(referralPricing.consultationTotalAmount);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
@@ -633,10 +638,11 @@ export default function LpConsultationModal2({
       }
     };
 
+    if (isHomepageDemo) return;
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, stripePaymentId, chargeScheduled]);
+  }, [step, stripePaymentId, chargeScheduled, isHomepageDemo]);
 
   // Scroll modal body to top whenever step changes
   useLayoutEffect(() => {
@@ -806,6 +812,10 @@ export default function LpConsultationModal2({
   };
 
   const handlePaymentComplete = async (piId?: string) => {
+    if (isHomepageDemo) {
+      setDemoPaid(true);
+      return; // No real booking calendar, GHL message or scheduled balance.
+    }
     // Fire GHL payment webhook with all 14 required fields
     await submitPaymentWebhook(piId);
     // The confirmation screen contains a third-party GHL calendar. Use a full
@@ -816,6 +826,7 @@ export default function LpConsultationModal2({
 
   // First webhook: fires after lead capture
   const submitLeadWebhook = async () => {
+    if (isHomepageDemo) return;
     const payload = {
       services_selected: selectedServices.join(", ") || "",
       primary_goal: answers.goal || "",
@@ -856,6 +867,7 @@ export default function LpConsultationModal2({
   // Second webhook: fires after payment — posts to the dedicated payment webhook URL
   // Uses all 14 required fields so GHL can trigger the correct automation.
   const submitPaymentWebhook = async (paymentIntentId?: string | null) => {
+    if (isHomepageDemo) return;
     const firstName = leadData.firstName.trim() || answers.firstName || "";
     const lastName = ""; // LP form only collects first name
     const email = leadData.email.trim() || answers.email || "";
@@ -915,6 +927,7 @@ export default function LpConsultationModal2({
   };
 
   const handleClose = () => {
+    setDemoPaid(false);
     setStep(0);
     setAnswers({});
     setSelected(null);
@@ -936,7 +949,7 @@ export default function LpConsultationModal2({
   };
 
   const handleAttemptClose = () => {
-    if (isCalendarStep) { handleClose(); return; }
+    if (isCalendarStep || demoPaid) { handleClose(); return; }
     setShowExitConfirm(true);
   };
 
@@ -1335,8 +1348,16 @@ export default function LpConsultationModal2({
             </div>
           )}
 
+          {isHomepageDemo && demoPaid && (
+            <div data-homepage-sandbox-confirmed data-hj-suppress data-cs-mask className="px-6 py-10 text-center" role="status">
+              <h2 className="mb-3 text-2xl font-bold text-gray-900">Sandbox payment confirmed</h2>
+              <p className="mb-6 text-sm text-gray-600">Your PayPal Sandbox test payment succeeded. No real charge, appointment, patient message or future charge was created.</p>
+              <button type="button" onClick={handleClose} className="w-full rounded-xl py-3 font-semibold text-white" style={{ background: BRAND_GRADIENT }}>Close test</button>
+            </div>
+          )}
+
           {/* ── Step 8: Payment (deposit) ── */}
-          {isPaymentStep && (
+          {isPaymentStep && !demoPaid && (
             <div className="px-6 pt-8 pb-6">
               {startAtPayment ? (
                 <p
@@ -1368,6 +1389,9 @@ export default function LpConsultationModal2({
               <p className="text-sm text-gray-500 mb-6">
                 Your first visit is <strong>{consultationTotalLabel} total</strong>. The remaining <strong>{remainingBalanceLabel}</strong> is due on the day of your appointment. Cancel with 24 hours&apos; notice for a full refund.
               </p>
+              {isHomepageDemo && (
+                <p data-homepage-sandbox-notice className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">PayPal Sandbox — test cards only. No real charge or booking.</p>
+              )}
               {activeProvider === "paypal" ? (
                 <PayPalPaymentForm
                   patientName={leadData.firstName.trim() || answers.firstName || "Patient"}
@@ -1375,7 +1399,8 @@ export default function LpConsultationModal2({
                   patientPhone={leadData.phone || answers.phone}
                   landingPage={landingPage}
                   enableApplePay={landingPage === "/masterclass"}
-                  metaLeadExcluded={!startAtPayment}
+                  homepageDemo={isHomepageDemo}
+                  metaLeadExcluded={isHomepageDemo || !startAtPayment}
                   consultationTotalAmountCents={referralPricing.consultationTotalAmount}
                   remainingAmountCents={referralPricing.remainingAmount}
                   referralCreditAmountCents={referralPricing.referralCreditAmount}
@@ -1482,7 +1507,7 @@ export default function LpConsultationModal2({
         )}
 
         {/* Back button for payment step (no Next — PaymentForm has its own submit) */}
-        {isPaymentStep && (
+        {isPaymentStep && !demoPaid && (
           <div className="flex-shrink-0 px-6 pt-2 pb-4 bg-white border-t border-gray-50">
             <button
               onClick={handleBack}
@@ -1491,7 +1516,7 @@ export default function LpConsultationModal2({
               ← Back
             </button>
             {/* Dev-only skip button — hidden in production builds */}
-            {import.meta.env.DEV && (
+            {import.meta.env.DEV && !isHomepageDemo && (
               <button
                 onClick={() => {
                   navigate("/thank-you");

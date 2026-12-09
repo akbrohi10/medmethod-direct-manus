@@ -12,6 +12,7 @@ import { Helmet } from "react-helmet-async";
 import Footer from "@/components/home1/Footer";
 import MedicalTeam from "@/components/home1/MedicalTeam";
 import LpConsultationModal2 from "@/components/home1/LpConsultationModal2";
+import { homepagePayPalDemoRequested } from "@shared/homepagePayPalDemo";
 import {
   Accordion,
   AccordionItem,
@@ -170,6 +171,7 @@ const TREATMENTS = [
 // ─── Component ───────────────────────────────────────────────────────────────
 export default function HomeHrt3() {
   const [consultOpen, setConsultOpen] = useState(false);
+  const [homepageDemo] = useState(() => typeof window !== "undefined" && homepagePayPalDemoRequested(window));
   const carouselRef = useRef<HTMLDivElement>(null);
   // Show sticky mobile CTA only after user has scrolled past the hero button.
   const [showStickyCTA, setShowStickyCTA] = useState(false);
@@ -657,6 +659,7 @@ export default function HomeHrt3() {
         onClose={() => setConsultOpen(false)}
         landingPage="/"
         startAtPayment
+        homepageDemo={homepageDemo}
       />
 
       {/* ═══════════════ STICKY MOBILE CTA ═══════════════ */}

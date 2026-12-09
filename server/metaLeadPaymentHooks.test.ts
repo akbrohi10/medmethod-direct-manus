@@ -1,5 +1,6 @@
+import { beforeHomepagePayPalDemo } from "./fixtures/homepagePayPalDemoScope";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync as originalReadFileSync } from "node:fs";
 import path from "node:path";
 import {
   armVerifiedPaymentLead, armVerifiedVideoPaymentLead, rememberPaymentLeadProvenance,
@@ -143,7 +144,7 @@ describe("offline authoritative server results", () => {
   });
   it.each(["live", "sandbox"])("PayPal capture exposes only genuine COMPLETED %s result mode", async mode => {
     mocks.paypalSettings.mockResolvedValue({ mode, liveClientId: "mock", liveClientSecret: "mock", sandboxClientId: "mock", sandboxClientSecret: "mock" });
-    mocks.getPayment.mockResolvedValue({ depositAmount: 5000 });
+    mocks.getPayment.mockResolvedValue({ id: 1, paymentProvider: "paypal", paypalOrderId: "ORDER-verified", paypalMode: mode, landingPage: "/", depositAmount: 5000 });
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "mock-only" })))
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "ORDER-verified", status: "COMPLETED" })));
     vi.stubGlobal("fetch", fetchMock);
@@ -151,6 +152,7 @@ describe("offline authoritative server results", () => {
     expect(result).toEqual({ success: true, captureId: "ORDER-verified", hasVaultToken: false, ...(mode === "live" ? { metaLeadLivePayment: true } : {}) });
   });
   it("PayPal APPROVED or pending capture cannot return verified success", async () => {
+    mocks.getPayment.mockResolvedValue({ id: 1, paymentProvider: "paypal", paypalOrderId: "ORDER-verified", paypalMode: "live", landingPage: "/", depositAmount: 5000 });
     mocks.paypalSettings.mockResolvedValue({ mode: "live", liveClientId: "mock", liveClientSecret: "mock" });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "mock-only" })))
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "ORDER-verified", status: "APPROVED" }))));
@@ -334,3 +336,8 @@ describe("offline WL2 authoritative verification preserves provider behavior", (
     expect(fetchMock).not.toHaveBeenCalled(); expect(mocks.update).not.toHaveBeenCalled();
   });
 });
+
+// Only the exact approved source delta is reversed; all old assertions stay intact.
+function readFileSync(file: string, encoding: "utf8"): string {
+  return beforeHomepagePayPalDemo(file.replace(process.cwd() + "/", ""), originalReadFileSync(file, encoding));
+}

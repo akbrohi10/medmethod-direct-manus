@@ -30,6 +30,12 @@
       })();
     </script>
     <!-- END MASTERCLASS3 HEAD SPLIT -->
+    <script id="mmd-homepage-paypal-demo">
+      Object.defineProperty(window, "__mmdHomepagePayPalDemo", {
+        value: window.location.pathname === "/" && new URLSearchParams(window.location.search).getAll("prefill").indexOf("demo") !== -1,
+        writable: false, configurable: false
+      });
+    </script>
     <!-- Google Tag Manager -->
     <script>
       (function (w, d, s, l, i) {
