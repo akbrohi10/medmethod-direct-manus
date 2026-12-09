@@ -19,8 +19,9 @@ function freeze<T>(value: T): T {
 function notify(work: () => unknown) { try { void Promise.resolve(work()).catch(() => undefined); } catch { /* Presentation only. */ } }
 
 /** No SDK, secure frames, provider order or card input. Only the isolated demo RPCs. */
-export function createTirzepatideDemoSimulationTransport({rpc, randomUUID}: {
+export function createTirzepatideDemoSimulationTransport({rpc, randomUUID, onConfirmedPayment}: {
   rpc: TirzepatideDemoSimulationRpc; randomUUID: () => string;
+  onConfirmedPayment?(receipt: Readonly<TirzepatideLpReceipt>): unknown;
 }): Readonly<TirzepatideLpApi> {
   let dependencies: TirzepatideLpInitializeDependencies | undefined;
   let busy = false;
@@ -57,6 +58,7 @@ export function createTirzepatideDemoSimulationTransport({rpc, randomUUID}: {
       receipt = freeze({internalOrderUUID: r.internalOrderUUID, paypalOrderId: "DEMONOPAYMENT", captureId: null,
         amount: r.amount, shipping_fee: r.shipping_fee, mode: "sandbox", is_test: true, status: "COMPLETED",
         simulated: true, payment_verified: false});
+      notify(() => onConfirmedPayment?.(receipt!));
       notify(() => dependencies?.onVerified(receipt!));
       return Object.freeze({status: "verified", orderID: "DEMONOPAYMENT"});
     } catch {

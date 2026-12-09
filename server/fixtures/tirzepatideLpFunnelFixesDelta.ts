@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeTirzepatideLpPatientReviews } from "./tirzepatideLpPatientReviewsDelta";
+import { beforeTirzepatideLpPaidMeta } from "./tirzepatideLpPaidMetaDelta";
 
 type DocumentDelta = {
   beforeSHA256: string;
@@ -55,6 +56,9 @@ export function beforeTirzepatideLpFunnelFixesAsset(path: string, source: string
     throw new Error("Unrecognized Tirzepatide funnel fixes asset path");
   }
   const delta = fixture.assets[path];
+  if (![delta.beforeSHA256, delta.afterSHA256].includes(hash(source))) {
+    try { source = beforeTirzepatideLpPaidMeta(path, source); } catch { /* Preserve historical rejection below. */ }
+  }
   const sourceHash = hash(source);
   if (sourceHash === delta.beforeSHA256) return source;
   if (sourceHash !== delta.afterSHA256) throw new Error(`Unrecognized Tirzepatide funnel fixes asset: ${path}`);

@@ -8,6 +8,7 @@ import { beforeTirzepatideLpFunnelFixes, beforeTirzepatideLpFunnelFixesAsset } f
 import { beforeTirzepatideLpPatientReviews } from "./fixtures/tirzepatideLpPatientReviewsDelta";
 import { TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy";
 import { beforeTirzepatideLpFinalCleanupAsset } from "./fixtures/tirzepatideLpFinalCleanupDelta";
+import { beforeTirzepatideLpPaidMeta } from "./fixtures/tirzepatideLpPaidMetaDelta";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
@@ -222,7 +223,7 @@ describe("Tirzepatide LP funnel fixes: exact approved inverses", () => {
     "client/public/assets/tirzepatide-lp-phase1-graphics.js",
   ])("round-trips exact per-file chunks and rejects tampering: %s", path => {
     const delta = assets.assets[path];
-    const current = read(path);
+    const current = path === "client/public/assets/tirzepatide-lp-phase1-graphics.js" ? read(path) : beforeTirzepatideLpPaidMeta(path, read(path));
     const original = beforeTirzepatideLpFunnelFixesAsset(path, current);
     expect(sha(current)).toBe(delta.afterSHA256);
     expect(sha(original)).toBe(delta.beforeSHA256);

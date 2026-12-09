@@ -25,6 +25,7 @@ import { registerTirzepatideLpRoutes } from "../tirzepatideLpRoutes";
 import { allowTirzepatideDemoPage } from "../tirzepatideLpDemoHttp";
 import { applyTirzepatideLpPrivacy } from "../tirzepatideLpPrivacy";
 import { renderTirzepatideLpPriceHtml } from "../tirzepatideLpPriceHtml";
+import { registerTirzepatidePaidMetaFrame, injectTirzepatidePaidMetaEligibility } from "../tirzepatideLpPaidMeta";
 import { registerRetiredFranchiseTopPicksRoutes } from "../franchiseTopPicksRoutes";
 import { registerMenopauseWebinarRoutes } from "../menopauseWebinarRoutes";
 
@@ -125,6 +126,7 @@ async function startServer() {
   registerMetaLeadFrame(app);
   app.post("/api/scheduled/intake-text-payments", intakeTextPaymentSweep);
   registerTirzepatideLpRoutes(app);
+  registerTirzepatidePaidMetaFrame(app);
   const textResumeHtml = process.env.NODE_ENV === "development"
     ? path.resolve(import.meta.dirname, "../../client/public/intake/text-payment-resume.html")
     : path.resolve(import.meta.dirname, "public/intake/text-payment-resume.html");
@@ -229,7 +231,7 @@ async function startServer() {
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
     applyTirzepatideLpPrivacy(res);
     if (!allowTirzepatideDemoPage(req, res)) return;
-    res.type("html").send(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, "utf8")));
+    res.type("html").send(injectTirzepatidePaidMetaEligibility(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, "utf8")), req));
   });
 
   // Apple Pay / PayPal Live domain validation requires this exact dot-directory

@@ -8,6 +8,7 @@ import {
   TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY as normalPolicy,
 } from "./tirzepatideLpPrivacy";
 import { renderTirzepatideLpPriceHtml } from "./tirzepatideLpPriceHtml";
+import { injectTirzepatidePaidMetaEligibility } from "./tirzepatideLpPaidMeta";
 
 const source = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8");
 const routes = ["/Tirzepatide-LP", "/tirzepatide-lp.html", "/resume"];
@@ -39,10 +40,10 @@ function registeredHandler() {
   const app = { get: vi.fn() };
   new Function(
     "app", "applyTirzepatideLpPrivacy", "allowTirzepatideDemoPage", "tirzepatideLandingHtml",
-    "readFileSync", "renderTirzepatideLpPriceHtml",
+    "readFileSync", "renderTirzepatideLpPriceHtml", "injectTirzepatidePaidMetaEligibility",
     registration,
   )(app, applyTirzepatideLpPrivacy, allowTirzepatideDemoPage, "/local/tirzepatide-lp.html",
-    readLandingHtml, renderTirzepatideLpPriceHtml);
+    readLandingHtml, renderTirzepatideLpPriceHtml, injectTirzepatidePaidMetaEligibility);
   expect(app.get).toHaveBeenCalledOnce();
   expect(app.get.mock.calls[0][0]).toEqual(routes);
   return app.get.mock.calls[0][1] as (req: Pick<Request, "query">, res: Response) => void;

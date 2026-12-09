@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createContext, runInContext, type Context } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
+import { beforeTirzepatideLpPaidMeta } from "./fixtures/tirzepatideLpPaidMetaDelta";
 
 const source = readFileSync(resolve(import.meta.dirname, "../client/public/assets/tirzepatide-lp-neutral-events.js"), "utf8");
 const html = readFileSync(resolve(import.meta.dirname, "../client/public/tirzepatide-lp.html"), "utf8");
-const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
-const bootstrap = head.match(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/i)?.[1];
+const head = beforeTirzepatideLpPaidMeta("client/public/tirzepatide-lp.html", html).match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+const bootstrap = [...head.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(match => match[1]).find(script => script.includes("var params = new URLSearchParams"));
 const globalName = "MmdTirzepatideLpNeutralEvents";
 const eventType = "mmd-tirzepatide-neutral-event";
 const offStatus = { siteId: 6736717, recording: false, forwarding: false };

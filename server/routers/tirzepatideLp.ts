@@ -17,14 +17,17 @@ import { validateTirzepatideHotjarTestHeader } from "../tirzepatideLpHotjarTest"
 import { validateTirzepatidePhase1 } from "../tirzepatideLpModel";
 import { tirzepatideMedicalSchema } from "../tirzepatideLpMedical";
 import { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../../shared/tirzepatideLpPlans";
+import { createTirzepatidePaidMetaClaim } from "../tirzepatideLpPaidMeta";
+import { metaLeadRequestExcluded } from "../metaLeadTracking";
 
 const auth = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
 const captureAuth = auth.extend({netvalvePaymentToken: z.string().uuid().optional()}).strict();
 const capability = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const simulation = createTirzepatideDemoSimulation({store: tirzepatideLpStore});
+const claimPaidLead = createTirzepatidePaidMetaClaim(tirzepatideLpStore);
 const denied = () => new TRPCError({code: "FORBIDDEN", message: "This demo link is unavailable or expired. Request a new link from an administrator."});
 const hotjarSimulationRoutes = new Set(["hotjarTestInfo", "demoInfo", "demoCheckout", "demoComplete", "quote"]);
-const providerRoutes = new Set(["config", "netvalveFields", "createOrder", "capture", "status", "retryDeclined", "complete", "restore", "resume"]);
+const providerRoutes = new Set(["config", "netvalveFields", "createOrder", "capture", "status", "retryDeclined", "complete", "restore", "resume", "claimPaidLead"]);
 const patient = publicProcedure.use(async ({ctx, next, path}) => {
   ctx.res.setHeader("Cache-Control", "no-store, private"); ctx.res.setHeader("Referrer-Policy", "no-referrer");
   try { tirzepatideLpOrigin(ctx.req); } catch { throw new TRPCError({code: "FORBIDDEN", message: "Checkout origin is unavailable."}); }
@@ -149,6 +152,10 @@ export const tirzepatideLpRouter = router({
     if (receipt.status === "COMPLETED" && receipt.mode === "live" && !receipt.is_test && !ctx.tirzDemo) kickTirzepatideDelivery(input.clientCheckoutUUID);
     return receipt;
   })),
+  claimPaidLead: patient.input(auth).mutation(({input, ctx}) => {
+    if (ctx.user || ctx.tirzDemo || ctx.tirzOpenDemo || ctx.tirzHotjarTest || metaLeadRequestExcluded(ctx.req)) return { eligible: false as const };
+    return claimPaidLead(input);
+  }),
   retryDeclined: patient.input(auth).mutation(({input, ctx}) => safe(async () => { await guardProviderOrder(input, !!ctx.tirzDemo); return retryTirzepatideDeclined(input); })),
   complete: patient.input(z.object({auth, medical: z.unknown()}).strict()).mutation(({input, ctx}) => safe(async () => { await guardProviderOrder(input.auth, !!ctx.tirzDemo); return completeTirzepatideFile(input.auth, input.medical); })),
   restore: patient.input(z.object({payment_token: capability}).strict()).mutation(({input, ctx}) => {

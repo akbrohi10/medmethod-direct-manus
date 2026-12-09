@@ -101,6 +101,7 @@ export interface TirzepatideLpNetvalveBrowser {
 export interface TirzepatideLpNetvalveDependencies {
   rpc: TirzepatideLpNetvalveRpc;
   browser: TirzepatideLpNetvalveBrowser;
+  onConfirmedPayment?(receipt: Readonly<TirzepatideLpReceipt>, auth: Readonly<TirzepatideLpCaptureInput>): unknown;
 }
 
 const ORIGIN = "https://tokenfield.uat.sandbox-netvalve.com";
@@ -412,6 +413,7 @@ function receiptCopy(
 export function createTirzepatideLpNetvalveTransport({
   rpc,
   browser,
+  onConfirmedPayment,
 }: TirzepatideLpNetvalveDependencies): Readonly<TirzepatideLpApi> {
   let dependencies: Readonly<TirzepatideLpInitializeDependencies> | undefined;
   let initialization: Promise<TirzepatideLpCardReadyResult> | undefined;
@@ -861,6 +863,7 @@ export function createTirzepatideLpNetvalveTransport({
         throw failure();
       receipt = receiptCopy(checked);
       completionStatus = "paid";
+      notify(() => onConfirmedPayment?.(receipt!, auth!));
       notify(() => dependencies?.onVerified(receipt!));
       return Object.freeze({
         status: "verified",

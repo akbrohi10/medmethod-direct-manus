@@ -18,6 +18,8 @@ export type TirzepatideLpOrderRecord = TirzepatideLpPaymentRecord<TirzepatidePha
   resumeConsumedAt?: number;
   retryCheckoutUUID?: string;
   nextSweepAt?: number;
+  /** Random browser measurement receipt, claimed once after verified live Corepay payment. */
+  paidMetaClaim?: { eventId: string; claimedAt: number };
   keragonFailed?: boolean;
   /** Admin walkthrough only: never a provider capture or clinical submission. */
   demoSimulation?: { status: "checkout_complete" | "completed" };

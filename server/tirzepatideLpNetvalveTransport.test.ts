@@ -256,7 +256,11 @@ function domHarness() {
     events,
   };
 }
-function harness() {
+function harness(
+  onConfirmedPayment?: Parameters<
+    typeof createTirzepatideLpNetvalveTransport
+  >[0]["onConfirmedPayment"]
+) {
   const dom = domHarness();
   let callbacks!: TirzepatideLpNetvalveOptions;
   const methods = {
@@ -324,6 +328,7 @@ function harness() {
   const api = createTirzepatideLpNetvalveTransport({
     rpc: rpc as TirzepatideLpNetvalveRpc,
     browser: dom.browser,
+    onConfirmedPayment,
   });
   async function initialize() {
     const ready = api.initialize(dependencies);
@@ -1531,5 +1536,132 @@ describe("NetValve displayed-quote capture safety", () => {
     expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
     expect(h.tokenize).toHaveBeenCalledOnce();
     expect(h.rpc.capture.mutate).toHaveBeenCalledWith({ clientCheckoutUUID: NEXT, paymentToken: nextOrder.paymentToken, paypalOrderId: nextOrder.paypalOrderId, netvalvePaymentToken: SESSION });
+  });
+});
+
+describe("NetValve factory-only confirmed-payment hook", () => {
+  it("waits for validated capture, runs once before onVerified, and never replays on duplicate clicks or completion", async () => {
+    const sequence: string[] = [];
+    const onConfirmedPayment = vi.fn(() => { sequence.push("confirmed"); });
+    const h = harness(onConfirmedPayment);
+    h.dependencies.onVerified.mockImplementation(() => { sequence.push("verified"); });
+    expect(h.dependencies).not.toHaveProperty("onConfirmedPayment");
+    await h.initialize();
+    h.callbacks.onSubmitPayment(SESSION);
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    const capture = deferred<typeof RECEIPT>();
+    h.rpc.capture.mutate.mockReturnValue(capture.promise);
+    const submitted = h.api.submit(PHASE1);
+    await vi.waitFor(() => expect(h.rpc.capture.mutate).toHaveBeenCalledOnce());
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "busy" });
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    capture.resolve(RECEIPT);
+    expect(await submitted).toEqual({ status: "verified", orderID: ORDER.paypalOrderId });
+    expect(sequence).toEqual(["confirmed", "verified"]);
+    expect(onConfirmedPayment).toHaveBeenCalledOnce();
+    const [confirmedReceipt, confirmedAuth] = onConfirmedPayment.mock.calls[0] as unknown as [unknown, unknown];
+    expect(confirmedReceipt).toBe(h.api.getReceipt());
+    expect(confirmedAuth).toEqual(AUTH);
+    expect(Object.isFrozen(confirmedReceipt)).toBe(true);
+    expect(Object.isFrozen(confirmedAuth)).toBe(true);
+    expect(confirmedReceipt).not.toHaveProperty("paymentToken");
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "verified" });
+    h.callbacks.onSubmitPayment(SESSION);
+    await h.api.complete({});
+    await h.api.complete({});
+    expect(onConfirmedPayment).toHaveBeenCalledOnce();
+    expect(h.dependencies.onVerified).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { ...RECEIPT, status: "PENDING", captureId: null },
+    { ...RECEIPT, status: "DECLINED" },
+    { ...RECEIPT, internalOrderUUID: NEXT },
+    { ...RECEIPT, paypalOrderId: "NVFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" },
+    { ...RECEIPT, amount: "0.01" },
+    { ...RECEIPT, shipping_fee: "0.00" },
+    { ...RECEIPT, captureId: null },
+    { ...RECEIPT, captureId: "NOTACAPTURE" },
+    { ...RECEIPT, provider: "paypal" },
+    { ...RECEIPT, mode: "live", is_test: false },
+    { ...RECEIPT, simulated: true },
+  ])("does not confirm invalid or mismatched capture %#", async invalid => {
+    const onConfirmedPayment = vi.fn();
+    const h = harness(onConfirmedPayment);
+    await h.initialize();
+    h.rpc.capture.mutate.mockResolvedValue(invalid as typeof RECEIPT);
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "uncertain" });
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+    expect(h.api.getReceipt()).toBeNull();
+    await expect(h.api.complete({})).rejects.toThrow(UNCERTAIN);
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "uncertain" });
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+  });
+
+  it.each([DECLINED, "Lost capture response"])("does not confirm a rejected capture: %s", async message => {
+    const onConfirmedPayment = vi.fn();
+    const h = harness(onConfirmedPayment);
+    await h.initialize();
+    h.rpc.capture.mutate.mockRejectedValueOnce(new Error(message));
+    expect((await h.api.submit(PHASE1)).status).toBe(message === DECLINED ? "declined" : "uncertain");
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+    expect(h.api.getReceipt()).toBeNull();
+  });
+
+  it("does not confirm late capture success after uncertainty has settled", async () => {
+    const onConfirmedPayment = vi.fn();
+    const h = harness(onConfirmedPayment);
+    await h.initialize();
+    vi.useFakeTimers();
+    const capture = deferred<typeof RECEIPT>();
+    h.rpc.capture.mutate.mockReturnValue(capture.promise);
+    const submitted = h.api.submit(PHASE1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await submitted).toEqual({ status: "uncertain" });
+    capture.resolve(RECEIPT);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+    expect(h.api.getReceipt()).toBeNull();
+  });
+
+  it.each(["restore", "resume"] as const)("never confirms %s reconciliation or its completion", async method => {
+    const onConfirmedPayment = vi.fn();
+    const h = harness(onConfirmedPayment);
+    expect((await h.api[method](AUTH_TOKEN)).status).toBe("paid");
+    expect(h.api.getReceipt()?.status).toBe("COMPLETED");
+    await h.api.complete({});
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "verified" });
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.appendChild).not.toHaveBeenCalled();
+  });
+
+  it.each(["throw", "reject", "pending"] as const)("a %s hook cannot delay or fail verified payment", async behavior => {
+    const sequence: string[] = [];
+    const pending = deferred<void>();
+    const onConfirmedPayment = vi.fn(() => {
+      sequence.push("confirmed");
+      if (behavior === "throw") throw new Error("Measurement failed");
+      if (behavior === "reject") return Promise.reject(new Error("Measurement failed"));
+      return pending.promise;
+    });
+    const h = harness(onConfirmedPayment);
+    h.dependencies.onVerified.mockImplementation(() => { sequence.push("verified"); });
+    await h.initialize();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "verified", orderID: ORDER.paypalOrderId });
+    expect(sequence).toEqual(["confirmed", "verified"]);
+    expect(onConfirmedPayment).toHaveBeenCalledOnce();
+    expect(h.dependencies.onError).not.toHaveBeenCalled();
+    expect(h.dependencies.onBusy).toHaveBeenLastCalledWith(false);
+    expect(h.api.getReceipt()?.status).toBe("COMPLETED");
+    expect(await h.api.complete({})).toEqual({ status: "completed" });
+    pending.resolve();
   });
 });

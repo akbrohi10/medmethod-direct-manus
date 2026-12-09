@@ -5,6 +5,7 @@ import { createContext, runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { beforeTirzepatideLpPatientReviews } from "./fixtures/tirzepatideLpPatientReviewsDelta";
 import { beforeTirzepatideLpFinalCleanup } from "./fixtures/tirzepatideLpFinalCleanupDelta";
+import { beforeTirzepatideLpPaidMeta } from "./fixtures/tirzepatideLpPaidMetaDelta";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
@@ -1233,7 +1234,7 @@ describe("Tirzepatide LP patient reviews exact insertion-only checkpoint", () =>
     );
     for (const [name, expected] of Object.entries(protectedAssets)) {
       expect(
-        sha(readFileSync(resolve(root, "client/public/assets", name))),
+        sha(name === "tirzepatide-lp-transport.js" ? beforeTirzepatideLpPaidMeta("client/public/assets/" + name, asset(name)) : readFileSync(resolve(root, "client/public/assets", name))),
         name
       ).toBe(expected);
     }

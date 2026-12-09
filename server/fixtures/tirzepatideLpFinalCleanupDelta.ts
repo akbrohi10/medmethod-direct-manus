@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { beforeTirzepatideLpPaidMeta } from "./tirzepatideLpPaidMetaDelta";
 
 type Delta = { beforeSHA256: string; afterSHA256: string; patches: Array<{ beforeOffset: number; afterOffset: number; before: string; after: string }> };
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -10,6 +11,9 @@ export function beforeTirzepatideLpFinalCleanupAsset(path: string, source: strin
   const fixture = JSON.parse(readFileSync(new URL("./tirzepatideLpFinalCleanupDelta.json", import.meta.url), "utf8")) as { assets: Record<string, Delta> };
   if (!Object.prototype.hasOwnProperty.call(fixture.assets, path)) throw new Error("Unrecognized final cleanup asset path");
   const delta = fixture.assets[path];
+  if (![delta.beforeSHA256, delta.afterSHA256].includes(hash(source))) {
+    try { source = beforeTirzepatideLpPaidMeta(path, source); } catch { /* Retain historical fail-closed error below. */ }
+  }
   if (hash(source) === delta.beforeSHA256) return source;
   if (hash(source) !== delta.afterSHA256) throw new Error("Unrecognized final cleanup asset");
   let bytes = Buffer.from(source);

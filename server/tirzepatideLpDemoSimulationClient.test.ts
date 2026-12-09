@@ -13,13 +13,13 @@ const PHASE1: TirzepatidePhase1 = {first_name: "Demo", last_name: "Patient", ema
 const AUTH = {clientCheckoutUUID: UUID, paymentToken: "a".repeat(43), paypalOrderId: "DEMONOPAYMENT"};
 const RECEIPT: TirzepatideLpReceipt = {internalOrderUUID: INTERNAL, paypalOrderId: "DEMONOPAYMENT", captureId: null,
   amount: "174.00", shipping_fee: "25.00", mode: "sandbox", is_test: true, status: "COMPLETED", simulated: true, payment_verified: false};
-function harness() {
+function harness(onConfirmedPayment?: Parameters<typeof createTirzepatideDemoSimulationTransport>[0]["onConfirmedPayment"]) {
   const rpc = {quote: {query: vi.fn(async () => ({served: true, state: "Georgia", plan: "monthly" as const, medication_cents: 14900, shipping_fee: "25.00", total: "174.00"}))},
     demoCheckout: {mutate: vi.fn(async () => ({receipt: RECEIPT, auth: AUTH}))},
     demoComplete: {mutate: vi.fn(async () => ({status: "completed" as const}))}};
   const onBusy = vi.fn(), onError = vi.fn(), onVerified = vi.fn();
   const dependencies = {containers: {number: "#not-accessed", expiry: "#not-accessed", cvc: "#not-accessed"}, getPhase1: vi.fn(() => PHASE1), onBusy, onError, onVerified};
-  const api = createTirzepatideDemoSimulationTransport({rpc: rpc satisfies TirzepatideDemoSimulationRpc, randomUUID: () => UUID});
+  const api = createTirzepatideDemoSimulationTransport({rpc: rpc satisfies TirzepatideDemoSimulationRpc, randomUUID: () => UUID, onConfirmedPayment});
   return {api, rpc, dependencies, onBusy, onError, onVerified};
 }
 afterEach(() => {vi.unstubAllGlobals(); vi.restoreAllMocks();});
@@ -90,5 +90,111 @@ describe("approved fast walkthrough client", () => {
     vi.stubGlobal("fbq", forbidden); vi.stubGlobal("hj", forbidden); vi.stubGlobal("gtag", forbidden);
     const h = harness(); await h.api.init(h.dependencies); await h.api.submit(PHASE1); await h.api.complete({});
     expect(forbidden).not.toHaveBeenCalled();
+  });
+});
+
+describe("demo factory-only confirmed-payment hook", () => {
+  it("waits for validated simulation and runs once before onVerified with no tracking network", async () => {
+    const forbidden = vi.fn(() => { throw new Error("Tracking forbidden"); });
+    for (const key of ["fetch", "fbq", "gtag", "hj", "XMLHttpRequest"]) vi.stubGlobal(key, forbidden);
+    vi.stubGlobal("navigator", {sendBeacon: forbidden});
+    const sequence: string[] = [];
+    const onConfirmedPayment = vi.fn(() => { sequence.push("confirmed"); });
+    const h = harness(onConfirmedPayment);
+    h.onVerified.mockImplementation(() => { sequence.push("verified"); });
+    expect(h.dependencies).not.toHaveProperty("onConfirmedPayment");
+    expect(await h.api.submit(PHASE1)).toEqual({status: "blocked", reason: "not-ready"});
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    await h.api.init(h.dependencies);
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    let resolve!: (value: {receipt: TirzepatideLpReceipt; auth: typeof AUTH}) => void;
+    h.rpc.demoCheckout.mutate.mockImplementation(() => new Promise(done => { resolve = done; }));
+    const first = h.api.submit(PHASE1);
+    expect(h.rpc.demoCheckout.mutate).toHaveBeenCalledOnce();
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.onVerified).not.toHaveBeenCalled();
+    expect(await h.api.submit(PHASE1)).toEqual({status: "blocked", reason: "busy"});
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    resolve({receipt: RECEIPT, auth: AUTH});
+    expect(await first).toEqual({status: "verified", orderID: "DEMONOPAYMENT"});
+    expect(sequence).toEqual(["confirmed", "verified"]);
+    expect(onConfirmedPayment).toHaveBeenCalledOnce();
+    expect(onConfirmedPayment).toHaveBeenCalledWith(RECEIPT);
+    const confirmed = onConfirmedPayment.mock.calls[0][0];
+    expect(confirmed).toBe(h.api.getReceipt());
+    expect(Object.isFrozen(confirmed)).toBe(true);
+    expect(confirmed).toMatchObject({simulated: true, payment_verified: false, captureId: null});
+    expect(confirmed).not.toHaveProperty("paymentToken");
+    expect(await h.api.submit(PHASE1)).toEqual({status: "blocked", reason: "verified"});
+    await h.api.complete({});
+    await h.api.complete({});
+    await expect(h.api.restore("saved capability")).rejects.toThrow();
+    await expect(h.api.resume("saved capability")).rejects.toThrow();
+    expect(onConfirmedPayment).toHaveBeenCalledOnce();
+    expect(h.onVerified).toHaveBeenCalledOnce();
+    expect(forbidden).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {receipt: {...RECEIPT, status: "PENDING"}},
+    {receipt: {...RECEIPT, status: "DECLINED"}},
+    {receipt: {...RECEIPT, mode: "live"}},
+    {receipt: {...RECEIPT, is_test: false}},
+    {receipt: {...RECEIPT, simulated: false}},
+    {receipt: {...RECEIPT, payment_verified: true}},
+    {receipt: {...RECEIPT, captureId: "REALCAPTURE"}},
+    {receipt: {...RECEIPT, paypalOrderId: "OTHERORDER"}},
+    {receipt: {...RECEIPT, internalOrderUUID: "invalid"}},
+    {receipt: {...RECEIPT, amount: "0.001"}},
+    {receipt: {...RECEIPT, shipping_fee: "invalid"}},
+    {auth: {...AUTH, clientCheckoutUUID: INTERNAL}},
+    {auth: {...AUTH, paypalOrderId: "OTHERORDER"}},
+    {auth: {...AUTH, paymentToken: "invalid"}},
+  ])("never confirms invalid simulation or mismatched auth %#", async invalid => {
+    const onConfirmedPayment = vi.fn();
+    const h = harness(onConfirmedPayment);
+    h.rpc.demoCheckout.mutate.mockResolvedValue({...{receipt: RECEIPT, auth: AUTH}, ...invalid} as {receipt: TirzepatideLpReceipt; auth: typeof AUTH});
+    await h.api.init(h.dependencies);
+    expect(await h.api.submit(PHASE1)).toEqual({status: "error"});
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.onVerified).not.toHaveBeenCalled();
+    expect(h.api.getReceipt()).toBeNull();
+    await expect(h.api.complete({})).rejects.toThrow();
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+  });
+
+  it("never confirms rejected simulation or restore/resume without checkout", async () => {
+    const onConfirmedPayment = vi.fn();
+    const h = harness(onConfirmedPayment);
+    h.rpc.demoCheckout.mutate.mockRejectedValue(new Error("Lost simulation acknowledgement"));
+    await h.api.init(h.dependencies);
+    expect((await h.api.submit(PHASE1)).status).toBe("error");
+    await expect(h.api.restore("saved capability")).rejects.toThrow();
+    await expect(h.api.resume("saved capability")).rejects.toThrow();
+    expect(onConfirmedPayment).not.toHaveBeenCalled();
+    expect(h.onVerified).not.toHaveBeenCalled();
+  });
+
+  it.each(["throw", "reject", "pending"] as const)("a %s hook cannot delay or fail successful simulation", async behavior => {
+    const sequence: string[] = [];
+    let resolve!: () => void;
+    const pending = new Promise<void>(done => { resolve = done; });
+    const onConfirmedPayment = vi.fn(() => {
+      sequence.push("confirmed");
+      if (behavior === "throw") throw new Error("Measurement failed");
+      if (behavior === "reject") return Promise.reject(new Error("Measurement failed"));
+      return pending;
+    });
+    const h = harness(onConfirmedPayment);
+    h.onVerified.mockImplementation(() => { sequence.push("verified"); });
+    await h.api.init(h.dependencies);
+    expect(await h.api.submit(PHASE1)).toEqual({status: "verified", orderID: "DEMONOPAYMENT"});
+    expect(sequence).toEqual(["confirmed", "verified"]);
+    expect(onConfirmedPayment).toHaveBeenCalledOnce();
+    expect(h.onError).not.toHaveBeenCalled();
+    expect(h.onBusy).toHaveBeenLastCalledWith(false);
+    expect(h.api.getReceipt()).toEqual(RECEIPT);
+    expect(await h.api.complete({})).toEqual({status: "completed"});
+    resolve();
   });
 });

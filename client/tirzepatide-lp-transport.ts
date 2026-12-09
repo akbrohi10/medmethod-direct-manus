@@ -142,6 +142,7 @@ declare global {
     MmdTirzepatideLpTakeDemoEntry?: () => {requested: boolean; token: string | null; keragon?: boolean};
     MmdTirzepatideLpTakeHotjarTestEntry?: () => {requested: boolean; token: string | null};
     MmdTirzepatideLpGetHotjarTestInfo?: () => Promise<Readonly<{enabled: true; site_id: 6736717; mode: "sandbox"; checkout: "simulated"; expires_at: number}> | null>;
+    MmdTirzepatideLpPaidMeta?: { confirmed(receipt: Readonly<TirzepatideLpReceipt>, claim?: () => Promise<unknown>): Promise<boolean> };
   }
 }
 
@@ -759,12 +760,15 @@ if (typeof window !== "undefined") {
       rpcDemoInfo: () => client.tirzepatideLp.demoInfo.query(),
       createNormal: () => createTirzepatideLpNetvalveTransport({
         rpc: client.tirzepatideLp as unknown as TirzepatideLpNetvalveRpc, browser: window,
+        onConfirmedPayment: (receipt, auth) => window.MmdTirzepatideLpPaidMeta?.confirmed(receipt,
+          () => client.tirzepatideLp.claimPaidLead.mutate({ clientCheckoutUUID: auth.clientCheckoutUUID, paymentToken: auth.paymentToken, paypalOrderId: auth.paypalOrderId })),
       }),
       // The demo is simulated. A stale real-provider demo authorization fails closed.
       createSandbox: () => { throw failure(TIRZEPATIDE_LP_CARD_UNAVAILABLE_MESSAGE); },
       createSimulated: () => createTirzepatideDemoSimulationTransport({
         rpc: client.tirzepatideLp as unknown as TirzepatideDemoSimulationRpc,
         randomUUID: () => window.crypto.randomUUID(),
+        onConfirmedPayment: receipt => window.MmdTirzepatideLpPaidMeta?.confirmed(receipt),
       }),
     }),
     enumerable: true,

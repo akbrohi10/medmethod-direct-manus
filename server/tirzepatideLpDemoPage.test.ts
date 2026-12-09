@@ -8,7 +8,7 @@ import { TIRZEPATIDE_LP_PLANS } from "../shared/tirzepatideLpPlans";
 
 const page = readFileSync(resolve(import.meta.dirname, "../client/public/tirzepatide-lp.html"), "utf8");
 const inlineScripts = [...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]);
-const bootstrap = inlineScripts[0];
+const bootstrap = inlineScripts.find(script => script.includes("var params = new URLSearchParams"))!;
 const funnelScript = inlineScripts.find(script => script.includes("var QUIZ ="))!;
 const demoInfo = () => ({ enabled: true, mode: "sandbox", expires_at: Date.now() + 60_000, checkout: "simulated" });
 
