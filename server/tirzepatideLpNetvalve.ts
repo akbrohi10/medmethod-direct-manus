@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createNetvalveFieldsDiagnostic, type NetvalveFieldsDiagnostic } from "./tirzepatideLpNetvalveDiagnostics";
 import {
   TirzepatideLpPaymentError, TIRZEPATIDE_LP_MEDICATION_CENTS,
   type TirzepatideLpPaymentDependencies, type TirzepatideLpPaymentRecord,
@@ -70,14 +71,17 @@ export type TirzepatideLpNetvalveDependencies<T extends TirzepatideLpSnapshot> =
   Omit<TirzepatideLpPaymentDependencies<T>, "config"> & TransportDependencies;
 export type TirzepatideLpNetvalveCaptureInput = TirzepatideLpCaptureInput & { netvalvePaymentToken?: string };
 
-function transport(deps: TransportDependencies) {
+function transport(deps: TransportDependencies, diagnostic?: NetvalveFieldsDiagnostic) {
   const timeout = deps.providerTimeoutMs ?? TIMEOUT_MS;
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > TIMEOUT_MS) fail("invalid_input");
   const bounded = async <R>(work: (signal: AbortSignal) => Promise<R>, code: TirzepatideLpPaymentErrorCode): Promise<R> => {
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([work(controller.signal), new Promise<never>((_, reject) => {
-        timer = setTimeout(() => { controller.abort(); reject(new TirzepatideLpPaymentError(code)); }, timeout);
+        timer = setTimeout(() => {
+          if (diagnostic) diagnostic.deadlineFired = true;
+          controller.abort(); reject(new TirzepatideLpPaymentError(code));
+        }, timeout);
       })]);
     } finally { if (timer) clearTimeout(timer); }
   };
@@ -88,6 +92,7 @@ function transport(deps: TransportDependencies) {
   const request = async (c: TirzepatideLpNetvalveConfig, path: string, body?: object): Promise<unknown> => {
     try {
       return await bounded(async signal => {
+        if (diagnostic) diagnostic.phase = "fetch";
         const response = await (deps.fetch ?? globalThis.fetch)(`${BASE}${path}`, {
           method: body ? "POST" : "GET", redirect: "error", signal,
           headers: { "netvalve-api-key": c.apiKey, "netvalve-client-id": c.clientId,
@@ -95,10 +100,20 @@ function transport(deps: TransportDependencies) {
           ...(body ? { body: JSON.stringify(body) } : {}),
         });
         // HTTP errors are uncertain, not a definitive issuer decline. Never return provider bodies.
-        if (!response.ok) fail("provider_unavailable");
+        if (diagnostic) diagnostic.httpStatus = response.status;
+        if (!response.ok) {
+          if (diagnostic) diagnostic.outcome = "http_error";
+          fail("provider_unavailable");
+        }
+        if (diagnostic) diagnostic.phase = "body";
         const text = await response.text();
-        if (Buffer.byteLength(text) > MAX_JSON) fail("provider_unavailable");
-        return JSON.parse(text) as unknown;
+        if (Buffer.byteLength(text) > MAX_JSON) {
+          if (diagnostic) diagnostic.outcome = "body_too_large";
+          fail("provider_unavailable");
+        }
+        if (diagnostic) diagnostic.phase = "json";
+        try { return JSON.parse(text) as unknown; }
+        catch (e) { if (diagnostic) diagnostic.outcome = "json_invalid"; throw e; }
       }, "provider_unavailable");
     } catch (e) { if (e instanceof TirzepatideLpPaymentError) throw e; return fail("provider_unavailable"); }
   };
@@ -114,18 +129,24 @@ function validIntegrity(v: unknown): v is string {
 }
 /** Backend-only initialization; return neither credential, response text, nor standalone jwtToken. */
 export async function initializeTirzepatideLpNetvalveFields(deps: TransportDependencies = {}): Promise<TirzepatideLpNetvalveFields> {
-  const api = transport(deps), c = await api.config();
-  const raw = recordObject(await api.request(c, "/hpf/initializeSession"));
-  if (raw.responseCode !== "GTW_1003" || typeof raw.netvalveScriptSrc !== "string" || raw.netvalveScriptSrc.length > 8192
-    || typeof raw.paymentToken !== "string" || !UUID.test(raw.paymentToken) || !validIntegrity(raw.integrity)) fail("payment_binding_rejected");
-  let src: URL;
-  try { src = new URL(raw.netvalveScriptSrc); } catch { return fail("payment_binding_rejected"); }
-  if (src.origin !== SDK_ORIGIN || src.username || src.password || src.hash
-    || !/^\/sdk\/index\.[A-Za-z0-9_-]+\.js$/.test(src.pathname)
-    || src.searchParams.get("paymentToken") !== raw.paymentToken
-    || Array.from(src.searchParams.keys()).some(key => !["version", "correlationId", "paymentToken", "jwtToken"].includes(key))
-    || Array.from(src.searchParams.keys()).some(key => src.searchParams.getAll(key).length !== 1)) fail("payment_binding_rejected");
-  return { provider: "netvalve", mode: "sandbox", scriptSrc: src.href, integrity: raw.integrity, paymentToken: raw.paymentToken };
+  const diagnostic = createNetvalveFieldsDiagnostic(deps.providerTimeoutMs ?? TIMEOUT_MS);
+  try {
+    const api = transport(deps, diagnostic), c = await api.config();
+    const response = await api.request(c, "/hpf/initializeSession");
+    diagnostic.phase = "validate";
+    const raw = recordObject(response);
+    if (raw.responseCode !== "GTW_1003" || typeof raw.netvalveScriptSrc !== "string" || raw.netvalveScriptSrc.length > 8192
+      || typeof raw.paymentToken !== "string" || !UUID.test(raw.paymentToken) || !validIntegrity(raw.integrity)) fail("payment_binding_rejected");
+    let src: URL;
+    try { src = new URL(raw.netvalveScriptSrc); } catch { return fail("payment_binding_rejected"); }
+    if (src.origin !== SDK_ORIGIN || src.username || src.password || src.hash
+      || !/^\/sdk\/index\.[A-Za-z0-9_-]+\.js$/.test(src.pathname)
+      || src.searchParams.get("paymentToken") !== raw.paymentToken
+      || Array.from(src.searchParams.keys()).some(key => !["version", "correlationId", "paymentToken", "jwtToken"].includes(key))
+      || Array.from(src.searchParams.keys()).some(key => src.searchParams.getAll(key).length !== 1)) fail("payment_binding_rejected");
+    diagnostic.finish(true);
+    return { provider: "netvalve", mode: "sandbox", scriptSrc: src.href, integrity: raw.integrity, paymentToken: raw.paymentToken };
+  } catch (e) { diagnostic.finish(); throw e; }
 }
 
 const forbidden = new Set([
