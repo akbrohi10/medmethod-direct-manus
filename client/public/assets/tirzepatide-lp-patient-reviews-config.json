@@ -1,30 +1,6 @@
 {
   "reviews": [
     {
-      "id": "maryam",
-      "name": "Maryam A.",
-      "age": 39,
-      "lossLbs": 21,
-      "months": 4,
-      "program": "Post-pregnancy + hormones",
-      "quote": "After my second baby I couldn't lose the weight no matter what I did. Four years of struggling and feeling invisible in my own body. MedMethod found I had insulin resistance and low progesterone — two things my OB never tested for. In 4 months I lost 21 lbs and finally feel like me again.",
-      "stars": 5,
-      "verified": true,
-      "permission": true,
-      "before": {
-        "src": "/api/intake/assets/tirz-patient-maryam-before-5ef048cf_06e11292.webp",
-        "width": 696,
-        "height": 870,
-        "managedKey": "public/tirz-patient-maryam-before-5ef048cf_06e11292.webp"
-      },
-      "after": {
-        "src": "/api/intake/assets/tirz-patient-maryam-after-bf91d4e4_affac90d.webp",
-        "width": 696,
-        "height": 870,
-        "managedKey": "public/tirz-patient-maryam-after-bf91d4e4_affac90d.webp"
-      }
-    },
-    {
       "id": "diane",
       "name": "Diane M.",
       "age": 63,

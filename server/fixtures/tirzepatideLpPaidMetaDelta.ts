@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { beforeTirzepatideLpDoctorReviews } from "./tirzepatideLpDoctorReviewsDelta";
 const hash = (v: string | Buffer) => createHash("sha256").update(v).digest("hex");
 type Delta = { beforeSHA256: string; afterSHA256: string; patches: Array<{ afterOffset: number; before: string; after: string }> };
 /** Test-only inverse for exact approved files. No stripping, normalization or arbitrary edits. */
@@ -7,6 +8,9 @@ export function beforeTirzepatideLpPaidMeta(path: string, source: string): strin
   const assets = JSON.parse(readFileSync(new URL("./tirzepatideLpPaidMetaDelta.json", import.meta.url), "utf8")).assets as Record<string, Delta>;
   if (!Object.prototype.hasOwnProperty.call(assets, path)) throw new Error("Unrecognized paid Meta asset path");
   const d = assets[path];
+  if (![d.beforeSHA256, d.afterSHA256].includes(hash(source))) {
+    try { source = beforeTirzepatideLpDoctorReviews(path, source); } catch { /* Preserve the historical fail-closed hash guard. */ }
+  }
   if (hash(source) === d.beforeSHA256) return source;
   if (hash(source) !== d.afterSHA256) throw new Error("Unrecognized paid Meta asset");
   let bytes = Buffer.from(source);

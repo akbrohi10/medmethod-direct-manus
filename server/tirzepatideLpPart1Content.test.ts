@@ -9,13 +9,14 @@ import { beforeTirzepatideLpPatientReviews } from "./fixtures/tirzepatideLpPatie
 import { TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy";
 import { beforeTirzepatideLpFinalCleanupAsset } from "./fixtures/tirzepatideLpFinalCleanupDelta";
 import { beforeTirzepatideLpPaidMeta } from "./fixtures/tirzepatideLpPaidMetaDelta";
+import { beforeTirzepatideLpDoctorReviews } from "./fixtures/tirzepatideLpDoctorReviewsDelta";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 const currentHtml = beforeTirzepatideLpPatientReviews(read("client/public/tirzepatide-lp.html"));
 const html = beforeTirzepatideLpFunnelFixes(currentHtml);
 const baseline = beforeTirzepatideLpPart1Content(html);
-const trustCss = read("client/public/assets/tirzepatide-lp-trust.css");
+const trustCss = beforeTirzepatideLpDoctorReviews("client/public/assets/tirzepatide-lp-trust.css", read("client/public/assets/tirzepatide-lp-trust.css"));
 const refundPage = read("client/public/Tirzepatide-LP/refund-policy.html");
 const sha = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");

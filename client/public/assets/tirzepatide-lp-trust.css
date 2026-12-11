@@ -71,3 +71,12 @@ footer .lp-google-reviews{color:#E8F3EC;}
 .fn-footer-inner>.lp-dock-refund{display:none;}
 #funnel:has([data-screen="v-plan"]:not([hidden])) .lp-dock-refund,
 #funnel:has([data-screen="v-checkout"]:not([hidden])) .lp-dock-refund{display:block;}
+
+/* Medical-director credentials only; existing hero chip and How It Works stay unchanged. */
+#medical-director #medical-director-heading{font-size:clamp(26px,3vw,32px);line-height:1.18;margin:10px 0 18px;color:var(--navy);}
+#medical-director .lp-director-title{font-size:15px;line-height:1.65;color:var(--dark-teal);margin:0;}
+#medical-director .lp-credential-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:24px;}
+#medical-director .lp-credential-badge{min-width:0;background:var(--mint);border:1px solid #B6CEC3;border-radius:14px;padding:18px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;}
+#medical-director .lp-credential-mark{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:var(--dark-teal);color:#fff;font-size:14px;letter-spacing:.06em;font-weight:700;flex:none;}
+#medical-director .lp-credential-label{color:var(--dark-teal);font-size:13px;line-height:1.45;font-weight:700;overflow-wrap:break-word;}
+@media(max-width:480px){#medical-director .lp-credential-badges{gap:10px;}#medical-director .lp-credential-badge{padding:16px 10px;}#medical-director .lp-credential-label{font-size:12px;}}

@@ -30,6 +30,7 @@
       if (!validReview(review) || seen[review.id]) return false;
       seen[review.id] = true; return true;
     }) : [];
+    grid.classList.toggle("pr-grid-two", reviews.length === 2);
     if (!reviews.length) return 0;
     function mask(node) { node.setAttribute("data-hj-suppress", ""); node.setAttribute("data-cs-mask", ""); return node; }
     function node(tag, cls, value) {

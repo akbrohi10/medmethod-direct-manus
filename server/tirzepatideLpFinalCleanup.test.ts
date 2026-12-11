@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TIRZEPATIDE_LP_PLANS } from "../shared/tirzepatideLpPlans";
 import { beforeTirzepatideLpFinalCleanup, beforeTirzepatideLpFinalCleanupAsset } from "./fixtures/tirzepatideLpFinalCleanupDelta";
+import { beforeTirzepatideLpDoctorReviews } from "./fixtures/tirzepatideLpDoctorReviewsDelta";
 
-const html = readFileSync(new URL("../client/public/tirzepatide-lp.html", import.meta.url), "utf8");
+const html = beforeTirzepatideLpDoctorReviews("client/public/tirzepatide-lp.html", readFileSync(new URL("../client/public/tirzepatide-lp.html", import.meta.url), "utf8"));
 const baseline = beforeTirzepatideLpFinalCleanup(html);
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const refund = "If our doctor finds tirzepatide isn't right for you, you get a full refund. Payment doesn't guarantee a prescription.";

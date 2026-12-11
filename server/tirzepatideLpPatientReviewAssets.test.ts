@@ -41,10 +41,10 @@ function get(base: string, path: string, method = "GET") {
 }
 
 describe("Tirzepatide patient reviews: same-origin public photograph delivery", () => {
-  it("derives exactly six frozen distinct public keys from the single reviews config", async () => {
+  it("derives exactly four frozen distinct public keys from the single reviews config", async () => {
     const { TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS, INTAKE_SELECTION_IMAGE_KEYS, INTAKE_MEDICATION_IMAGE_SOURCES } = await import("./intakeMedicationImageAssets");
     expect(TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS).toEqual(Object.fromEntries(photos.map(photo => [photo.src.split("/").at(-1), photo.managedKey])));
-    expect(Object.keys(TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS)).toHaveLength(6);
+    expect(Object.keys(TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS)).toHaveLength(4);
     expect(Object.isFrozen(TIRZEPATIDE_PATIENT_REVIEW_IMAGE_KEYS)).toBe(true);
     expect(Object.keys(INTAKE_SELECTION_IMAGE_KEYS)).toHaveLength(7);
     expect(Object.keys(INTAKE_MEDICATION_IMAGE_SOURCES)).toHaveLength(7);
@@ -69,7 +69,7 @@ describe("Tirzepatide patient reviews: same-origin public photograph delivery", 
     expect(signed).toHaveBeenCalledTimes(1); expect(signed).toHaveBeenCalledWith(photo.managedKey); expect(upstream).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["private-patient-upload.webp", "tirz-patient-arbitrary.webp", "tirz-patient-maryam-before.webp", "__proto__", "constructor"])("rejects unknown key %s without contacting storage", async name => {
+  it.each(["private-patient-upload.webp", "tirz-patient-arbitrary.webp", "tirz-patient-maryam-before.webp", "tirz-patient-maryam-before-5ef048cf_06e11292.webp", "tirz-patient-maryam-after-bf91d4e4_affac90d.webp", "__proto__", "constructor"])("rejects unknown or removed key %s without contacting storage", async name => {
     const base = await route(); const response = await get(base, "/api/intake/assets/" + name);
     expect(response.status).toBe(404); expect(response.headers["cache-control"]).toBe("no-store");
     expect(signed).not.toHaveBeenCalled(); expect(upstream).not.toHaveBeenCalled();

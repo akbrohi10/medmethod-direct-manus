@@ -6,10 +6,14 @@ import { describe, expect, it, vi } from "vitest";
 import { beforeTirzepatideLpPatientReviews } from "./fixtures/tirzepatideLpPatientReviewsDelta";
 import { beforeTirzepatideLpFinalCleanup } from "./fixtures/tirzepatideLpFinalCleanupDelta";
 import { beforeTirzepatideLpPaidMeta } from "./fixtures/tirzepatideLpPaidMetaDelta";
+import { beforeTirzepatideLpDoctorReviews } from "./fixtures/tirzepatideLpDoctorReviewsDelta";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
-const asset = (name: string) => read(`client/public/assets/${name}`);
+const asset = (name: string) => {
+  const path = `client/public/assets/${name}`, source = read(path);
+  return ["tirzepatide-lp-patient-reviews.js", "tirzepatide-lp-patient-reviews-config.js", "tirzepatide-lp-patient-reviews-config.json", "tirzepatide-lp-patient-reviews.css", "tirzepatide-lp-trust.css"].includes(name) ? beforeTirzepatideLpDoctorReviews(path, source) : source;
+};
 const componentSource = asset("tirzepatide-lp-patient-reviews.js");
 const configSource = asset("tirzepatide-lp-patient-reviews-config.js");
 const configJsonSource = asset("tirzepatide-lp-patient-reviews-config.json");
@@ -1234,7 +1238,7 @@ describe("Tirzepatide LP patient reviews exact insertion-only checkpoint", () =>
     );
     for (const [name, expected] of Object.entries(protectedAssets)) {
       expect(
-        sha(name === "tirzepatide-lp-transport.js" ? beforeTirzepatideLpPaidMeta("client/public/assets/" + name, asset(name)) : readFileSync(resolve(root, "client/public/assets", name))),
+        sha(name === "tirzepatide-lp-transport.js" ? beforeTirzepatideLpPaidMeta("client/public/assets/" + name, asset(name)) : asset(name)),
         name
       ).toBe(expected);
     }

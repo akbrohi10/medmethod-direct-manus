@@ -3,7 +3,7 @@
  */
 (function (root) {
   "use strict";
-  root.MmdTirzepatideLpPatientReviewsReady = root.fetch("/assets/tirzepatide-lp-patient-reviews-config.json?v=df63c8fd", { credentials: "omit" })
+  root.MmdTirzepatideLpPatientReviewsReady = root.fetch("/assets/tirzepatide-lp-patient-reviews-config.json?v=c17ab42f", { credentials: "omit" })
     .then(function (response) { if (!response.ok) throw new Error("Public reviews unavailable"); return response.json(); })
     .then(function (config) {
       if (!config || !Array.isArray(config.reviews)) throw new Error("Invalid public review config");
