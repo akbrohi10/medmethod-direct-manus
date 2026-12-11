@@ -4305,3 +4305,12 @@ Pre-release evidence: 469 mocked tests in seven files, whole-project TypeScript,
 - [x] Independent read-only review found no material issues. All 1,098 other pre-existing tracked files were byte-identical before this append-only audit. Auto-publish verified OFF at configuration revision 4. Prepare checkpoint only; owner controls subsequent publication. No provider transaction, order, clinical submission, booking, lead, webhook, SMS/email, recording activation or publication.
 
 Implementation and validation are complete; save the approved checkpoint without publishing. Earlier diagnostic publication authority is not reused.
+
+## Tirzepatide hero doctor-card removal (2026-12-12)
+
+- [x] Remove the complete hero doctor headshot/name/role card shown in the owner's screenshot on existing `/Tirzepatide-LP`. Sole production edit is one exact HTML block deletion from checkpoint 44eacbc2; all other source bytes, inline scripts/styles and asset versions remain identical.
+- [x] Preserve medication image, hero copy, benefits, What's Included accordion, pricing, CTAs, new doctor credential card, Diane/Cassie reviews, disclaimer, quiz, checkout/payment, clinical flows, tracking/masks and real-visitor recording OFF. Natural vertical reflow only; no CSS, route, server, integration, secret, setting or worker changes.
+- [x] Reconcile requirements/architecture; add full-hash single-block inverse and four removal/scope tests. Layer only the exact approved removal into prior historical fixture readers and update the current hero-image assertion, retaining prior frozen expectations.
+- [x] 175 focused tests across seven suites, whole TypeScript, production build and whitespace pass. Verify mobile/desktop hero appearance and original accordion/CTA entry/Back behavior with write/provider/tracker requests blocked; no payment, order, clinical submission, booking, lead, webhook, message or recording activation.
+
+Checkpoint only, no publication. Automatic publishing verified OFF at configuration revision 4. Earlier checkpoint content remains preserved except the now explicitly removed hero doctor card.

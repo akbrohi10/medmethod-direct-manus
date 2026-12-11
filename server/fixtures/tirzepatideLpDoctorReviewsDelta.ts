@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { beforeTirzepatideLpHeroDoctorRemoval } from "./tirzepatideLpHeroDoctorRemovalDelta";
 
 type Delta = { beforeSHA256: string; afterSHA256: string; patches: Array<{ afterOffset: number; before: string; after: string }> };
 const hash = (source: string) => createHash("sha256").update(source).digest("hex");
@@ -9,6 +10,9 @@ export function beforeTirzepatideLpDoctorReviews(path: string, source: string): 
   const fixture = JSON.parse(readFileSync(new URL("./tirzepatideLpDoctorReviewsDelta.json", import.meta.url), "utf8")) as { assets: Record<string, Delta> };
   if (!Object.prototype.hasOwnProperty.call(fixture.assets, path)) throw new Error("Unrecognized doctor/reviews asset path");
   const delta = fixture.assets[path];
+  if (path === "client/public/tirzepatide-lp.html" && ![delta.beforeSHA256, delta.afterSHA256].includes(hash(source))) {
+    try { source = beforeTirzepatideLpHeroDoctorRemoval(source); } catch { /* Preserve the full-file fail-closed guard. */ }
+  }
   if (hash(source) === delta.beforeSHA256) return source;
   if (hash(source) !== delta.afterSHA256) throw new Error("Unrecognized doctor/reviews asset");
   for (const patch of [...delta.patches].reverse()) {

@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { beforeTirzepatideLpDoctorReviews } from "./fixtures/tirzepatideLpDoctorReviewsDelta";
+import { beforeTirzepatideLpHeroDoctorRemoval } from "./fixtures/tirzepatideLpHeroDoctorRemovalDelta";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const baseline = (path: string) => execFileSync("git", ["show", `1a608210d0416a0ed269a9ddd1b2249b2299c712:${path}`], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
@@ -45,7 +46,7 @@ function runtime() {
 
 describe("Current Tirzepatide doctor and two-review presentation", () => {
   it.each(Object.keys(fixture.assets))("round-trips only the approved exact file and rejects extra edits: %s", path => {
-    const current = read(path), original = baseline(path);
+    const current = path === htmlPath ? beforeTirzepatideLpHeroDoctorRemoval(read(path)) : read(path), original = baseline(path);
     expect(hash(current)).toBe(fixture.assets[path].afterSHA256);
     expect(beforeTirzepatideLpDoctorReviews(path, current)).toBe(original);
     expect(beforeTirzepatideLpDoctorReviews(path, original)).toBe(original);
@@ -63,11 +64,12 @@ describe("Current Tirzepatide doctor and two-review presentation", () => {
     expect(director).toContain('Menopause Society Certified Practitioner (MSCP)</span>');
     expect(director).toContain('Board-certified in Obesity Medicine (ABOM)</span>');
   });
-  it("has no director headshot, biography or broken badge source, while retaining the hero portrait", () => {
+  it("has no director or hero headshot, biography or broken badge source", () => {
     expect(director).not.toMatch(/<img|With 50,000\+ patients cared for|whole-health perspective|Co-Founder/);
     expect(html).not.toContain("Jumana");
     expect(html).not.toMatch(/Dr\. Al-Deek(?!, DO)/);
-    expect(html.match(/<img[^>]+alt="Dr\. Al-Deek, DO"/g)).toHaveLength(1);
+    expect(html).not.toContain('lp-director-chip');
+    expect(html.match(/<img[^>]+alt="Dr\. Al-Deek, DO"/g)).toBeNull();
     expect(director).toContain('aria-labelledby="medical-director-heading"');
   });
   it("keeps Diane and Cassie records exactly unchanged and removes only Maryam", () => {
