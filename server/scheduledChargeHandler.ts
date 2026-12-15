@@ -5,7 +5,7 @@
  *
  * Called by the global hourly Heartbeat cron job.
  * Sweeps all `deposit_paid` payments whose appointmentDate has passed (or is now)
- * and charges the $149 remaining balance off-session for each one.
+ * and charges the persisted remaining balance off-session for each one.
  *
  * Supports both Stripe and PayPal payment providers.
  *
@@ -14,15 +14,15 @@
  */
 
 import type { Request, Response } from "express";
-import Stripe from "stripe";
-import { and, eq, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, lte, notLike, or } from "drizzle-orm";
 import { getDb } from "./db";
 import { payments } from "../drizzle/schema";
 import { sdk } from "./_core/sdk";
-import { getStripeSettings } from "./db";
 import { createHeartbeatJob, listHeartbeatJobs } from "./_core/heartbeat";
 import { chargePayPalVault } from "./routers/paypal";
-import { sendPaymentEmailSafely } from "./emailService";
+import { collectStripeBalance } from "./scheduledPaymentOperations";
+import { assertRemainingCollectionAllowed } from "./scheduledPaymentState";
+import { getPaymentById } from "./db";
 
 /**
  * Ensure the global hourly sweep cron job exists.
@@ -107,6 +107,11 @@ export async function runSweep(): Promise<{
     .where(
       and(
         eq(payments.status, "deposit_paid"),
+        or(isNull(payments.scheduledChargePaymentCronTaskUid), and(
+          notLike(payments.scheduledChargePaymentCronTaskUid, "cancelled-%"),
+          notLike(payments.scheduledChargePaymentCronTaskUid, "collecting-balance-%"),
+          notLike(payments.scheduledChargePaymentCronTaskUid, "scheduling-balance-%")
+        )),
         isNotNull(payments.appointmentDate),
         lte(payments.appointmentDate, todayEndMs),
         or(
@@ -141,120 +146,11 @@ export async function runSweep(): Promise<{
       error?: string;
     }> = [];
 
-    // ── 3. Charge each due payment ───────────────────────────────────────────
-    for (const payment of duePayments) {
-      if (payment.paymentProvider === "paypal") {
-        // ── PayPal path — uses the same chargePayPalVault function as the admin "Charge $149 Now" button ──
-        if (!payment.paypalVaultToken) {
-          console.error(`[SweepDueCharges] No vault token for PayPal payment ${payment.id} — skipping`);
-          results.push({ paymentId: payment.id, provider: "paypal", status: "skipped_no_vault_token" });
-          continue;
-        }
-
-        try {
-          const mode = (payment.paypalMode ?? "sandbox") as "sandbox" | "live";
-          console.log(`[SweepDueCharges] Charging PayPal payment ${payment.id} via chargePayPalVault (mode=${mode})`);
-          const result = await chargePayPalVault(
-            payment.id,
-            payment.paypalVaultToken,
-            mode,
-            payment.paypalVaultPaymentSource ?? "card",
-          );
-
-          if (result.success) {
-            console.log(`[SweepDueCharges] PayPal payment ${payment.id} → fully_paid (captureId=${result.captureId})`);
-            results.push({ paymentId: payment.id, provider: "paypal", status: "fully_paid" });
-          } else {
-            console.error(`[SweepDueCharges] PayPal charge failed for payment ${payment.id}: ${result.error}`);
-            await db
-              .update(payments)
-              .set({ status: "failed", updatedAt: new Date() })
-              .where(eq(payments.id, payment.id));
-            results.push({ paymentId: payment.id, provider: "paypal", status: "failed", error: result.error });
-          }
-        } catch (ppErr: unknown) {
-          const errMsg = ppErr instanceof Error ? ppErr.message : String(ppErr);
-          console.error(`[SweepDueCharges] PayPal charge exception for payment ${payment.id}:`, errMsg);
-
-          await db
-            .update(payments)
-            .set({ status: "failed", updatedAt: new Date() })
-            .where(eq(payments.id, payment.id));
-
-          results.push({ paymentId: payment.id, provider: "paypal", status: "failed", error: errMsg });
-        }
-      } else {
-        // ── Stripe path ──────────────────────────────────────────────────────
-        if (!payment.scheduledChargePaymentIntentId) {
-          results.push({ paymentId: payment.id, provider: "stripe", status: "skipped_no_pi" });
-          continue;
-        }
-
-        if (!payment.stripeCustomerId || !payment.stripePaymentMethodId) {
-          console.error(`[SweepDueCharges] Missing customer/PM for Stripe payment ${payment.id}`);
-          results.push({ paymentId: payment.id, provider: "stripe", status: "skipped_no_pm" });
-          continue;
-        }
-
-        try {
-          const settings = await getStripeSettings();
-          if (!settings) {
-            console.error("[SweepDueCharges] Stripe not configured");
-            results.push({ paymentId: payment.id, provider: "stripe", status: "skipped_no_config" });
-            continue;
-          }
-
-          const secretKey =
-            settings.mode === "live" ? settings.liveSecretKey : settings.testSecretKey;
-
-          if (!secretKey) {
-            console.error("[SweepDueCharges] Stripe secret key missing");
-            results.push({ paymentId: payment.id, provider: "stripe", status: "skipped_no_key" });
-            continue;
-          }
-
-          const stripe = new Stripe(secretKey, { apiVersion: "2026-06-24.dahlia" });
-
-          const confirmedPi = await stripe.paymentIntents.confirm(
-            payment.scheduledChargePaymentIntentId,
-            {
-              payment_method: payment.stripePaymentMethodId,
-              off_session: true,
-            }
-          );
-
-          if (confirmedPi.status === "succeeded") {
-            await db
-              .update(payments)
-              .set({ status: "fully_paid", updatedAt: new Date() })
-              .where(eq(payments.id, payment.id));
-
-            await sendPaymentEmailSafely({
-              paymentId: payment.id,
-              templateKey: "balance_paid",
-              chargedAmount: payment.remainingAmount,
-              transactionId: confirmedPi.id,
-            });
-
-            console.log(`[SweepDueCharges] Stripe payment ${payment.id} → fully_paid`);
-            results.push({ paymentId: payment.id, provider: "stripe", status: "fully_paid" });
-          } else {
-            console.warn(`[SweepDueCharges] Unexpected Stripe PI status: ${confirmedPi.status} for payment ${payment.id}`);
-            results.push({ paymentId: payment.id, provider: "stripe", status: confirmedPi.status });
-          }
-        } catch (stripeErr: unknown) {
-          const errMsg = stripeErr instanceof Error ? stripeErr.message : String(stripeErr);
-          console.error(`[SweepDueCharges] Stripe confirm failed for payment ${payment.id}:`, errMsg);
-
-          await db
-            .update(payments)
-            .set({ status: "failed", updatedAt: new Date() })
-            .where(eq(payments.id, payment.id));
-
-          results.push({ paymentId: payment.id, provider: "stripe", status: "failed", error: errMsg });
-        }
-      }
-    }
+  // Every provider path re-reads state and atomically claims the balance. The
+  // original query may be stale by the time this loop reaches a payment.
+  for (const payment of duePayments) {
+    results.push(await collectDuePayment(payment.id, todayEndMs));
+  }
 
   return {
     ok: true,
@@ -262,6 +158,30 @@ export async function runSweep(): Promise<{
     results,
     timestamp: new Date().toISOString(),
   };
+}
+
+/** One due-payment operation; exposed for isolated mocked tests, not a new API. */
+export async function collectDuePayment(paymentId: number, todayEndMs: number): Promise<{ paymentId: number; provider: string; status: string; error?: string }> {
+  const payment = await getPaymentById(paymentId);
+  const provider = payment?.paymentProvider ?? "unknown";
+  try {
+    if (!payment) return { paymentId, provider, status: "skipped_not_found" };
+    assertRemainingCollectionAllowed(payment);
+    if (payment.status !== "deposit_paid" || !payment.appointmentDate || payment.appointmentDate > todayEndMs) {
+      return { paymentId, provider, status: "skipped_not_due" };
+    }
+    if (provider === "paypal") {
+      if (!payment.paypalVaultToken) return { paymentId, provider, status: "skipped_no_vault_token" };
+      const result = await chargePayPalVault(paymentId, payment.paypalVaultToken, payment.paypalMode ?? "sandbox", payment.paypalVaultPaymentSource ?? "card", todayEndMs);
+      return { paymentId, provider, status: result.success ? "fully_paid" : "failed", ...(result.error ? { error: result.error } : {}) };
+    }
+    await collectStripeBalance(paymentId, true, undefined, todayEndMs);
+    return { paymentId, provider, status: "fully_paid" };
+  } catch (error) {
+    // The guarded collector records only verified results. Never mark a stale,
+    // cancelled or unknown-in-flight payment as failed from this outer loop.
+    return { paymentId, provider, status: "blocked_or_failed", error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 // ─── HTTP handler (cron-only) ────────────────────────────────────────────────────────

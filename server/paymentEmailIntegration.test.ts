@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const stripeSource = readFileSync(new URL("./routers/stripe.ts", import.meta.url), "utf8");
 const paypalSource = readFileSync(new URL("./routers/paypal.ts", import.meta.url), "utf8");
 const scheduledSource = readFileSync(new URL("./scheduledChargeHandler.ts", import.meta.url), "utf8");
+const operationsSource = readFileSync(new URL("./scheduledPaymentOperations.ts", import.meta.url), "utf8");
 
 describe("payment email integration", () => {
   it("sends the first email only from successful Stripe and PayPal deposit completion branches", () => {
@@ -14,15 +15,17 @@ describe("payment email integration", () => {
   });
 
   it("uses the persisted remaining amount for $149 or referral-adjusted $99 balance emails", () => {
-    expect(stripeSource).toContain('templateKey: "balance_paid"');
-    expect(stripeSource).toContain("chargedAmount: remainingAmount");
+    expect(operationsSource).toContain('templateKey: "balance_paid"');
+    expect(operationsSource).toContain("chargedAmount: payment.remainingAmount");
+    expect(stripeSource).toContain("collectStripeBalance(input.paymentId");
     expect(paypalSource).toContain("chargedAmount: payment.remainingAmount");
-    expect(scheduledSource).toContain("chargedAmount: payment.remainingAmount");
+    expect(scheduledSource).toContain("collectStripeBalance(paymentId, true");
   });
 
   it("covers scheduled Stripe charges and the shared PayPal vault path with the non-blocking sender", () => {
-    expect(scheduledSource).toContain('import { sendPaymentEmailSafely } from "./emailService"');
-    expect(scheduledSource.indexOf('status: "fully_paid"')).toBeLessThan(scheduledSource.indexOf('templateKey: "balance_paid"'));
+    expect(operationsSource).toContain('import { sendPaymentEmailSafely } from "./emailService"');
+    expect(operationsSource.indexOf('status: "fully_paid"')).toBeLessThan(operationsSource.indexOf('templateKey: "balance_paid"'));
+    expect(scheduledSource).toContain('import { collectStripeBalance } from "./scheduledPaymentOperations"');
     expect(paypalSource).toContain("export async function chargePayPalVault");
     expect(paypalSource).toContain("await sendPaymentEmailSafely({");
   });

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getPaymentById: vi.fn(),
   getPaypalSettings: vi.fn(),
   updatePayment: vi.fn(),
+  compareAndSetPaymentState: vi.fn(),
   sendPaymentEmailSafely: vi.fn(),
 }));
 
@@ -13,6 +14,7 @@ vi.mock("../db", () => ({
   getPaymentById: mocks.getPaymentById,
   getPaypalSettings: mocks.getPaypalSettings,
   updatePayment: mocks.updatePayment,
+  compareAndSetPaymentState: mocks.compareAndSetPaymentState,
   getAllPayments: vi.fn(),
   upsertPaypalSettings: vi.fn(),
 }));
@@ -35,6 +37,10 @@ const settings = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getPaypalSettings.mockResolvedValue(settings);
+  mocks.compareAndSetPaymentState.mockImplementation(async (payment, data) => {
+    mocks.getPaymentById.mockResolvedValue({ ...payment, ...data });
+    return true;
+  });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -97,7 +103,7 @@ describe("masterclass PayPal Apple Pay", () => {
   });
 
   it("uses payment_source.apple_pay with a recurring merchant-initiated credential for the later balance", async () => {
-    mocks.getPaymentById.mockResolvedValue({ id: 717, remainingAmount: 14900, referralCode: null });
+    mocks.getPaymentById.mockResolvedValue({ id: 717, paymentProvider: "paypal", status: "deposit_paid", remainingAmount: 14900, referralCode: null, paypalMode: "sandbox", paypalVaultToken: "VAULT-APPLE", paypalVaultPaymentSource: "apple_pay" });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "ORDER-APPLE-149", status: "COMPLETED" }), { status: 201 }));
@@ -116,7 +122,7 @@ describe("masterclass PayPal Apple Pay", () => {
   });
 
   it("preserves the existing card-vault source for legacy and card deposits", async () => {
-    mocks.getPaymentById.mockResolvedValue({ id: 718, remainingAmount: 14900, referralCode: null });
+    mocks.getPaymentById.mockResolvedValue({ id: 718, paymentProvider: "paypal", status: "deposit_paid", remainingAmount: 14900, referralCode: null, paypalMode: "sandbox", paypalVaultToken: "VAULT-CARD" });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "ORDER-CARD-149", status: "COMPLETED" }), { status: 201 }));

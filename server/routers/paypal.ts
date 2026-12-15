@@ -28,6 +28,8 @@ import { sendPaymentEmailSafely } from "../emailService";
 import { formatUsdFromCents, STANDARD_CONSULTATION_PRICING } from "../referralCredits";
 import { createWl2OneTimePaymentRecord, WL2_ONE_TIME_PAYMENT } from "../wl2OneTimePayment";
 import { HOMEPAGE_PAYPAL_DEMO_SOURCE, isHomepagePayPalDemoPayment } from "../../shared/homepagePayPalDemo";
+import { assertRemainingCollectionAllowed, isScheduledPaymentCancelled } from "../scheduledPaymentState";
+import { claimBalanceCollection, completeBalanceCollection, requireBalanceClaim, releaseRejectedBalanceClaim, schedulePaymentBalance } from "../scheduledPaymentOperations";
 
 // ─── PayPal REST API helpers ──────────────────────────────────────────────────
 
@@ -95,13 +97,32 @@ export async function chargePayPalVault(
   vaultToken: string,
   mode: PayPalMode,
   vaultPaymentSource: PayPalVaultPaymentSource = "card",
+  dueThrough?: number,
 ): Promise<{ success: boolean; captureId?: string; error?: string }> {
   const payment = await getPaymentById(paymentId);
   if (!payment) return { success: false, error: "Payment record not found" };
   if (isHomepagePayPalDemoPayment(payment)) return { success: false, error: "Homepage Sandbox tests cannot charge a future balance" };
-  const client = await getPayPalClient(mode);
-  if (!client) return { success: false, error: `PayPal ${mode} credentials not configured` };
-  const remainingAmountUsd = formatUsdFromCents(payment.remainingAmount);
+  if (payment.paymentProvider !== "paypal") return { success: false, error: "Payment is not a PayPal payment" };
+  try { assertRemainingCollectionAllowed(payment); }
+  catch (error) { return { success: false, error: error instanceof Error ? error.message : String(error) }; }
+  if (!payment.paypalVaultToken) return { success: false, error: "No saved PayPal payment method on file" };
+  // Record mode, vault token and source are authoritative; callers cannot change environments.
+  if (dueThrough !== undefined && (!payment.appointmentDate || payment.appointmentDate > dueThrough || payment.status !== "deposit_paid")) return { success: false, error: "Scheduled payment is no longer due" };
+  const client = await getPayPalClient((payment.paypalMode ?? mode) as PayPalMode);
+  if (!client) return { success: false, error: `PayPal ${payment.paypalMode ?? mode} credentials not configured` };
+  const { payment: claimedPayment, claim } = await claimBalanceCollection(paymentId);
+  const freshPayment = await requireBalanceClaim(paymentId, claim);
+  if (dueThrough !== undefined && (!freshPayment.appointmentDate || freshPayment.appointmentDate > dueThrough || freshPayment.status !== "deposit_paid")) {
+    await releaseRejectedBalanceClaim(claimedPayment, claim, false);
+    return { success: false, error: "Scheduled payment is no longer due" };
+  }
+  if (!freshPayment.paypalVaultToken) {
+    await releaseRejectedBalanceClaim(claimedPayment, claim);
+    return { success: false, error: "Saved PayPal payment method was removed before charging" };
+  }
+  vaultToken = freshPayment.paypalVaultToken;
+  vaultPaymentSource = freshPayment.paypalVaultPaymentSource ?? "card";
+  const remainingAmountUsd = formatUsdFromCents(freshPayment.remainingAmount);
 
   // Create order using saved payment method (vault token)
   const createRes = await fetch(`${client.baseUrl}/v2/checkout/orders`, {
@@ -153,18 +174,18 @@ export async function chargePayPalVault(
   if (!createRes.ok) {
     const text = await createRes.text();
     console.error(`[chargePayPalVault] order creation failed: ${text}`);
+    // An explicit validation/card rejection did not create an order. Server errors
+    // and network timeouts retain the durable claim because the outcome is unknown.
+    if (createRes.status === 400 || createRes.status === 422) await releaseRejectedBalanceClaim(claimedPayment, claim);
     return { success: false, error: `PayPal order creation failed: ${text}` };
   }
 
   const order = (await createRes.json()) as { id: string; status: string };
+  if (!order.id) return { success: false, error: "PayPal did not return a balance order ID; reconcile the unknown provider outcome before retrying" };
 
   // If order is already COMPLETED (auto-captured), we're done
   if (order.status === "COMPLETED") {
-    await updatePayment(paymentId, {
-      status: "fully_paid",
-      paypalRemainingOrderId: order.id,
-      scheduledChargePaymentCronTaskUid: `cancelled-by-charge-${Date.now()}`,
-    });
+    await completeBalanceCollection(paymentId, claim, { paypalRemainingOrderId: order.id });
     await sendPaymentEmailSafely({
       paymentId,
       templateKey: "balance_paid",
@@ -174,7 +195,9 @@ export async function chargePayPalVault(
     return { success: true, captureId: order.id };
   }
 
-  // Otherwise capture it
+  // Otherwise capture it. Re-read cancellation immediately before the second
+  // provider write; PayPal CAPTURE-intent create may already have auto-collected.
+  await requireBalanceClaim(paymentId, claim);
   const captureRes = await fetch(
     `${client.baseUrl}/v2/checkout/orders/${order.id}/capture`,
     {
@@ -182,6 +205,7 @@ export async function chargePayPalVault(
       headers: {
         Authorization: `Bearer ${client.token}`,
         "Content-Type": "application/json",
+        "PayPal-Request-Id": `capture-remaining-${paymentId}`,
       },
     }
   );
@@ -195,12 +219,9 @@ export async function chargePayPalVault(
   if (capture.status !== "COMPLETED") {
     return { success: false, error: `PayPal capture status: ${capture.status}` };
   }
+  if (!capture.id) return { success: false, error: "PayPal did not return a capture ID; reconcile the unknown provider outcome before retrying" };
 
-  await updatePayment(paymentId, {
-    status: "fully_paid",
-    paypalRemainingOrderId: order.id,
-    scheduledChargePaymentCronTaskUid: `cancelled-by-charge-${Date.now()}`,
-  });
+  await completeBalanceCollection(paymentId, claim, { paypalRemainingOrderId: order.id });
 
   await sendPaymentEmailSafely({
     paymentId,
@@ -735,22 +756,11 @@ export const paypalRouter = router({
     )
     .mutation(async ({ input }) => {
       const payment = await getPaymentById(input.paymentId);
-      if (!payment) throw new TRPCError({ code: "NOT_FOUND", message: "Payment not found" });
-      if (payment.paymentProvider !== "paypal") {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Payment is not a PayPal payment" });
-      }
+      if (!payment || payment.paymentProvider !== "paypal") throw new TRPCError({ code: "NOT_FOUND", message: "PayPal payment not found" });
       if (isHomepagePayPalDemoPayment(payment)) throw new TRPCError({ code: "BAD_REQUEST", message: "Homepage Sandbox tests cannot schedule appointments or future charges" });
-      if (payment.status === "fully_paid") return { success: true, alreadyPaid: true };
-      if (payment.scheduledChargePaymentCronTaskUid && !payment.scheduledChargePaymentCronTaskUid.startsWith("cancelled")) {
-        return { success: true, alreadyScheduled: true };
-      }
-
-      await updatePayment(input.paymentId, {
-        appointmentDate: input.appointmentDate,
-        scheduledChargePaymentCronTaskUid: `paypal-sweep-${input.paymentId}-${Date.now()}`,
-      });
-
-      return { success: true };
+      assertRemainingCollectionAllowed(payment);
+      if (payment.appointmentDate) return { success: true, alreadyScheduled: true };
+      return schedulePaymentBalance(input.paymentId, input.appointmentDate);
     }),
 
   /** Admin: immediately charge the persisted remaining balance via the stored vault token. */
@@ -777,6 +787,7 @@ export const paypalRouter = router({
         });
       }
 
+      assertRemainingCollectionAllowed(payment);
       const mode = (payment.paypalMode ?? "sandbox") as PayPalMode;
       if (input.appointmentDate) {
         await updatePayment(input.paymentId, { appointmentDate: input.appointmentDate });
@@ -797,22 +808,20 @@ export const paypalRouter = router({
   retryFailed: superAdminOrAdminProcedure.mutation(async () => {
     const all = await getAllPayments();
     const failedWithVault = all.filter(
-      (p) => p.paymentProvider === "paypal" && p.status === "failed" && !!p.paypalVaultToken
+      (p) => p.paymentProvider === "paypal" && p.status === "failed" && !!p.paypalVaultToken && !isScheduledPaymentCancelled(p)
     );
 
     const results: Array<{ paymentId: number; status: string; error?: string }> = [];
 
     for (const payment of failedWithVault) {
       const mode = (payment.paypalMode ?? "sandbox") as PayPalMode;
-      // Reset to deposit_paid so chargePayPalVault won't reject it as already paid
-      await updatePayment(payment.id, { status: "deposit_paid" });
-      const result = await chargePayPalVault(payment.id, payment.paypalVaultToken!, mode, payment.paypalVaultPaymentSource ?? "card");
-      if (result.success) {
-        results.push({ paymentId: payment.id, status: "fully_paid" });
-      } else {
-        // Revert back to failed if charge failed again
-        await updatePayment(payment.id, { status: "failed" });
-        results.push({ paymentId: payment.id, status: "failed", error: result.error });
+      try {
+        // Do not reset status before acquiring the durable claim. The shared
+        // collector accepts failed records but refuses cancelled/in-flight ones.
+        const result = await chargePayPalVault(payment.id, payment.paypalVaultToken!, mode, payment.paypalVaultPaymentSource ?? "card");
+        results.push({ paymentId: payment.id, status: result.success ? "fully_paid" : "failed", ...(result.error ? { error: result.error } : {}) });
+      } catch (error) {
+        results.push({ paymentId: payment.id, status: "failed", error: error instanceof Error ? error.message : String(error) });
       }
     }
 

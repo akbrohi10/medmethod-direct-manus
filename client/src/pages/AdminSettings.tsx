@@ -14,6 +14,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import AdminEmailSettings from "@/components/AdminEmailSettings";
 import AdminQuizWebhooks from "@/components/AdminQuizWebhooks";
 import AdminTirzepatideLp from "@/components/AdminTirzepatideLp";
+import AdminScheduledPaymentActions, { isFutureChargeCancelled } from "@/components/AdminScheduledPaymentActions";
 import { trpc } from "@/lib/trpc";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -1046,7 +1047,7 @@ export default function AdminSettings() {
                             p.paypalVaultToken ? (
                               <span
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700"
-                                title={`Card is vaulted — $${(p.remainingAmount / 100).toFixed(2)} can be auto-charged`}
+                                title={isFutureChargeCancelled(p.scheduledChargePaymentCronTaskUid) ? "Card remains saved; future balance collection is cancelled." : `Card is vaulted — $${(p.remainingAmount / 100).toFixed(2)} can be auto-charged`}
                               >
                                 ✓ Card saved
                               </span>
@@ -1066,6 +1067,14 @@ export default function AdminSettings() {
                           {new Date(p.createdAt).toLocaleString()}
                         </td>
                         <td className="px-4 py-3">
+                          <AdminScheduledPaymentActions
+                            paymentId={p.id}
+                            patientName={p.patientName}
+                            status={p.status}
+                            remainingAmount={p.remainingAmount}
+                            scheduledUid={p.scheduledChargePaymentCronTaskUid}
+                            onChanged={() => { paymentsQuery.refetch(); }}
+                          />
                           {/* ── Fully paid ── */}
                           {p.status === "fully_paid" && (
                             <span className="text-xs text-green-600 font-medium">✓ Paid in full</span>
@@ -1113,7 +1122,7 @@ export default function AdminSettings() {
                           )}
 
                           {/* ── deposit_paid, not yet scheduled ── */}
-                          {p.status === "deposit_paid" && (!p.scheduledChargePaymentCronTaskUid || p.scheduledChargePaymentCronTaskUid.startsWith("cancelled")) && (() => {
+                          {p.status === "deposit_paid" && !isFutureChargeCancelled(p.scheduledChargePaymentCronTaskUid) && (!p.scheduledChargePaymentCronTaskUid || p.scheduledChargePaymentCronTaskUid.startsWith("cancelled")) && (() => {
                             const isPayPal = p.paymentProvider === "paypal";
                             const schedMut = isPayPal ? ppScheduleChargeMutation : scheduleChargeMutation;
                             const chargeMut = isPayPal ? ppChargeNowMutation : chargeNowMutation;

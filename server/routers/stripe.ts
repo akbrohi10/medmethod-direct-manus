@@ -29,6 +29,8 @@ import { publicProcedure, router, superAdminOrAdminProcedure } from "../_core/tr
 import { sendPaymentEmailSafely } from "../emailService";
 import { formatUsdFromCents, STANDARD_CONSULTATION_PRICING } from "../referralCredits";
 import { createWl2OneTimePaymentRecord, WL2_ONE_TIME_PAYMENT } from "../wl2OneTimePayment";
+import { cancelScheduledPayment, collectStripeBalance, schedulePaymentBalance } from "../scheduledPaymentOperations";
+import { isScheduledPaymentCancelled } from "../scheduledPaymentState";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -363,119 +365,21 @@ export const stripeRouter = router({
     )
     .mutation(async ({ input }) => {
       const payment = await getPaymentById(input.paymentId);
-      if (!payment) throw new Error("Payment record not found");
-
-      // Guard: only allow scheduling for payments that are in deposit_paid status
-      if (payment.status !== "deposit_paid") {
-        throw new Error(`Payment #${input.paymentId} is not in deposit_paid status (status: ${payment.status})`);
-      }
-
-      // Guard: prevent double-scheduling
-      if (payment.appointmentDate) {
-        throw new Error(`Payment #${input.paymentId} already has an appointment scheduled`);
-      }
-
-      // Use the Stripe mode that was active when the payment was created.
-      // This ensures we charge in the correct environment even if the admin
-      // has since switched between test and live mode.
-      const paymentStripeMode = payment.stripeMode ?? "test";
-      const stripe = await getStripeClientForMode(paymentStripeMode);
-      if (!stripe) throw new Error(`Stripe not configured for ${paymentStripeMode} mode`);
-
-      if (!payment.stripeCustomerId) {
-        throw new Error("No Stripe customer found for this payment. The patient may not have completed the payment form.");
-      }
-
-      // Auto-recover missing payment method.
-      // Strategy 1: retrieve from the original deposit PaymentIntent.
-      // Strategy 2: list the customer's saved payment methods.
-      let paymentMethodId = payment.stripePaymentMethodId;
-      if (!paymentMethodId) {
-        // Strategy 1: retrieve from deposit PaymentIntent
-        if (payment.depositPaymentIntentId) {
-          try {
-            const depositPi = await stripe.paymentIntents.retrieve(payment.depositPaymentIntentId);
-            console.log(`[Recovery] Deposit PI status: ${depositPi.status}, payment_method: ${JSON.stringify(depositPi.payment_method)}`);
-            const pmId = typeof depositPi.payment_method === "string"
-              ? depositPi.payment_method
-              : (depositPi.payment_method as any)?.id ?? null;
-            if (pmId) {
-              await updatePayment(input.paymentId, { stripePaymentMethodId: pmId, status: "deposit_paid" });
-              paymentMethodId = pmId;
-              console.log(`[Recovery] Recovered PM ${pmId} from deposit PI for payment #${input.paymentId}`);
-            } else {
-              console.warn(`[Recovery] Deposit PI ${payment.depositPaymentIntentId} has no payment_method attached (status: ${depositPi.status})`);
-            }
-          } catch (recoverErr: any) {
-            console.error(`[Recovery] Failed to retrieve deposit PI ${payment.depositPaymentIntentId}:`, recoverErr?.message ?? recoverErr);
-          }
-        }
-
-        // Strategy 2: list the customer's saved payment methods
-        if (!paymentMethodId && payment.stripeCustomerId) {
-          try {
-            const pms = await stripe.paymentMethods.list({
-              customer: payment.stripeCustomerId,
-              type: "card",
-              limit: 1,
-            });
-            const pm = pms.data[0];
-            if (pm) {
-              await updatePayment(input.paymentId, { stripePaymentMethodId: pm.id, status: "deposit_paid" });
-              paymentMethodId = pm.id;
-              console.log(`[Recovery] Recovered PM ${pm.id} from customer PM list for payment #${input.paymentId}`);
-            } else {
-              console.warn(`[Recovery] Customer ${payment.stripeCustomerId} has no saved payment methods`);
-            }
-          } catch (listErr: any) {
-            console.error(`[Recovery] Failed to list PMs for customer ${payment.stripeCustomerId}:`, listErr?.message ?? listErr);
-          }
-        }
-      }
-
-      if (!paymentMethodId) {
-        throw new Error("No payment method found. The patient's card could not be retrieved from Stripe. Please check the Stripe dashboard for this customer's payment methods.");
-      }
-
-      const remainingAmount = payment.remainingAmount;
-      const remainingAmountUsd = formatUsdFromCents(remainingAmount);
-
-      // Create the persisted remaining-balance PaymentIntent in "requires_confirmation" state.
-      // We will confirm it off-session on the appointment date via a cron job.
-      const pi = await stripe.paymentIntents.create({
-        amount: remainingAmount,
-        currency: "usd",
-        customer: payment.stripeCustomerId,
-        payment_method: paymentMethodId,
-        confirm: false, // Will be confirmed by cron on appointment date
-        description: `MedMethod Direct — $${remainingAmountUsd} remaining balance (consultation)`,
-        metadata: {
-          source: "medmethod-direct",
-          paymentId: String(input.paymentId),
-          appointmentDate: String(input.appointmentDate),
-          patientName: payment.patientName ?? "",
-          patientEmail: payment.patientEmail ?? "",
-          referral_code: payment.referralCode ?? "",
-          referral_credit_amount: formatUsdFromCents(payment.referralCreditAmount),
-          consultation_total_amount: formatUsdFromCents(payment.consultationTotalAmount),
-          remaining_amount: remainingAmountUsd,
-        },
-      });
-
-      // Save appointment date and scheduled PI to DB.
-      // The global hourly sweep cron (/api/scheduled/sweep-due-charges) will
-      // pick this up and charge it once the appointmentDate has passed.
-      await updatePayment(input.paymentId, {
-        appointmentDate: input.appointmentDate,
-        scheduledChargePaymentIntentId: pi.id,
-      });
-
-      return {
-        success: true,
-        scheduledPaymentIntentId: pi.id,
-        remainingAmount,
-      };
+      if (!payment || payment.paymentProvider !== "stripe") throw new TRPCError({ code: "NOT_FOUND", message: "Stripe payment not found" });
+      return schedulePaymentBalance(input.paymentId, input.appointmentDate);
     }),
+
+  /** Admin-only: stop future collection, not a refund or appointment cancellation. */
+  cancelScheduledPayment: superAdminOrAdminProcedure
+    .input(z.object({ paymentId: z.number().int().positive() }))
+    .mutation(({ input }) => cancelScheduledPayment(input.paymentId)),
+
+  /** Explicit admin action: prepare the correct provider and activate a new date.
+   * Public booking callbacks cannot clear an admin cancellation.
+   */
+  rescheduleCancelledPayment: superAdminOrAdminProcedure
+    .input(z.object({ paymentId: z.number().int().positive(), appointmentDate: z.number().int().positive() }))
+    .mutation(({ input }) => schedulePaymentBalance(input.paymentId, input.appointmentDate, true)),
 
   /**
    * Admin: immediately charge the $149 remaining balance now (off-session).
@@ -490,127 +394,24 @@ export const stripeRouter = router({
         appointmentDate: z.number().optional(), // UTC timestamp in ms (optional)
       })
     )
-    .mutation(async ({ input }) => {
-      const payment = await getPaymentById(input.paymentId);
-      if (!payment) throw new Error("Payment record not found");
+    .mutation(({ input }) => collectStripeBalance(input.paymentId, false, input.appointmentDate)),
 
-      if (payment.status === "fully_paid") {
-        throw new Error("This payment has already been paid in full.");
+  /** Admin retries never resurrect an admin-cancelled payment. Unknown outcomes
+   * keep their durable claims and are reported as conflicts, not retried blindly.
+   */
+  retryFailed: superAdminOrAdminProcedure.mutation(async () => {
+    const failed = (await getAllPayments()).filter((p) => p.paymentProvider === "stripe" && p.status === "failed" && !isScheduledPaymentCancelled(p));
+    const results: Array<{ paymentId: number; status: string; error?: string }> = [];
+    for (const payment of failed) {
+      try {
+        await collectStripeBalance(payment.id);
+        results.push({ paymentId: payment.id, status: "fully_paid" });
+      } catch (error) {
+        results.push({ paymentId: payment.id, status: "failed", error: error instanceof Error ? error.message : String(error) });
       }
-
-      if (!payment.stripeCustomerId) {
-        throw new Error("No Stripe customer found for this payment.");
-      }
-
-      const paymentStripeMode = payment.stripeMode ?? "test";
-      const stripe = await getStripeClientForMode(paymentStripeMode);
-      if (!stripe) throw new Error(`Stripe not configured for ${paymentStripeMode} mode`);
-
-      // Auto-recover missing payment method.
-      // Strategy 1: retrieve from the original deposit PaymentIntent.
-      // Strategy 2: list the customer's saved payment methods.
-      let paymentMethodId = payment.stripePaymentMethodId;
-      if (!paymentMethodId) {
-        // Strategy 1: retrieve from deposit PaymentIntent
-        if (payment.depositPaymentIntentId) {
-          try {
-            const depositPi = await stripe.paymentIntents.retrieve(payment.depositPaymentIntentId);
-            console.log(`[ChargeNow Recovery] Deposit PI status: ${depositPi.status}, payment_method: ${JSON.stringify(depositPi.payment_method)}`);
-            const pmId = typeof depositPi.payment_method === "string"
-              ? depositPi.payment_method
-              : (depositPi.payment_method as any)?.id ?? null;
-            if (pmId) {
-              await updatePayment(input.paymentId, { stripePaymentMethodId: pmId, status: "deposit_paid" });
-              paymentMethodId = pmId;
-              console.log(`[ChargeNow Recovery] Recovered PM ${pmId} from deposit PI for payment #${input.paymentId}`);
-            } else {
-              console.warn(`[ChargeNow Recovery] Deposit PI has no payment_method attached (status: ${depositPi.status})`);
-            }
-          } catch (recoverErr: any) {
-            console.error(`[ChargeNow Recovery] Failed to retrieve deposit PI:`, recoverErr?.message ?? recoverErr);
-          }
-        }
-
-        // Strategy 2: list the customer's saved payment methods
-        if (!paymentMethodId && payment.stripeCustomerId) {
-          try {
-            const pms = await stripe.paymentMethods.list({
-              customer: payment.stripeCustomerId,
-              type: "card",
-              limit: 1,
-            });
-            const pm = pms.data[0];
-            if (pm) {
-              await updatePayment(input.paymentId, { stripePaymentMethodId: pm.id, status: "deposit_paid" });
-              paymentMethodId = pm.id;
-              console.log(`[ChargeNow Recovery] Recovered PM ${pm.id} from customer PM list for payment #${input.paymentId}`);
-            } else {
-              console.warn(`[ChargeNow Recovery] Customer ${payment.stripeCustomerId} has no saved payment methods`);
-            }
-          } catch (listErr: any) {
-            console.error(`[ChargeNow Recovery] Failed to list PMs for customer:`, listErr?.message ?? listErr);
-          }
-        }
-      }
-
-      if (!paymentMethodId) {
-        throw new Error("No payment method found. The patient's card could not be retrieved from Stripe. Please check the Stripe dashboard for this customer's payment methods.");
-      }
-
-      const remainingAmount = payment.remainingAmount;
-      const remainingAmountUsd = formatUsdFromCents(remainingAmount);
-
-      // Create and immediately confirm the persisted remaining balance off-session.
-      const pi = await stripe.paymentIntents.create({
-        amount: remainingAmount,
-        currency: "usd",
-        customer: payment.stripeCustomerId,
-        payment_method: paymentMethodId,
-        confirm: true, // Charge immediately
-        off_session: true,
-        description: `MedMethod Direct — $${remainingAmountUsd} remaining balance (consultation, charged by admin)`,
-        metadata: {
-          source: "medmethod-direct",
-          paymentId: String(input.paymentId),
-          patientName: payment.patientName ?? "",
-          patientEmail: payment.patientEmail ?? "",
-          triggeredBy: "admin_charge_now",
-          referral_code: payment.referralCode ?? "",
-          referral_credit_amount: formatUsdFromCents(payment.referralCreditAmount),
-          consultation_total_amount: formatUsdFromCents(payment.consultationTotalAmount),
-          remaining_amount: remainingAmountUsd,
-        },
-      });
-
-      if (pi.status !== "succeeded") {
-        throw new Error(`Charge failed. Stripe status: ${pi.status}. Check Stripe dashboard for details.`);
-      }
-
-      // Save appointment date (if provided), mark fully paid, and clear the cron task
-      // so the Heartbeat job (if any) won't double-charge.
-      await updatePayment(input.paymentId, {
-        ...(input.appointmentDate ? { appointmentDate: input.appointmentDate } : {}),
-        status: "fully_paid",
-        // Clear the cron task UID so the admin UI shows 'Paid in full'
-        // and the scheduled handler skips this payment if it fires.
-        scheduledChargePaymentCronTaskUid: `cancelled-by-admin-${Date.now()}`,
-      });
-
-      await sendPaymentEmailSafely({
-        paymentId: input.paymentId,
-        templateKey: "balance_paid",
-        chargedAmount: remainingAmount,
-        transactionId: pi.id,
-      });
-
-      console.log(`[ChargeNow] Payment #${input.paymentId} charged $${remainingAmountUsd} immediately. PI: ${pi.id}`);
-
-      return {
-        success: true,
-        chargedPaymentIntentId: pi.id,
-        amount: remainingAmount / 100,
-      };
-    }),
+    }
+    return { attempted: failed.length, charged: results.filter((r) => r.status === "fully_paid").length, results };
+  }),
 
   /**
    * Admin: manually trigger the sweep cron to charge all due payments immediately.

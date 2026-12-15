@@ -57,6 +57,7 @@ describe("referral-credit payment integration", () => {
   const stripeRouter = readProjectFile("server/routers/stripe.ts");
   const paypalRouter = readProjectFile("server/routers/paypal.ts");
   const ghlHandler = readProjectFile("server/ghlWebhookHandler.ts");
+  const balanceOperations = readProjectFile("server/scheduledPaymentOperations.ts");
   const modal = readProjectFile("client/src/components/home1/LpConsultationModal2.tsx");
   const stripeForm = readProjectFile("client/src/components/home1/StripePaymentForm.tsx");
   const paypalForm = readProjectFile("client/src/components/home1/PayPalPaymentForm.tsx");
@@ -79,11 +80,13 @@ describe("referral-credit payment integration", () => {
   });
 
   it("charges the trusted persisted remaining amount in Stripe, PayPal, and GHL scheduling paths", () => {
-    expect(stripeRouter.match(/amount: remainingAmount/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(stripeRouter).toContain("schedulePaymentBalance(input.paymentId, input.appointmentDate)");
+    expect(stripeRouter).toContain("collectStripeBalance(input.paymentId, false, input.appointmentDate)");
+    expect(balanceOperations.match(/amount: payment.remainingAmount/g)?.length).toBeGreaterThanOrEqual(2);
     expect(paypalRouter).toContain('value: remainingAmountUsd');
     expect(paypalRouter).toContain("const payment = await getPaymentById(paymentId)");
-    expect(ghlHandler).toContain("const remainingAmount = matchingPayment.remainingAmount");
-    expect(ghlHandler).toContain("amount: remainingAmount");
+    expect(ghlHandler).toContain("schedulePaymentBalance(matchingPayment.id, appointmentTimestamp)");
+    expect(balanceOperations).toContain("remaining_amount: formatUsdFromCents(payment.remainingAmount)");
   });
 
   it("shows the field only on the homepage, directly below card information, and forwards referral details to GHL", () => {

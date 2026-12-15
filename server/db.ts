@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, lt } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, notLike, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   CareTeamBookingCalendarEvent,
@@ -178,7 +178,45 @@ export async function updatePayment(
   await db
     .update(payments)
     .set({ ...data, updatedAt: new Date() })
-    .where(eq(payments.id, id));
+    .where(and(
+      eq(payments.id, id),
+      // Legacy/public callbacks may never remove an admin cancellation or steal
+      // an in-flight balance claim. Guarded balance operations use the CAS below.
+      ...(data.scheduledChargePaymentCronTaskUid !== undefined || data.scheduledChargePaymentIntentId !== undefined || data.status !== undefined || data.appointmentDate !== undefined || data.remainingAmount !== undefined
+        ? [or(isNull(payments.scheduledChargePaymentCronTaskUid), and(
+            notLike(payments.scheduledChargePaymentCronTaskUid, "cancelled-by-admin-%"),
+            notLike(payments.scheduledChargePaymentCronTaskUid, "collecting-balance-%"),
+            notLike(payments.scheduledChargePaymentCronTaskUid, "scheduling-balance-%")
+          ))]
+        : [])
+    ));
+}
+
+/** Atomic durable guard shared by cancellation, scheduling and provider calls.
+ * No transaction/network lock is held; the marker serializes balance operations
+ * across processes. Unknown provider outcomes retain their claim (fail closed).
+ */
+export async function compareAndSetPaymentState(
+  expected: Payment,
+  data: Partial<InsertPayment>
+): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.update(payments).set({ ...data, updatedAt: new Date() }).where(and(
+    eq(payments.id, expected.id),
+    eq(payments.status, expected.status),
+    eq(payments.remainingAmount, expected.remainingAmount),
+    expected.scheduledChargePaymentCronTaskUid == null
+      ? isNull(payments.scheduledChargePaymentCronTaskUid)
+      : eq(payments.scheduledChargePaymentCronTaskUid, expected.scheduledChargePaymentCronTaskUid),
+    expected.scheduledChargePaymentIntentId == null
+      ? isNull(payments.scheduledChargePaymentIntentId)
+      : eq(payments.scheduledChargePaymentIntentId, expected.scheduledChargePaymentIntentId),
+    expected.appointmentDate == null
+      ? isNull(payments.appointmentDate)
+      : eq(payments.appointmentDate, expected.appointmentDate)
+  ));
+  return (result[0] as { affectedRows: number }).affectedRows === 1;
 }
 
 /**
