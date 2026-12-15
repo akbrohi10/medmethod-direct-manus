@@ -1,0 +1,515 @@
+{
+  "source": "medmethod-website.zip",
+  "source_sha256": "64b7c043f2548d844ec39ea4a61bebd756c60f1003e15cd1be39ebf1073a4488",
+  "source_base_checkpoint": "4940359e284e8f9fd5988d907c915396b906ba73",
+  "destination": "client/src/redesign/standalone/website/",
+  "preservation": "Every regular ZIP file imported byte-for-byte; no source edits.",
+  "preview": "Development only at /redesign/; current public pages and live domain unchanged.",
+  "files": [
+    {
+      "path": "404.html",
+      "bytes": 42498,
+      "sha256": "8d377035e11aedeb96d5fc05a28b91ddd27fb2642d669e19f76738c5a4f68295"
+    },
+    {
+      "path": "accessibility.html",
+      "bytes": 34223,
+      "sha256": "db92971908ac36f393fe6e91414c18ebcc5c16a562124a7453ab2069b96dfb47"
+    },
+    {
+      "path": "care-team.html",
+      "bytes": 52412,
+      "sha256": "f289fa54fe78ebeee4243e33fd3a6bf24f9fb3bff6a6630cb06dd8e0c67e60f4"
+    },
+    {
+      "path": "faq.html",
+      "bytes": 56206,
+      "sha256": "90254e995a65cc0984f3a32ce90d768787a136469cb0bd33c290c5c7156ccd5a"
+    },
+    {
+      "path": "hipaa-notice.html",
+      "bytes": 38189,
+      "sha256": "7dfdf6bdc6fd744ca8316af9368da255c8b680c5c5ee88362c8dc43886cd3dc2"
+    },
+    {
+      "path": "hormone-therapy.html",
+      "bytes": 76301,
+      "sha256": "15d8ab2aebb0d80f2e54593ce84a44303070f246613a34eb799f8f60635ab6a5"
+    },
+    {
+      "path": "index.html",
+      "bytes": 58582,
+      "sha256": "a45f9ae6f9439d2e2955b1e7d9581713bbccb1ccf7ff347762840c8aa009abf9"
+    },
+    {
+      "path": "liraglutide.html",
+      "bytes": 60165,
+      "sha256": "d4b6931060bee50567699324c3d792e72295f6087366bceaf240bf5bf07a72f1"
+    },
+    {
+      "path": "menopause.html",
+      "bytes": 76518,
+      "sha256": "b061e0691d317cd91940dcafe4f8ff92b665a87576d035cea92728075655d8c2"
+    },
+    {
+      "path": "organizations.html",
+      "bytes": 69603,
+      "sha256": "5d24d333e103cf31eae16dbcc6310489ece26e7c507b3c8ba8e5aaed06d62ccf"
+    },
+    {
+      "path": "pricing.html",
+      "bytes": 449,
+      "sha256": "5ab32e17a61e5a1308609cae79fdd90732e2ad844e44c67d9f49292bec98ce41"
+    },
+    {
+      "path": "primary-care.html",
+      "bytes": 54771,
+      "sha256": "08629aaaa86ec941ab8d8b4941d50977019354d1358297ce0e4c33c801aaa365"
+    },
+    {
+      "path": "privacy-policy.html",
+      "bytes": 37768,
+      "sha256": "eda562bc0c3c12da0263870ad7ba9306870bcf37b17e412f83755960dae02949"
+    },
+    {
+      "path": "semaglutide-drops.html",
+      "bytes": 58593,
+      "sha256": "26bd715e87a340d13e6ab3f9a0891bcc8205cf47877fb76faa1f545c65d1f403"
+    },
+    {
+      "path": "semaglutide.html",
+      "bytes": 58620,
+      "sha256": "b969525d4230455ea593c7258e187d92956c0472a2f4cebaca75dd66dafb1b61"
+    },
+    {
+      "path": "shipping-policy.html",
+      "bytes": 35960,
+      "sha256": "bc334dfb1573f84fc77cc8a68c6a3bf43758926be0dff9c24383db1fb60e2eb4"
+    },
+    {
+      "path": "subscription-policy.html",
+      "bytes": 36768,
+      "sha256": "97f237fcf2e9af7bcd695e637de6b6c67e9a4f565b54be83b41f6b9090a62414"
+    },
+    {
+      "path": "terms.html",
+      "bytes": 43871,
+      "sha256": "1e00fd27531d3ab7506dd6ed31f8a317225ef0f6a2239a6cd892775003ac78a0"
+    },
+    {
+      "path": "tirzepatide-drops.html",
+      "bytes": 59439,
+      "sha256": "f9cbfc765445c2d68410279c3a73bc775abbeeda817199a019d26d6b61e9297e"
+    },
+    {
+      "path": "tirzepatide.html",
+      "bytes": 57706,
+      "sha256": "ce819e649d15d070b760c794185c7a75dc6d342a65636725b1681be97f13c8d2"
+    },
+    {
+      "path": "urgent-care.html",
+      "bytes": 57046,
+      "sha256": "25cdda38281a5253fb598b4de511df3e7de38aae57e4170d4d372f53f73612a4"
+    },
+    {
+      "path": "weight-loss.html",
+      "bytes": 132699,
+      "sha256": "b158d92c76c654e7bce7641acf8bf131f1475364da480510201f9577572a9f13"
+    },
+    {
+      "path": "favicon.ico",
+      "bytes": 6246,
+      "sha256": "24377ff5e288086395bc28206119c3b71182390e009f670c972388e797301f4e"
+    },
+    {
+      "path": "sitemap.xml",
+      "bytes": 2553,
+      "sha256": "84d0633fa1c747dd0e8fe9faa37bbcb9221bf0b34a79fa6f2d1e575151cb60a2"
+    },
+    {
+      "path": "robots.txt",
+      "bytes": 93,
+      "sha256": "fe5f0848adca3e19cc84f4e307d7374860ad02f1d403d4eb3746855fee0dc667"
+    },
+    {
+      "path": "assets/brand-foundayo-pill.webp",
+      "bytes": 22730,
+      "sha256": "92fa012ddbe7ce7618bfefc3a4a06318ecec77d7c939fd9f60a6b00c46c62856"
+    },
+    {
+      "path": "assets/press-flow-space.png",
+      "bytes": 5380,
+      "sha256": "21e3b4b5cbd020861c0e9c3db5e515acb5ef4453a4bd18690f25142afce34dc1"
+    },
+    {
+      "path": "assets/favicon-192.png",
+      "bytes": 6780,
+      "sha256": "ce0cdf538ba4413069b6f2bf343cf621d8f08669e6469196859b7f59c727c90a"
+    },
+    {
+      "path": "assets/service-urgent-care.webp",
+      "bytes": 45084,
+      "sha256": "9a467a117ca8854b370d22a417e2b6e772c9bd42efc972000b228a3a0a4f1e7b"
+    },
+    {
+      "path": "assets/mmd-compounded-tirzepatide-drops.webp",
+      "bytes": 19464,
+      "sha256": "86290710495e69dbff0fca2c5dc8c667326192f90960bbf72fdcf51f0f5caabe"
+    },
+    {
+      "path": "assets/tirzepatide/asset-manifest.json",
+      "bytes": 5060,
+      "sha256": "37a52a786897778c8857fe57181a874286df300cdede7b70a3f4011561976ba1"
+    },
+    {
+      "path": "assets/tirzepatide/styles.css",
+      "bytes": 34721,
+      "sha256": "72c1313251eee215ae4661cd224ea06977e54f6ca91a4314b1aabaae166cf0d7"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-07-302de306.webp",
+      "bytes": 436742,
+      "sha256": "302de306ebbd67847bc68cc25cbbfe32748ee26f9befa1ace1c0ffd866bd546d"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-05-a24fac27.jpg",
+      "bytes": 287546,
+      "sha256": "a24fac27de689cec00f701d15bbf3b7775a04e8e3b48409e206d7f6794567c0f"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-06-43e27751.jpg",
+      "bytes": 324430,
+      "sha256": "43e27751740168e180369eac6430b446684777df6ecf660c2916e3abfa92f3f8"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-04-2c7abed2.jpg",
+      "bytes": 235475,
+      "sha256": "2c7abed2962461d3396bae4d856e65f3ffd5f6e981eb07a51220c9a23890704e"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-02-d756d7a7.jpg",
+      "bytes": 270895,
+      "sha256": "d756d7a7b5b4bb14de263f8f7e0b609d77de99f3f1ca3fef1fa6dd778a94bc53"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-03-94f64877.jpg",
+      "bytes": 264491,
+      "sha256": "94f648779b49af9f025208475cb82b2a61b7df9fab19744890d35d2b141f3ed5"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-01-a63b35ae.webp",
+      "bytes": 163240,
+      "sha256": "a63b35aebc9478e33a2185d7eeabcc4e4c3075e9fb641f615b92d286bb03a574"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-08-8607748f.webp",
+      "bytes": 147042,
+      "sha256": "8607748fb3e5948763660a622d7ed3065eecf7ce8c2a76989eed09b4f51cb4fb"
+    },
+    {
+      "path": "assets/tirzepatide/images/image-09-1c422dcd.svg",
+      "bytes": 210,
+      "sha256": "1c422dcd1aa3c4ad741ca987907d159a2d10df7ee809486b8d1ed694b5bcd357"
+    },
+    {
+      "path": "assets/tirzepatide/README.md",
+      "bytes": 2143,
+      "sha256": "3f1dbd001efab497fda93a4d8fec030c533670e1f39940b2b67a551084ee7e1f"
+    },
+    {
+      "path": "assets/tirzepatide/site-theme.css",
+      "bytes": 8481,
+      "sha256": "9bf80e23983e36fbc94aade5eb3a168f78fddfad6e136058c12e86ecac8f0605"
+    },
+    {
+      "path": "assets/tirzepatide/landing.js",
+      "bytes": 3835,
+      "sha256": "84f595a11d621974c88e3a4a1aaa6ce7d9a65fae0da132ee955ec4d7a97cc7be"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-02-71f3c985.woff2",
+      "bytes": 28464,
+      "sha256": "71f3c9851c5a94ad14308d00b15ea2ec207b65ba80a0e9a43d45b2ee9ea631bd"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-17-334990a8.woff2",
+      "bytes": 70804,
+      "sha256": "334990a82ce173e5169f5f0946c679f7d8c1ee8608eb29b56f85284802c712c9"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-09-0b5c779e.woff2",
+      "bytes": 17444,
+      "sha256": "0b5c779e32fa7f77b54ddec6ad4ced56a9aba3912ac8ffbe3fb15b9151996fc9"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-07-55033eba.woff2",
+      "bytes": 20364,
+      "sha256": "55033eba2c90554f80a4d64251083e855b3a2e5f60de8b5d76262cd0f991a8dc"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-15-440c36e0.woff2",
+      "bytes": 32004,
+      "sha256": "440c36e0fc081d064a111fac7eefbc5b8e0f9bc5ee1e108609b327b6936482d5"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-06-55a5eae3.woff2",
+      "bytes": 48828,
+      "sha256": "55a5eae3905de419effe79dc973f4afa59da2bc76216d7067b78ddb22ca7eff8"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-11-88716d1d.woff2",
+      "bytes": 88756,
+      "sha256": "88716d1d508846fb4152ee7f7e05b034b334c84206322efd828402e9a18d9265"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/LITERATA-OFL.txt",
+      "bytes": 4389,
+      "sha256": "8742963604cd89dc81437811a850018fc03b2bfad686d7422c8235967c87614e"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-04-ca72d2bc.woff2",
+      "bytes": 62724,
+      "sha256": "ca72d2bcea8f4daa783dbdfa2d9b46068c3ce38168e05918fb867aa453b4f890"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-08-2369f695.woff2",
+      "bytes": 32852,
+      "sha256": "2369f695838b8b03237e19e559bdc09f1f61748671d6a39736ae1547aefd09a8"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-03-5d18d31d.woff2",
+      "bytes": 31292,
+      "sha256": "5d18d31d23ada61ebee1d589b11d5da30db9e158f589d5e35221ba2b1a45de54"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-12-e7dd3038.woff2",
+      "bytes": 16548,
+      "sha256": "e7dd3038c6f29995387cc89858e3b073eb55fd060c05c277f390334d0bdbe8ac"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-01-2a32f58c.woff2",
+      "bytes": 15344,
+      "sha256": "2a32f58c4865640d84d60e6bade92c9345d8ad70376e6bdae4c0553d2f5b6f31"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-05-e82b185e.woff2",
+      "bytes": 16232,
+      "sha256": "e82b185e364c280300a247fe7949691b299f4f9baf61b37c7b778cc85dfaa2f5"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-14-1e19fc86.woff2",
+      "bytes": 18512,
+      "sha256": "1e19fc86642ab4a19277961e9bc47a844e802613ca47190f36ed856bdcbd48f6"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/DMSANS-OFL.txt",
+      "bytes": 4482,
+      "sha256": "9af36190332437f5ecd09974de43c1f7c77a310a996cdd8ceb25628b458840e1"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-10-265ad511.woff2",
+      "bytes": 71460,
+      "sha256": "265ad511d5de5b7d3641283bd4a3153e41ea45d714237d1af5bf86faa138af31"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-18-7478e192.woff2",
+      "bytes": 85672,
+      "sha256": "7478e1920209e51dcc235d151d2056a0a6e3c54b4436f7030d256f231fe09b58"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-16-401a15e7.woff2",
+      "bytes": 17792,
+      "sha256": "401a15e7e8161680a42a07e93b8a8169cd7a312b1511af89352ef135ef5eb30f"
+    },
+    {
+      "path": "assets/tirzepatide/fonts/font-13-9e1faecc.woff2",
+      "bytes": 48068,
+      "sha256": "9e1faecc45e112755363617c4963371d53b66b409f2ca626e57e7d9cd4b9bd06"
+    },
+    {
+      "path": "assets/tirzepatide/fonts.css",
+      "bytes": 14331,
+      "sha256": "9d949206e3dbae36d024dbd7c59ee9830e9b6dd752fd62514ebccdfb22074d2f"
+    },
+    {
+      "path": "assets/tirzepatide/config.js",
+      "bytes": 244,
+      "sha256": "8222dd39f23405c93420ff42041a3821b219b7dea9dbeeacae31ee237e39bcda"
+    },
+    {
+      "path": "assets/logo-mmd-white.png",
+      "bytes": 21061,
+      "sha256": "42d2fdf1109b81e67747b8f60d1a07d1f94647891b33b4c638a7facf9420c4b7"
+    },
+    {
+      "path": "assets/service-primary-care-premium2.webp",
+      "bytes": 43962,
+      "sha256": "7eaed3a91727e77b307625c9d2c1b6d298769065c2f5d01d1d1b85a31e82f832"
+    },
+    {
+      "path": "assets/legitscript-seal.png",
+      "bytes": 22205,
+      "sha256": "de01c510f9d098efd75446704bd4b5f283fe6f2d6fcfb38238a599ee3de04307"
+    },
+    {
+      "path": "assets/og-image.png",
+      "bytes": 609773,
+      "sha256": "39f40de32142fba9bd883b58a1f3923c8bb7af74d79dee5e529cbb0816f9dfe9"
+    },
+    {
+      "path": "assets/press-ntd.png",
+      "bytes": 8370,
+      "sha256": "234061382cf2ab565ccc3d2dee19924c9d149f7c34873c94a4816d5081699564"
+    },
+    {
+      "path": "assets/hero-video-visit-v2.webp",
+      "bytes": 80930,
+      "sha256": "6b0c131cd288aba433e622e8262a98377cf92f6d5f2f58cd44494d13791a5fb8"
+    },
+    {
+      "path": "assets/press-this-is-menopause.png",
+      "bytes": 44857,
+      "sha256": "2e1eb5f2be71fb41709f86fd9c3fea51bebb36d1536d101c9961d70be99ec664"
+    },
+    {
+      "path": "assets/mmd-compounded-semaglutide-vial.webp",
+      "bytes": 42388,
+      "sha256": "7db0b62722cc77f8e1512a53d4e767c252b877c6fed7d1101ab5f32a2314fd90"
+    },
+    {
+      "path": "assets/logo-mmd.png",
+      "bytes": 59859,
+      "sha256": "8cce65a34fef75c37cf1fef71abe8a95fd06b36b42729295fdb1fc081e148407"
+    },
+    {
+      "path": "assets/service-weight-loss.webp",
+      "bytes": 23940,
+      "sha256": "63276f6c89d7c40015994fc4c5e3924d18845e7ead7f365969608be23b8a1879"
+    },
+    {
+      "path": "assets/brand-zepbound-kwikpen.webp",
+      "bytes": 21856,
+      "sha256": "c2035fcca8745666c018b0b6bd0d681e6cea6426616e29f47f3801e65375a71f"
+    },
+    {
+      "path": "assets/service-primary-care-visit.webp",
+      "bytes": 27998,
+      "sha256": "ae80224537f366425f5899261f309c4b6a1f0d959007dbf7085a619381790ac9"
+    },
+    {
+      "path": "assets/press-daily-mail.png",
+      "bytes": 6431,
+      "sha256": "0eb21d3eb868be49bd6272508a6a560de4746ae7edc700b76239105bf6b60c4a"
+    },
+    {
+      "path": "assets/service-hormone-therapy.webp",
+      "bytes": 20600,
+      "sha256": "7f5fa1895c703cb3320bb5811661f350ae7d2a89118ae038a67c1606c151c647"
+    },
+    {
+      "path": "assets/service-menopause-friends.webp",
+      "bytes": 70978,
+      "sha256": "6b34a0be1c92dbf3c6f0b9c847f7a2b30b5336d9d04aa173c1a19b5479959383"
+    },
+    {
+      "path": "assets/brand-wegovy-pill.webp",
+      "bytes": 23244,
+      "sha256": "694a230bcbf67548838b6b86bfad5760e228253134c317788b6c5488a7f458d3"
+    },
+    {
+      "path": "assets/brand-wegovy-pen.webp",
+      "bytes": 20634,
+      "sha256": "7cfeafb9439eaebbe848cf6ce0a4d7bab7e7475f539e677a8b5692754bf883d7"
+    },
+    {
+      "path": "assets/service-primary-care-premium.webp",
+      "bytes": 44390,
+      "sha256": "094a04eec8f8baaecff946491b0ff60a8dc4cd96f65d0332a176a1e4536c6d48"
+    },
+    {
+      "path": "assets/service-primary-care.webp",
+      "bytes": 20740,
+      "sha256": "202f4d4f04cc8c06e6b77c0038f426ada735a8b190dbd73ad440fda257035ef1"
+    },
+    {
+      "path": "assets/mmd-compounded-semaglutide-drops.webp",
+      "bytes": 20100,
+      "sha256": "bc7221498079576a9ebabce9f1d4fd226a2d0f1e3063049fa2b74146e7dff98e"
+    },
+    {
+      "path": "assets/press-yahoo-health.png",
+      "bytes": 8171,
+      "sha256": "bd39949361746bc02dbd5c456e0275c2ce17611f9c2c2d28b02aff30f43fc17b"
+    },
+    {
+      "path": "assets/press-singlecare.png",
+      "bytes": 22314,
+      "sha256": "23f382110e31e38f4f0a44b1d8fc9fb6b1423c66c0674ada5eef04355af65dd3"
+    },
+    {
+      "path": "assets/press-scary-mommy.png",
+      "bytes": 14305,
+      "sha256": "242c2215558099b2f413cf406cbc77097d3708672276188953a0b4d7a58866f5"
+    },
+    {
+      "path": "assets/service-supplements.webp",
+      "bytes": 56450,
+      "sha256": "0c6d8b05dc502b0ff03514dcd718f95cc925ebded874f969975a3c7d886584d2"
+    },
+    {
+      "path": "assets/mmd-compounded-liraglutide-vial.webp",
+      "bytes": 41596,
+      "sha256": "d816920a88393ef86697869740e63f60a4e86879c989b049402337bc9e5aaa64"
+    },
+    {
+      "path": "assets/dr-al-deek.webp",
+      "bytes": 65932,
+      "sha256": "bed5b9a19c33f2929b8f71d633f76ab47f40a8bcfd14ba722e13ac1415c325ef"
+    },
+    {
+      "path": "assets/mscp-badge.png",
+      "bytes": 40489,
+      "sha256": "90595cf72ce5a651614f0bf56abc7eca0eecd4233de9297bee318bd5ac3137af"
+    },
+    {
+      "path": "assets/apple-touch-icon.png",
+      "bytes": 5942,
+      "sha256": "6a3afe7c918a1d8a5d51fc2f9bf104e1067038db7ef1a56b72c165f0cc91f01a"
+    },
+    {
+      "path": "assets/favicon-32.png",
+      "bytes": 782,
+      "sha256": "110da8899cadcdc6f4fad98f6451158b6443fde0fd5e814b297f0b3521973db4"
+    },
+    {
+      "path": "assets/hero-video-visit.webp",
+      "bytes": 102614,
+      "sha256": "36a94304d061cb4a8742c2d04e964bdf36a3a45a5b07415d711dc28055b8f837"
+    },
+    {
+      "path": "assets/press-womans-world.png",
+      "bytes": 15518,
+      "sha256": "20d2419da18294fac81d8b8338f753be165c669cacc8b25714c5ea62e05fbaf4"
+    },
+    {
+      "path": "assets/favicon-512.png",
+      "bytes": 23534,
+      "sha256": "3e47491023072b1f23d8b8e71380d129e9fb52a234841d1e76ff492986dce406"
+    },
+    {
+      "path": "assets/service-menopause.webp",
+      "bytes": 27720,
+      "sha256": "5c8db1cd2aa7fc29ba06074601424ea3469f94be24ef0dfa5db5d866c2a7f152"
+    },
+    {
+      "path": "assets/service-hormone-patch.webp",
+      "bytes": 42016,
+      "sha256": "73d3dcab0968121a12909400f8528855bdcf52d0d74383a3a72afd504829fdc3"
+    },
+    {
+      "path": "assets/service-weight-loss-pen.webp",
+      "bytes": 46432,
+      "sha256": "3907dd165e7d86b4bb424e64d18d555b97efd5f26ce029efb4f8683da6be838d"
+    }
+  ]
+}

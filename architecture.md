@@ -1,6 +1,6 @@
 # MedMethod Direct architecture
 
-The existing React 19 / Vite / TypeScript website and Express / tRPC server remain unchanged. The standalone `/Tirzepatide-LP` document is `client/public/tirzepatide-lp.html`, served by the current server with its existing privacy and route handling. No new page or routing behavior is needed.
+The existing React 19 / Vite / TypeScript website and Express / tRPC functional routes remain unchanged. The standalone `/Tirzepatide-LP` document is `client/public/tirzepatide-lp.html`, served by the current server with its existing privacy and route handling. The separate redesign review namespace does not replace or alter these pages.
 
 ## Doctor and patient reviews presentation
 
@@ -16,4 +16,10 @@ Use `client/src/redesign/pages/` for React draft pages, `components/` for draft-
 
 The project-root `archive/` stores previous approved page versions only after replacement. It is outside the existing Vite public directory, application source imports and server static root. Leave shared components, payment/submission modules, assets and integrations in place. Existing Git checkpoints remain the complete versioned rollback record.
 
-When a draft exists, add its own development-only preview entry with isolated styles and safe test behavior. For a later approved replacement, save a baseline checkpoint, archive only the superseded page, promote the replacement or update the route import while retaining the public URL, check relative imports/assets and functional parity, then save an unpublished checkpoint. Standalone pages use the current server handler and privacy/payment behavior rather than being converted to a new funnel. Setup itself creates no drafts, preview pages, route swaps, database changes or publication.
+The owner's uploaded `medmethod-website.zip` is stored byte-for-byte under `client/src/redesign/standalone/website/`; `import-manifest.json` records the ZIP digest and each imported file's size/hash. `server/redesignPreview.ts` owns only `/redesign` and `/redesign/*`, registered before existing application handlers. Development serves the uploaded home page, other HTML documents and assets directly, adding a base URL and review guard at response time. It does not alter uploaded files, import their CSS into React, or invoke the shared tracking/SPA layer. Known extensionless page names redirect to their `.html` draft while retaining the query string; unknown paths and traversal attempts return 404. Non-read methods return 405.
+
+`client/src/redesign/standalone/.gitignore` excludes `website/` from automatic Tailwind source discovery. The imported files are deliberately force-staged for versioning, not omitted from the checkpoint. This prevents the uploaded markup from generating extra global utilities; the entire existing compiled frontend asset map is verified identical to the pre-import build.
+
+Draft responses use no-store/no-referrer/noindex headers and a preview-specific CSP blocking connections, frames, workers and form actions. A capture-phase guard blocks form submissions and external/live-site links before supplied page handlers run; local menus, accordions and page links remain available. Production returns 404 for the redesign namespace without reading draft files. The uploaded robots/sitemap files remain inside the isolated source package, not the live public roots. No build/configuration, provider, database or current page changes are made.
+
+For a later approved replacement, save a baseline checkpoint, archive only the superseded page, promote the replacement or update the route import while retaining the public URL, check relative imports/assets and functional parity, then save an unpublished checkpoint. Current functional modules and privacy/payment behavior remain shared rather than being replaced by the static package's prototype forms. This import creates no live page swaps, integration connections, database changes or publication.

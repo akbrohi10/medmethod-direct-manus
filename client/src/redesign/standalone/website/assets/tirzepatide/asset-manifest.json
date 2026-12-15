@@ -1,0 +1,152 @@
+{
+  "source_path": "/Tirzepatide-LP",
+  "source_sha256": "ba0bf7c8682a6a9e6bc21fcb74308d4c36795cb4782f42f3a4556b0cf5cc476c",
+  "images": 9,
+  "font_files": 18,
+  "assets": [
+    {
+      "path": "assets/images/image-01-a63b35ae.webp",
+      "bytes": 163240,
+      "sha256": "a63b35aebc9478e33a2185d7eeabcc4e4c3075e9fb641f615b92d286bb03a574",
+      "mime": "image/webp"
+    },
+    {
+      "path": "assets/images/image-02-d756d7a7.jpg",
+      "bytes": 270895,
+      "sha256": "d756d7a7b5b4bb14de263f8f7e0b609d77de99f3f1ca3fef1fa6dd778a94bc53",
+      "mime": "image/jpeg"
+    },
+    {
+      "path": "assets/images/image-03-94f64877.jpg",
+      "bytes": 264491,
+      "sha256": "94f648779b49af9f025208475cb82b2a61b7df9fab19744890d35d2b141f3ed5",
+      "mime": "image/jpeg"
+    },
+    {
+      "path": "assets/images/image-04-2c7abed2.jpg",
+      "bytes": 235475,
+      "sha256": "2c7abed2962461d3396bae4d856e65f3ffd5f6e981eb07a51220c9a23890704e",
+      "mime": "image/jpeg"
+    },
+    {
+      "path": "assets/images/image-05-a24fac27.jpg",
+      "bytes": 287546,
+      "sha256": "a24fac27de689cec00f701d15bbf3b7775a04e8e3b48409e206d7f6794567c0f",
+      "mime": "image/jpeg"
+    },
+    {
+      "path": "assets/images/image-06-43e27751.jpg",
+      "bytes": 324430,
+      "sha256": "43e27751740168e180369eac6430b446684777df6ecf660c2916e3abfa92f3f8",
+      "mime": "image/jpeg"
+    },
+    {
+      "path": "assets/images/image-07-302de306.webp",
+      "bytes": 436742,
+      "sha256": "302de306ebbd67847bc68cc25cbbfe32748ee26f9befa1ace1c0ffd866bd546d",
+      "mime": "image/webp"
+    },
+    {
+      "path": "assets/images/image-08-8607748f.webp",
+      "bytes": 147042,
+      "sha256": "8607748fb3e5948763660a622d7ed3065eecf7ce8c2a76989eed09b4f51cb4fb",
+      "mime": "image/webp"
+    },
+    {
+      "path": "assets/images/image-09-1c422dcd.svg",
+      "bytes": 210,
+      "sha256": "1c422dcd1aa3c4ad741ca987907d159a2d10df7ee809486b8d1ed694b5bcd357",
+      "mime": "image/svg+xml"
+    },
+    {
+      "path": "assets/fonts/font-01-2a32f58c.woff2",
+      "bytes": 15344,
+      "sha256": "2a32f58c4865640d84d60e6bade92c9345d8ad70376e6bdae4c0553d2f5b6f31"
+    },
+    {
+      "path": "assets/fonts/font-02-71f3c985.woff2",
+      "bytes": 28464,
+      "sha256": "71f3c9851c5a94ad14308d00b15ea2ec207b65ba80a0e9a43d45b2ee9ea631bd"
+    },
+    {
+      "path": "assets/fonts/font-03-5d18d31d.woff2",
+      "bytes": 31292,
+      "sha256": "5d18d31d23ada61ebee1d589b11d5da30db9e158f589d5e35221ba2b1a45de54"
+    },
+    {
+      "path": "assets/fonts/font-04-ca72d2bc.woff2",
+      "bytes": 62724,
+      "sha256": "ca72d2bcea8f4daa783dbdfa2d9b46068c3ce38168e05918fb867aa453b4f890"
+    },
+    {
+      "path": "assets/fonts/font-05-e82b185e.woff2",
+      "bytes": 16232,
+      "sha256": "e82b185e364c280300a247fe7949691b299f4f9baf61b37c7b778cc85dfaa2f5"
+    },
+    {
+      "path": "assets/fonts/font-06-55a5eae3.woff2",
+      "bytes": 48828,
+      "sha256": "55a5eae3905de419effe79dc973f4afa59da2bc76216d7067b78ddb22ca7eff8"
+    },
+    {
+      "path": "assets/fonts/font-07-55033eba.woff2",
+      "bytes": 20364,
+      "sha256": "55033eba2c90554f80a4d64251083e855b3a2e5f60de8b5d76262cd0f991a8dc"
+    },
+    {
+      "path": "assets/fonts/font-08-2369f695.woff2",
+      "bytes": 32852,
+      "sha256": "2369f695838b8b03237e19e559bdc09f1f61748671d6a39736ae1547aefd09a8"
+    },
+    {
+      "path": "assets/fonts/font-09-0b5c779e.woff2",
+      "bytes": 17444,
+      "sha256": "0b5c779e32fa7f77b54ddec6ad4ced56a9aba3912ac8ffbe3fb15b9151996fc9"
+    },
+    {
+      "path": "assets/fonts/font-10-265ad511.woff2",
+      "bytes": 71460,
+      "sha256": "265ad511d5de5b7d3641283bd4a3153e41ea45d714237d1af5bf86faa138af31"
+    },
+    {
+      "path": "assets/fonts/font-11-88716d1d.woff2",
+      "bytes": 88756,
+      "sha256": "88716d1d508846fb4152ee7f7e05b034b334c84206322efd828402e9a18d9265"
+    },
+    {
+      "path": "assets/fonts/font-12-e7dd3038.woff2",
+      "bytes": 16548,
+      "sha256": "e7dd3038c6f29995387cc89858e3b073eb55fd060c05c277f390334d0bdbe8ac"
+    },
+    {
+      "path": "assets/fonts/font-13-9e1faecc.woff2",
+      "bytes": 48068,
+      "sha256": "9e1faecc45e112755363617c4963371d53b66b409f2ca626e57e7d9cd4b9bd06"
+    },
+    {
+      "path": "assets/fonts/font-14-1e19fc86.woff2",
+      "bytes": 18512,
+      "sha256": "1e19fc86642ab4a19277961e9bc47a844e802613ca47190f36ed856bdcbd48f6"
+    },
+    {
+      "path": "assets/fonts/font-15-440c36e0.woff2",
+      "bytes": 32004,
+      "sha256": "440c36e0fc081d064a111fac7eefbc5b8e0f9bc5ee1e108609b327b6936482d5"
+    },
+    {
+      "path": "assets/fonts/font-16-401a15e7.woff2",
+      "bytes": 17792,
+      "sha256": "401a15e7e8161680a42a07e93b8a8169cd7a312b1511af89352ef135ef5eb30f"
+    },
+    {
+      "path": "assets/fonts/font-17-334990a8.woff2",
+      "bytes": 70804,
+      "sha256": "334990a82ce173e5169f5f0946c679f7d8c1ee8608eb29b56f85284802c712c9"
+    },
+    {
+      "path": "assets/fonts/font-18-7478e192.woff2",
+      "bytes": 85672,
+      "sha256": "7478e1920209e51dcc235d151d2056a0a6e3c54b4436f7030d256f231fe09b58"
+    }
+  ]
+}

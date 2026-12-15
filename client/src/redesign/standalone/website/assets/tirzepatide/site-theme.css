@@ -1,0 +1,104 @@
+/* MedMethod Direct site theme for the Compounded Tirzepatide page (Brand Guidelines v2).
+   Loaded after styles.css; overrides the original template look. */
+:root{ --radius:24px; --shadow:0 24px 40px -28px rgba(6,38,59,.4); }
+body{ font-size:16px; line-height:1.55; }
+.wrap{ max-width:1240px; padding:0 24px; }
+h1,h2,h3{ font-family:"Literata",Georgia,serif !important; font-weight:660 !important; letter-spacing:-.4px; color:var(--navy); }
+.accent{ font-style:normal !important; font-weight:inherit !important; color:var(--teal); }
+.on-dark .accent{ color:#9ED3C5; }
+.eyebrow{ font-size:13px; font-weight:700; letter-spacing:1.6px; color:var(--eyebrow); }
+.eyebrow.on-dark{ color:#9ED3C5; }
+
+/* Buttons: fully rounded, Dark Teal primary */
+.btn{ border-radius:999px !important; background:var(--dark-teal) !important; color:#fff !important; font-family:"DM Sans",sans-serif; font-weight:700; min-height:56px; padding:0 30px; display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; }
+.btn:hover{ background:#00474B !important; }
+.on-dark .btn, .final-card .btn{ background:#fff !important; color:var(--dark-teal) !important; }
+
+/* Hero: cream, like the rest of the site */
+.hero{ background:var(--cream) !important; color:var(--slate); padding:44px 0 64px !important; }
+.hero::before, .hero::after{ display:none !important; }
+.hero h1{ color:var(--navy) !important; font-size:clamp(38px,4.6vw,56px) !important; line-height:1.06 !important; }
+.hero-pill{ background:var(--mint) !important; color:var(--eyebrow) !important; border:0 !important; font-weight:700; letter-spacing:1.2px; }
+.hero-compound{ margin:10px 0 0; font-size:13.5px; font-weight:600; color:var(--slate); }
+.hero-price{ color:var(--navy) !important; font-size:18px !important; }
+.hero-price strong{ font-family:"Literata",Georgia,serif; font-weight:660; font-size:30px; color:var(--eyebrow); }
+.hero-lede{ color:var(--slate) !important; font-size:17px; }
+.hero-checks li{ color:var(--navy) !important; font-weight:600 !important; }
+.hero-checks .check-dot{ background:var(--teal) !important; }
+.hero-micro{ color:var(--slate) !important; }
+.vial-card{ background:#F2EBE2 !important; border:1px solid var(--stone) !important; border-radius:32px !important; box-shadow:var(--shadow) !important; padding:0 !important; overflow:hidden; outline:0 !important; }
+.vial-card img{ border-radius:0 !important; }
+
+/* Care team chip (initials, no stock headshots) */
+.team-chip{ display:flex; align-items:center; gap:14px; background:#fff; border:1px solid var(--stone); border-radius:20px; padding:14px 18px; box-shadow:var(--shadow); margin:0 0 16px; }
+.ct-avatars{ display:flex; flex-shrink:0; }
+.ct-avatars span{ width:38px; height:38px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; border:2px solid #fff; }
+.ct-avatars span + span{ margin-left:-10px; }
+.team-chip .pc-name{ font-weight:700; color:var(--navy); font-size:15px; }
+.team-chip .pc-role{ font-size:13.5px; color:var(--slate); }
+
+/* Price card */
+.price-card{ background:#fff; border:1px solid var(--stone); border-radius:24px; padding:22px 24px; box-shadow:var(--shadow); }
+.price-card .pc-eyebrow{ font-size:12px; font-weight:700; letter-spacing:1.2px; color:var(--eyebrow); }
+.price-card .pc-amt{ display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; margin:6px 0 2px; }
+.price-card .pc-amt strong{ font-family:"Literata",Georgia,serif; font-weight:660; font-size:36px; line-height:1.1; color:var(--eyebrow); }
+.price-card .pc-amt span{ font-size:15px; font-weight:600; color:var(--slate); }
+.price-card .pc-sub{ font-size:14px; font-weight:600; color:var(--navy); }
+.price-card .included-list{ margin:16px 0 0; padding:16px 0 0; border-top:1px solid #EFEAE0; }
+.price-card .plan-notes{ margin-top:14px; }
+.price-card .pc-foot{ margin-top:12px; font-size:13px; color:#43525C; }
+
+/* Bands and cards */
+.marquee{ background:var(--mint) !important; color:var(--dark-teal) !important; border-top:1px solid #D5E7DC; border-bottom:1px solid #D5E7DC; }
+.marquee i{ color:var(--teal) !important; }
+.facts{ background:var(--cream) !important; }
+.fact, .study, .acc, .mech, .refs, .why-card, .inc-card{ border-radius:24px !important; }
+.fact, .study{ border:1px solid var(--stone) !important; box-shadow:var(--shadow) !important; background:#fff !important; }
+.why{ background:#06263B !important; }
+.why::before, .why::after, .included::before, .included::after{ display:none !important; }
+.included{ background:#003B3E !important; }
+.mission .mm-chip img{ height:22px; width:auto; display:block; }
+.team-showcase{ border-radius:24px !important; border:1px solid var(--stone); box-shadow:var(--shadow); overflow:hidden; background:#fff; }
+.team-showcase .ts-main{ width:100%; aspect-ratio:4/4.2; object-fit:cover; object-position:50% 20%; border-radius:0 !important; }
+.team-showcase .ts-caption{ padding:18px 20px 20px; }
+.promise{ border-radius:24px !important; }
+.final-card{ border-radius:32px !important; background:#003B3E !important; }
+.final-card h2{ font-family:"Literata",Georgia,serif !important; font-weight:660 !important; }
+.faq{ background:var(--mint) !important; border-top:1px solid #D5E7DC; }
+.disclaimer{ background:var(--cream) !important; border-top:1px solid var(--stone); padding:36px 0 44px !important; }
+.disclaimer p{ font-size:13px !important; line-height:1.6; color:#43525C !important; }
+
+/* Breadcrumb row */
+.tz-crumbs{ max-width:1240px; margin:0 auto; padding:18px 24px 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; font-size:14px; color:var(--slate); }
+.tz-crumbs a{ color:var(--slate); }
+.tz-back{ display:inline-flex; align-items:center; gap:6px; min-height:40px; font-weight:700; color:var(--dark-teal) !important; text-decoration:none; }
+@media (max-width:560px){ .tz-trail{ display:none !important; } }
+@media (max-width:860px){ .hero-grid{ grid-template-columns:1fr !important; gap:28px !important; } .vial-card{ max-width:520px; } }
+/* Plan picker inside the price card */
+.price-card [role="radiogroup"]{ display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+.price-card .plan{ width:100%; border-radius:18px !important; border:1.5px solid var(--stone) !important; background:#fff !important; box-shadow:none !important; font-family:"DM Sans",sans-serif; }
+.price-card .plan.selected{ border-color:var(--dark-teal) !important; background:#F3F8F5 !important; }
+.price-card .plan .amt{ font-family:"Literata",Georgia,serif; font-weight:660; color:var(--navy); }
+
+/* 3-month savings badge */
+.price-card .plan .plan-save{display:table;margin:4px 0 6px;padding:3px 10px;border-radius:999px;background:#003B3E;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.hero-price .hero-save{color:#00756B;font-weight:700}
+
+/* oral drops + cross-links */
+.price-card .pc-size-note{margin:10px 2px 0;font-size:13.5px;line-height:1.5;color:#3A4A55}
+.price-card .pc-alt{margin:10px 0 0;font-size:14px;line-height:1.5;color:#3A4A55}
+.price-card .pc-alt a{color:#00756B;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.science .drops-trial-note{max-width:760px;margin:-6px auto 22px;padding:12px 16px;border-radius:14px;background:#E8F3EC;color:#06263B;font-size:14.5px;line-height:1.55;text-align:center}
+
+/* vial size switch (liraglutide) */
+.price-card .size-pick{margin:12px 0 16px}
+.price-card .size-pick-label{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#00756B}
+.price-card .size-pick-label span{letter-spacing:0;text-transform:none;font-weight:600;color:#3A4A55}
+.price-card .size-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;border-radius:999px;background:#F7F3EB;border:1px solid #E3DED2}
+.price-card .size-opt{display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 10px;border:0;border-radius:999px;background:transparent;color:#06263B;font:inherit;cursor:pointer}
+.price-card .size-opt .size-name{font-size:15px;font-weight:700}
+.price-card .size-opt .size-from{font-size:12px;color:#3A4A55}
+.price-card .size-opt.selected{background:#003B3E;color:#fff;box-shadow:0 2px 8px rgba(0,59,62,.18)}
+.price-card .size-opt.selected .size-from{color:#E8F3EC}
+.price-card .size-opt:focus-visible{outline:3px solid #91B7AB;outline-offset:2px}
+.price-card .size-pick .pc-size-note{margin-top:8px}

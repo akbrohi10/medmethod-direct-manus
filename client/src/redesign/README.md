@@ -1,18 +1,26 @@
 # MMD redesign workspace
 
-This source folder holds new designs while the existing website remains unchanged. Workspace setup is complete; no pages have been redesigned or preview routes added yet.
+The owner's `medmethod-website.zip` has been imported into `standalone/website/`. All 101 regular files, including 22 HTML pages, retain their original bytes and folder structure. `import-manifest.json` records the archive and file hashes. No current page has been replaced or moved into the archive.
 
 | Folder | Contents |
 | --- | --- |
-| `pages/` | New React page designs |
+| `pages/` | Future React page designs |
 | `components/` | UI used only by redesign drafts |
-| `styles/` | CSS modules or styles scoped under a unique redesign root |
-| `standalone/` | Standalone HTML drafts, including a future Tirzepatide redesign |
+| `styles/` | CSS modules or uniquely scoped styles for future React drafts |
+| `standalone/website/` | Complete uploaded static website: HTML, images, fonts and scripts |
 
-Start by selecting a page and copying its actual current implementation into the appropriate folder. Preserve approved copy, pricing, medical credentials, assets and existing functional actions unless the owner requests a change. Reuse payment, form and submission modules rather than copying backend logic.
+The standalone `.gitignore` excludes `website/` from automatic Tailwind discovery so uploaded classes cannot change current frontend styling. The supplied package is intentionally committed with `git add -f`; use the same explicit command when saving later package edits. The current compiled frontend was verified byte-identical after import.
 
-Do not import draft styles into the global stylesheet or change shared UI used by current pages. Avoid bare global selectors, global resets and root token overrides in draft styles. Do not place draft HTML in `client/public/`, where it would become a production asset.
+## Review in unpublished Preview
 
-Add a development-only preview when a real draft is ready. Drafts must not appear in normal navigation, production route manifests or search sitemaps. Preview routes need their own tracking and submission safeguards; this folder does not provide backend isolation. The existing database and external accounts remain shared, so design QA uses dummy data and sandbox/provider-mocked actions without real submissions, payments, bookings or messages.
+Open `/redesign/` in this project's Preview to see the uploaded homepage. Follow the package's local navigation or open `/redesign/menopause.html`, `/redesign/weight-loss.html`, `/redesign/tirzepatide.html`, or any other supplied page name. Known extensionless names redirect to their `.html` draft. The package's `pricing.html` redirects to its own homepage's services section.
 
-After owner approval, save a baseline checkpoint, archive the superseded page under the project-root `archive/`, and promote the approved design while keeping its original public URL. Check imports, asset paths, responsive layout and existing functional flows. Save a checkpoint only; publishing is a separate owner-controlled action.
+`server/redesignPreview.ts` serves only this namespace in development, outside the existing React application and tracking layer. It adds a base URL and review safeguards to responses without changing uploaded files. Assets and styles remain inside the preview namespace. Preview responses are no-store, no-referrer and noindex; network connections, form actions, embedded frames and workers are blocked. Google Fonts is allowed for the supplied typography. Form submissions and external/live-site links show a preview notice rather than starting real activity.
+
+This is an imported static design, not a working replacement for the current backend. Several medication CTAs point to an unfinished `#assessment` destination; the package does not include a working assessment, payment checkout or patient-submission system. The supplied contact forms normally display prototype success without an endpoint; the preview guard blocks them before that can mislead a reviewer. Do not enter real patient or contact data.
+
+Saving this checkpoint does not activate `https://medmethoddirect.com/redesign/`. Production returns 404 for the namespace and the imported sources are not copied into the public/static root. Public review access or replacing current pages requires a separate approved change and owner-controlled publication.
+
+## Later page promotion
+
+Keep future React styles out of the global stylesheet and leave shared UI, backend modules and integrations unchanged unless specifically approved. After the owner approves a replacement, save a baseline checkpoint, archive only the superseded page under the project-root `archive/`, then promote the approved design while retaining the original public URL. Check imports, asset paths, responsive layout and functional parity using safe test data. Save a checkpoint without publishing; publishing remains a separate owner-controlled action.

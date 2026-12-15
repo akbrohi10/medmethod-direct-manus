@@ -28,6 +28,7 @@ import { renderTirzepatideLpPriceHtml } from "../tirzepatideLpPriceHtml";
 import { registerTirzepatidePaidMetaFrame, injectTirzepatidePaidMetaEligibility } from "../tirzepatideLpPaidMeta";
 import { registerRetiredFranchiseTopPicksRoutes } from "../franchiseTopPicksRoutes";
 import { registerMenopauseWebinarRoutes } from "../menopauseWebinarRoutes";
+import { registerRedesignPreviewRoutes } from "../redesignPreview";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -51,6 +52,7 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  registerRedesignPreviewRoutes(app, path.resolve(import.meta.dirname, "../../client/src/redesign/standalone/website"), process.env.NODE_ENV === "development");
   // ── Stripe payment webhook — MUST be registered BEFORE express.json() ──────
   // Stripe signature verification requires the raw request body (a Buffer).
   // express.raw() captures it before express.json() parses it away.
