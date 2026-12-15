@@ -4314,3 +4314,13 @@ Implementation and validation are complete; save the approved checkpoint without
 - [x] 175 focused tests across seven suites, whole TypeScript, production build and whitespace pass. Verify mobile/desktop hero appearance and original accordion/CTA entry/Back behavior with write/provider/tracker requests blocked; no payment, order, clinical submission, booking, lead, webhook, message or recording activation.
 
 Checkpoint only, no publication. Automatic publishing verified OFF at configuration revision 4. Earlier checkpoint content remains preserved except the now explicitly removed hero doctor card.
+
+## Same-project redesign workspace setup (2026-12-16)
+
+- [x] Prepare `client/src/redesign/` with tracked `pages/`, `components/`, `styles/` and `standalone/` source folders plus concise draft and promotion guidance. No page has been selected, copied, redesigned or swapped; no preview route or gallery has been implemented.
+- [x] Create project-root `archive/` outside public/static roots, reserved for superseded page source after owner approval. No current page or shared dependency has been moved.
+- [x] Reconcile requirements and architecture: page-local styles, unchanged shared backend/integrations, individually approved replacements retaining their public URLs, safe dummy/sandbox/provider-mocked design QA, and owner-controlled publication. Folder separation is not database or provider isolation.
+- [x] Confirm all existing application source, routes, global styles, payment/clinical flows, database code, integrations, tracking and real-visitor recording safeguards remain byte-identical. Only project documentation and tracked empty-folder placeholders are changed.
+- [x] TypeScript, production build and whitespace checks pass. Read-only local homepage and `/Tirzepatide-LP` requests return HTTP 200. No browser/provider activity, payment, order, patient submission, booking, lead, webhook, message, database mutation, configuration change or recording activation.
+
+Save the approved folder-only setup as a checkpoint without publishing. Automatic publishing verified OFF at configuration revision 4; existing unpublished work and previous todo history preserved. Publishing and actual page replacement remain separate owner-approved actions.

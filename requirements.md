@@ -11,3 +11,11 @@ The doctor section has no headshot or biography paragraph. Its eyebrow reads “
 Patient reviews show Diane M. and Cassie R. only, centered as two cards on desktop and stacked on mobile. Their existing text, photographs, design, result figures and exact “Individual results vary” disclaimer remain unchanged. The shared review array and generic renderer remain usable for a third real review later; no dummy third review is added.
 
 All other page content, prices, section order, styling, quiz branching and answers, plan/checkout, Corepay/NetValve payment processing and security checks, Phase 2, consents, signature, submission payloads, tracking and masking remain unchanged. Real-visitor recording stays off. Verification must not create a payment, order, clinical submission, booking, lead, webhook or message. Provide desktop and mobile screenshots of the doctor and review sections.
+
+## Same-project redesign workspace
+
+Prepare a separate `client/src/redesign/` area for new page designs, page-local components, scoped styles and standalone HTML drafts. Keep every current page, public URL, database connection, payment flow and integration unchanged while the designs are being built. No page has been selected for redesign yet; this setup does not create a replacement design or new preview route.
+
+Once the owner approves a replacement, promote that page individually while keeping its existing public URL. Preserve the previous page version in the project-root `archive/` folder, outside the public/static directories and active application imports. Do not move current pages or shared dependencies into the archive before approval. Use the existing backend and functional flows rather than duplicating them.
+
+Future drafts must have scoped styles that do not affect current pages. Add development-only previews when actual draft pages are ready, keeping drafts out of normal navigation and published route lists. The workspace is part of the same application, not a separate database or payment/messaging environment; use dummy data and sandbox/provider-mocked checks, with real submissions and messages disabled during design review. Save checkpoints without publishing and keep automatic publishing off.
