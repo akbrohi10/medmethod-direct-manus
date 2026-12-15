@@ -12,6 +12,7 @@ const root = path.join(workspace, "standalone/website");
 const manifest = JSON.parse(readFileSync(path.join(workspace, "import-manifest.json"), "utf8")) as {
   files: { path: string; bytes: number; sha256: string }[];
 };
+const files = new Set(manifest.files.map(file => file.path));
 let server: Server;
 let productionServer: Server;
 let origin: string;
@@ -68,10 +69,19 @@ describe("Current application preservation", () => {
 });
 
 describe("Actual isolated HTTP preview", () => {
-  it.each(manifest.files.filter(f => f.path.endsWith(".html")))("serves only response-time additions: $path", async file => {
-    const response = await fetch(`${origin}/redesign/${file.path}`);
+  it.each(manifest.files.filter(f => f.path.endsWith(".html") && f.path !== "pricing.html"))("serves direct clean URL with only response-time additions: $path", async file => {
+    const route = file.path === "index.html" ? "/redesign/" : "/redesign/" + file.path.slice(0, -5);
+    const response = await fetch(`${origin}${route}`, { redirect: "manual" });
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe(prepareRedesignPreviewHtml(readFileSync(path.join(root, file.path), "utf8")));
+    expect(response.headers.get("location")).toBeNull();
+    const source = readFileSync(path.join(root, file.path), "utf8");
+    const html = await response.text();
+    expect(html).toBe(prepareRedesignPreviewHtml(source, files));
+    const originalScripts = source.match(/<script\b[\s\S]*?<\/script\s*>/gi) || [];
+    const previewScripts = (html.match(/<script\b[\s\S]*?<\/script\s*>/gi) || []).filter(script => !script.startsWith("<script data-mmd-redesign-preview>"));
+    expect(previewScripts).toEqual(originalScripts);
+    const anchors = html.match(/<a\b[^>]*>/gi) || [];
+    for (const anchor of anchors) expect(anchor).not.toMatch(/\shref\s*=\s*["'][a-z0-9-]+\.html(?:[?#"'])/i);
     expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -89,12 +99,22 @@ describe("Actual isolated HTTP preview", () => {
   });
   it("serves the uploaded homepage at the namespace root", async () => {
     const response = await fetch(`${origin}/redesign/`);
-    expect(await response.text()).toBe(prepareRedesignPreviewHtml(readFileSync(path.join(root, "index.html"), "utf8")));
+    expect(await response.text()).toBe(prepareRedesignPreviewHtml(readFileSync(path.join(root, "index.html"), "utf8"), files));
   });
-  it.each(["/redesign", "/redesign/menopause", "/redesign/menopause/"])("retains raw query in namespace redirects: %s", async route => {
+  it.each(["/redesign", "/redesign/index", "/redesign/index/", "/redesign/menopause/"])("retains raw query in clean namespace redirects: %s", async route => {
     const response = await fetch(`${origin}${route}?x=%2F%2b&x=1`, { redirect: "manual" });
     expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe(`${route === "/redesign" ? "/redesign/" : "/redesign/menopause.html"}?x=%2F%2b&x=1`);
+    expect(response.headers.get("location")).toBe(`${route.includes("menopause") ? "/redesign/menopause" : "/redesign/"}?x=%2F%2b&x=1`);
+  });
+  it.each(manifest.files.filter(f => f.path.endsWith(".html")))("redirects old HTML address inward without query loss: $path", async file => {
+    const response = await fetch(`${origin}/redesign/${file.path}?x=%2F%2b&x=1`, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`${file.path === "index.html" ? "/redesign/" : "/redesign/" + file.path.slice(0, -5)}?x=%2F%2b&x=1`);
+  });
+  it("preserves the supplied pricing services redirect without exposing an HTML address", async () => {
+    const response = await fetch(`${origin}/redesign/pricing?x=%2F%2b&x=1`, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/redesign/?x=%2F%2b&x=1#services");
   });
   it.each(["POST", "PUT", "DELETE", "PATCH"])("rejects %s before any provider activity", async method => {
     const response = await fetch(`${origin}/redesign/`, { method, body: "dummy" });
@@ -118,10 +138,42 @@ describe("Actual isolated HTTP preview", () => {
     expect(response.headers.has("x-robots-tag")).toBe(false);
     expect(await response.text()).toContain("Existing");
   });
-  it.each(["/redesign", "/redesign/", "/redesign/index.html", "/redesign/assets/logo-mmd.png"])("never exposes draft files in production: %s", async route => {
+  it.each(["/redesign", "/redesign/", "/redesign/index.html", "/redesign/menopause", "/redesign/pricing", "/redesign/assets/logo-mmd.png"])("never exposes draft files in production: %s", async route => {
     const response = await fetch(`${productionOrigin}${route}`);
     expect(response.status).toBe(404);
     expect(await response.text()).toContain("unpublished Preview only");
+  });
+});
+
+describe("Clean preview link destinations", () => {
+  it.each([
+    ["menopause.html", "/redesign/menopause"],
+    ["organizations.html?for=brokers&x=%2F%2b#team", "/redesign/organizations?for=brokers&x=%2F%2b#team"],
+    ["index.html#services", "/redesign/#services"],
+    ["weight-loss.html?x=1&amp;x=2#medications", "/redesign/weight-loss?x=1&amp;x=2#medications"],
+    ["unknown.html", "unknown.html"],
+    ["https://medmethoddirect.com/menopause.html", "https://medmethoddirect.com/menopause.html"],
+    ["assets/logo-mmd.png", "assets/logo-mmd.png"],
+    ["#assessment", "#assessment"],
+  ])("rewrites only a known local page: %s", (href, expected) => {
+    const source = `<html><head></head><body><a href="${href}">Unchanged label</a></body></html>`;
+    const html = prepareRedesignPreviewHtml(source, files);
+    expect(html).toContain(`<a href="${expected}">Unchanged label</a>`);
+  });
+  it("leaves metadata, script strings, comments and asset references intact", () => {
+    const source = `<html><head><link rel="canonical" href="index.html"><script>var example='<a href="menopause.html">';</script></head><body><!-- <a href="menopause.html"> --><img src="assets/logo-mmd.png"><a href='menopause.html#faq'>Read</a></body></html>`;
+    const html = prepareRedesignPreviewHtml(source, files);
+    expect(html).toContain('<link rel="canonical" href="index.html">');
+    expect(html).toContain(`<script>var example='<a href="menopause.html">';</script>`);
+    expect(html).toContain('<!-- <a href="menopause.html"> -->');
+    expect(html).toContain('<img src="assets/logo-mmd.png">');
+    expect(html).toContain("<a href='/redesign/menopause#faq'>Read</a>");
+  });
+  it("keeps native same-page anchor and relative-asset resolution on a clean page", () => {
+    const html = prepareRedesignPreviewHtml('<html><head></head><body><a href="#request">Start</a><img src="assets/logo-mmd.png"></body></html>', files);
+    expect(html).not.toContain("<base");
+    expect(new URL("#request", "https://preview.example/redesign/menopause?source=qa").href).toBe("https://preview.example/redesign/menopause?source=qa#request");
+    expect(new URL("assets/logo-mmd.png", "https://preview.example/redesign/menopause?source=qa").pathname).toBe("/redesign/assets/logo-mmd.png");
   });
 });
 
@@ -137,9 +189,9 @@ describe("Review guard behavior before supplied scripts", () => {
     });
     return { handlers, alerts, html };
   }
-  it("injects base and capture handlers ahead of original script without changing its content", () => {
+  it("injects capture handlers ahead of original script without changing its content", () => {
     const { html } = harness();
-    expect(html.indexOf('<base href="/redesign/">')).toBeLessThan(html.indexOf("data-mmd-redesign-preview"));
+    expect(html).not.toContain("<base");
     expect(html.indexOf("data-mmd-redesign-preview")).toBeLessThan(html.indexOf("/* supplied */"));
     expect(html).toContain("<script>/* supplied */</script>");
   });

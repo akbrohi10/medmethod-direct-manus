@@ -38,8 +38,22 @@ const reviewGuard = `<script data-mmd-redesign-preview>
 })();
 </script>`;
 
-export function prepareRedesignPreviewHtml(html: string): string {
-  return html.replace(/<head\b[^>]*>/i, (head) => `${head}\n<base href="/redesign/">\n${reviewGuard}`);
+function cleanPagePath(file: string): string {
+  return file === "index.html" ? prefix + "/" : prefix + "/" + file.slice(0, -5);
+}
+
+export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>()): string {
+  // Rewrite only local anchor destinations for known supplied pages. Assets,
+  // external URLs, metadata, scripts, copy and original source bytes stay intact.
+  html = html.replace(/<script\b[\s\S]*?<\/script\s*>|<style\b[\s\S]*?<\/style\s*>|<!--[\s\S]*?-->|<a\b[^>]*>/gi, tag => {
+    if (!/^<a\b/i.test(tag)) return tag;
+    return tag.replace(/(\s)href(\s*=\s*)(["'])([^"']*)\3/i, (attribute, space, equals, quote, value) => {
+      const local = /^([a-z0-9-]+\.html)([?#][\s\S]*)?$/i.exec(value);
+      if (!local || !files.has(local[1])) return attribute;
+      return `${space}href${equals}${quote}${cleanPagePath(local[1])}${local[2] || ""}${quote}`;
+    });
+  });
+  return html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${reviewGuard}`);
 }
 
 function collectFiles(root: string, relative = ""): Set<string> {
@@ -79,10 +93,21 @@ export function registerRedesignPreviewRoutes(app: Express, root: string, enable
     if (relative.includes("\\") || relative.includes("\0") || relative.split("/").some(part => part === "." || part === ".." || part.startsWith("."))) {
       res.status(404).type("text").send("Draft not found."); return;
     }
+    if (/^[a-z0-9-]+\.html$/.test(relative) && files.has(relative)) {
+      res.redirect(302, cleanPagePath(relative) + query); return;
+    }
     if (!relative) relative = "index.html";
-    else if (!files.has(relative) && /^[a-z0-9-]+\/?$/.test(relative)) {
-      const alias = relative.replace(/\/$/, "") + ".html";
-      if (files.has(alias)) { res.redirect(302, prefix + "/" + alias + query); return; }
+    else if (/^[a-z0-9-]+\/?$/.test(relative) && files.has(relative.replace(/\/$/, "") + ".html")) {
+      const file = relative.replace(/\/$/, "") + ".html";
+      if (relative.endsWith("/") || file === "index.html") {
+        res.redirect(302, cleanPagePath(file) + query); return;
+      }
+      relative = file;
+    }
+    // The supplied pricing document is already a services-section redirect.
+    // Keep that behavior in the clean namespace without an intermediate .html URL.
+    if (relative === "pricing.html") {
+      res.redirect(302, prefix + "/" + query + "#services"); return;
     }
     if (!files.has(relative)) { res.status(404).type("text").send("Draft not found."); return; }
     const file = path.join(root, relative);
@@ -90,7 +115,7 @@ export function registerRedesignPreviewRoutes(app: Express, root: string, enable
       const resolved = realpathSync(file);
       if (!resolved.startsWith(realRoot + path.sep)) throw new Error("Draft outside source root");
       const bytes = readFileSync(resolved);
-      if (relative.endsWith(".html")) res.type("html").send(prepareRedesignPreviewHtml(bytes.toString("utf8")));
+      if (relative.endsWith(".html")) res.type("html").send(prepareRedesignPreviewHtml(bytes.toString("utf8"), files));
       else res.type(path.extname(relative)).send(bytes);
     } catch { res.status(404).type("text").send("Draft not found."); }
   });
