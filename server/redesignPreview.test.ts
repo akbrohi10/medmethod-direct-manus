@@ -76,9 +76,9 @@ describe("Actual isolated HTTP preview", () => {
     expect(response.headers.get("location")).toBeNull();
     const source = readFileSync(path.join(root, file.path), "utf8");
     const html = await response.text();
-    expect(html).toBe(prepareRedesignPreviewHtml(source, files));
+    expect(html).toBe(prepareRedesignPreviewHtml(source, files, file.path));
     const originalScripts = source.match(/<script\b[\s\S]*?<\/script\s*>/gi) || [];
-    const previewScripts = (html.match(/<script\b[\s\S]*?<\/script\s*>/gi) || []).filter(script => !script.startsWith("<script data-mmd-redesign-preview>"));
+    const previewScripts = (html.match(/<script\b[\s\S]*?<\/script\s*>/gi) || []).filter(script => !/^<script data-mmd-redesign-(?:preview|hormone-booking)>/.test(script));
     expect(previewScripts).toEqual(originalScripts);
     const anchors = html.match(/<a\b[^>]*>/gi) || [];
     for (const anchor of anchors) expect(anchor).not.toMatch(/\shref\s*=\s*["'][a-z0-9-]+\.html(?:[?#"'])/i);
@@ -88,7 +88,7 @@ describe("Actual isolated HTTP preview", () => {
     const csp = response.headers.get("content-security-policy")!;
     expect(csp).toContain("connect-src 'none'");
     expect(csp).toContain("form-action 'none'");
-    expect(csp).toContain("frame-src 'none'");
+    expect(csp).toContain(file.path === "hormone-therapy.html" ? "frame-src 'self'" : "frame-src 'none'");
     expect(csp).not.toContain("frame-ancestors 'none'");
   });
   it.each(manifest.files.filter(f => !f.path.endsWith(".html")))("serves exact isolated asset bytes: $path", async file => {

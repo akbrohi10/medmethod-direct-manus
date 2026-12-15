@@ -42,18 +42,33 @@ function cleanPagePath(file: string): string {
   return file === "index.html" ? prefix + "/" : prefix + "/" + file.slice(0, -5);
 }
 
-export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>()): string {
+export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>(), sourceFile?: string): string {
   // Rewrite only local anchor destinations for known supplied pages. Assets,
   // external URLs, metadata, scripts, copy and original source bytes stay intact.
   html = html.replace(/<script\b[\s\S]*?<\/script\s*>|<style\b[\s\S]*?<\/style\s*>|<!--[\s\S]*?-->|<a\b[^>]*>/gi, tag => {
     if (!/^<a\b/i.test(tag)) return tag;
+    if (sourceFile === "hormone-therapy.html") {
+      if (/\sdata-track=["']hormone-therapy_book["']/.test(tag)) {
+        return tag.replace(/\shref\s*=\s*(["'])[^"']*\1/i, ' href="/redesign/_deposit" data-mmd-redesign-deposit="approved"');
+      }
+      if (/\sdata-track=["']hormone-therapy_(?:form_)?call["']/.test(tag)) {
+        return tag.replace(/\shref\s*=\s*(["'])[^"']*\1/i, ' href="/care-team-booking" data-mmd-redesign-care-call="approved"');
+      }
+    }
     return tag.replace(/(\s)href(\s*=\s*)(["'])([^"']*)\3/i, (attribute, space, equals, quote, value) => {
       const local = /^([a-z0-9-]+\.html)([?#][\s\S]*)?$/i.exec(value);
       if (!local || !files.has(local[1])) return attribute;
       return `${space}href${equals}${quote}${cleanPagePath(local[1])}${local[2] || ""}${quote}`;
     });
   });
-  return html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${reviewGuard}`);
+  const bridge = sourceFile === "hormone-therapy.html"
+    ? `<script data-mmd-redesign-hormone-booking>${readFileSync(path.resolve(import.meta.dirname, "../client/src/redesign/components/hormone-deposit-bridge.js"), "utf8")}</script>`
+    : "";
+  const guard = sourceFile === "hormone-therapy.html" ? reviewGuard.replace(
+    '    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
+    '    if (link.getAttribute("data-mmd-redesign-care-call") === "approved" && target.origin === location.origin && target.pathname === "/care-team-booking" && !target.search && !target.hash) return;\n    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
+  ) : reviewGuard;
+  return html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${guard}${bridge ? "\n" + bridge : ""}`);
 }
 
 function collectFiles(root: string, relative = ""): Set<string> {
@@ -93,6 +108,13 @@ export function registerRedesignPreviewRoutes(app: Express, root: string, enable
     if (relative.includes("\\") || relative.includes("\0") || relative.split("/").some(part => part === "." || part === ".." || part.startsWith("."))) {
       res.status(404).type("text").send("Draft not found."); return;
     }
+    if (relative === "_deposit") {
+      // Render only the unchanged homepage modal in its own styled document;
+      // do not load HomeHrt3, App, site tags, or the static draft's prototype form.
+      res.setHeader("Content-Security-Policy", "object-src 'none'; base-uri 'self'; worker-src 'none'");
+      res.type("html").send(readFileSync(path.resolve(root, "../../components/hormone-deposit-form.html"), "utf8"));
+      return;
+    }
     if (/^[a-z0-9-]+\.html$/.test(relative) && files.has(relative)) {
       res.redirect(302, cleanPagePath(relative) + query); return;
     }
@@ -115,7 +137,8 @@ export function registerRedesignPreviewRoutes(app: Express, root: string, enable
       const resolved = realpathSync(file);
       if (!resolved.startsWith(realRoot + path.sep)) throw new Error("Draft outside source root");
       const bytes = readFileSync(resolved);
-      if (relative.endsWith(".html")) res.type("html").send(prepareRedesignPreviewHtml(bytes.toString("utf8"), files));
+      if (relative === "hormone-therapy.html") res.setHeader("Content-Security-Policy", policy.replace("frame-src 'none'", "frame-src 'self'"));
+      if (relative.endsWith(".html")) res.type("html").send(prepareRedesignPreviewHtml(bytes.toString("utf8"), files, relative));
       else res.type(path.extname(relative)).send(bytes);
     } catch { res.status(404).type("text").send("Draft not found."); }
   });
