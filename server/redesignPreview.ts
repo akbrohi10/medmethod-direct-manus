@@ -45,13 +45,15 @@ function cleanPagePath(file: string): string {
 export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>(), sourceFile?: string): string {
   // Rewrite only local anchor destinations for known supplied pages. Assets,
   // external URLs, metadata, scripts, copy and original source bytes stay intact.
+  const bookingTrack = sourceFile === "hormone-therapy.html" ? "hormone-therapy" : sourceFile === "menopause.html" ? "menopause" : undefined;
   html = html.replace(/<script\b[\s\S]*?<\/script\s*>|<style\b[\s\S]*?<\/style\s*>|<!--[\s\S]*?-->|<a\b[^>]*>/gi, tag => {
     if (!/^<a\b/i.test(tag)) return tag;
-    if (sourceFile === "hormone-therapy.html") {
-      if (/\sdata-track=["']hormone-therapy_book["']/.test(tag)) {
+    if (bookingTrack) {
+      const track = /\sdata-track=["']([^"']+)["']/.exec(tag)?.[1];
+      if (track === bookingTrack + "_book") {
         return tag.replace(/\shref\s*=\s*(["'])[^"']*\1/i, ' href="/redesign/_deposit" data-mmd-redesign-deposit="approved"');
       }
-      if (/\sdata-track=["']hormone-therapy_(?:form_)?call["']/.test(tag)) {
+      if (track === bookingTrack + "_call" || track === bookingTrack + "_form_call") {
         return tag.replace(/\shref\s*=\s*(["'])[^"']*\1/i, ' href="/care-team-booking" data-mmd-redesign-care-call="approved"');
       }
     }
@@ -61,10 +63,10 @@ export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<stri
       return `${space}href${equals}${quote}${cleanPagePath(local[1])}${local[2] || ""}${quote}`;
     });
   });
-  const bridge = sourceFile === "hormone-therapy.html"
+  const bridge = bookingTrack
     ? `<script data-mmd-redesign-hormone-booking>${readFileSync(path.resolve(import.meta.dirname, "../client/src/redesign/components/hormone-deposit-bridge.js"), "utf8")}</script>`
     : "";
-  const guard = sourceFile === "hormone-therapy.html" ? reviewGuard.replace(
+  const guard = bookingTrack ? reviewGuard.replace(
     '    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
     '    if (link.getAttribute("data-mmd-redesign-care-call") === "approved" && target.origin === location.origin && target.pathname === "/care-team-booking" && !target.search && !target.hash) return;\n    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
   ) : reviewGuard;
@@ -137,7 +139,7 @@ export function registerRedesignPreviewRoutes(app: Express, root: string, enable
       const resolved = realpathSync(file);
       if (!resolved.startsWith(realRoot + path.sep)) throw new Error("Draft outside source root");
       const bytes = readFileSync(resolved);
-      if (relative === "hormone-therapy.html") res.setHeader("Content-Security-Policy", policy.replace("frame-src 'none'", "frame-src 'self'"));
+      if (relative === "hormone-therapy.html" || relative === "menopause.html") res.setHeader("Content-Security-Policy", policy.replace("frame-src 'none'", "frame-src 'self'"));
       if (relative.endsWith(".html")) res.type("html").send(prepareRedesignPreviewHtml(bytes.toString("utf8"), files, relative));
       else res.type(path.extname(relative)).send(bytes);
     } catch { res.status(404).type("text").send("Draft not found."); }

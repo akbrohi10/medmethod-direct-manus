@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  if (location.pathname !== "/redesign/hormone-therapy") return;
+  if (location.pathname !== "/redesign/hormone-therapy" && location.pathname !== "/redesign/menopause") return;
   var layer = null, frame = null, trigger = null, previousOverflow = "";
   function close() {
     if (!layer) return;

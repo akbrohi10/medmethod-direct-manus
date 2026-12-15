@@ -88,7 +88,7 @@ describe("Actual isolated HTTP preview", () => {
     const csp = response.headers.get("content-security-policy")!;
     expect(csp).toContain("connect-src 'none'");
     expect(csp).toContain("form-action 'none'");
-    expect(csp).toContain(file.path === "hormone-therapy.html" ? "frame-src 'self'" : "frame-src 'none'");
+    expect(csp).toContain(["hormone-therapy.html", "menopause.html"].includes(file.path) ? "frame-src 'self'" : "frame-src 'none'");
     expect(csp).not.toContain("frame-ancestors 'none'");
   });
   it.each(manifest.files.filter(f => !f.path.endsWith(".html")))("serves exact isolated asset bytes: $path", async file => {

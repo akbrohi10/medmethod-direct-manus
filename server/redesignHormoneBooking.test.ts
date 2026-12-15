@@ -98,12 +98,12 @@ describe("Approved hormone draft CTA wiring", () => {
       .replace(/ href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g, ' href="tel:+18883627011"');
     expect(restored).toBe(baseline);
   });
-  it.each(["index.html", "menopause.html", "weight-loss.html", "tirzepatide.html"])("does not change other draft responses: %s", file => {
+  it.each(["index.html", "care-team.html", "weight-loss.html", "tirzepatide.html"])("does not change other draft responses: %s", file => {
     const original = readFileSync(path.join(root, file), "utf8");
     expect(prepareRedesignPreviewHtml(original, files, file)).toBe(prepareRedesignPreviewHtml(original, files));
   });
   it("does not apply approved attributes or bridge to an identical CTA on another page", () => {
-    const other = prepareRedesignPreviewHtml(source, files, "menopause.html");
+    const other = prepareRedesignPreviewHtml(source, files, "weight-loss.html");
     expect(other).not.toContain("data-mmd-redesign-deposit");
     expect(other).not.toContain("data-mmd-redesign-care-call");
     expect(other).not.toContain("data-mmd-redesign-hormone-booking");
@@ -143,7 +143,7 @@ describe("Approved hormone draft CTA wiring", () => {
   it.each(["/care-team-booking?x=1", "/care-team-booking#x", "https://other.example/care-team-booking", "tel:+18883627011", "/", "/api/trpc/paypal.createOrder"])("retains other navigation blocks: %s", href => {
     expect(guardHarness().blocked(href)).toBe(true);
   });
-  it("does not allow even marked care links on another draft", () => { expect(guardHarness("menopause.html").blocked("/care-team-booking")).toBe(true); });
+  it("does not allow even marked care links on another draft", () => { expect(guardHarness("weight-loss.html").blocked("/care-team-booking")).toBe(true); });
 });
 
 describe("Actual overlay script state and message trust", () => {
@@ -181,7 +181,57 @@ describe("Actual overlay script state and message trust", () => {
     frame.contentWindow.location.href = destination; frame.events.load(); expect(h.navigations).toHaveLength(0);
   });
   it("does not start on another draft or react to unapproved clicks", () => {
-    expect(bridgeHarness("/redesign/menopause").docHandlers).toEqual({});
+    expect(bridgeHarness("/redesign/weight-loss").docHandlers).toEqual({});
     const h = bridgeHarness(); h.click(false); expect(h.children).toHaveLength(0);
   });
+});
+
+describe("Menopause draft reuses the approved homepage popup", () => {
+  const menopauseSource = readFileSync(path.join(root, "menopause.html"), "utf8");
+  const menopauseHtml = prepareRedesignPreviewHtml(menopauseSource, files, "menopause.html");
+  it("serves all three deposit and three call links with the same existing overlay", async () => {
+    const response = await fetch(origin + "/redesign/menopause");
+    expect(await response.text()).toBe(menopauseHtml);
+    expect(menopauseHtml.match(/href="\/redesign\/_deposit" data-mmd-redesign-deposit="approved"/g)).toHaveLength(3);
+    expect(menopauseHtml.match(/href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g)).toHaveLength(3);
+    expect(menopauseHtml).toContain('data-track="menopause_form_call"');
+    expect(menopauseHtml).toContain(bridge);
+    expect(response.headers.get("content-security-policy")).toContain("frame-src 'self'");
+    expect(response.headers.get("content-security-policy")).toContain("connect-src 'none'");
+  });
+  it("preserves the complete original design and scripts through an exact response inverse", () => {
+    const restored = menopauseHtml
+      .replace(/\n<script data-mmd-redesign-hormone-booking>[\s\S]*?<\/script>/, "")
+      .replace('    if (link.getAttribute("data-mmd-redesign-care-call") === "approved" && target.origin === location.origin && target.pathname === "/care-team-booking" && !target.search && !target.hash) return;\n', "")
+      .replace(/ href="\/redesign\/_deposit" data-mmd-redesign-deposit="approved"/g, ' href="#book"')
+      .replace(/ href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g, ' href="tel:+18883627011"');
+    expect(restored).toBe(prepareRedesignPreviewHtml(menopauseSource, files));
+  });
+  it("does not wire a different page's CTA prefix", () => {
+    const unrelated = prepareRedesignPreviewHtml(source, files, "menopause.html");
+    const anchors = (unrelated.match(/<a\b[^>]*>/g) || []).join("\n");
+    expect(anchors).not.toContain('data-mmd-redesign-deposit="approved"');
+    expect(anchors).not.toContain('data-mmd-redesign-care-call="approved"');
+  });
+  it("allows only the exact marked care-call destination and still blocks prototype submissions", () => {
+    const guard = guardHarness("menopause.html");
+    expect(guard.blocked("/care-team-booking")).toBe(false);
+    expect(guard.blocked("/care-team-booking", false)).toBe(true);
+    expect(guard.blocked("/care-team-booking?x=1")).toBe(true);
+    expect(guard.blocked("https://other.example/care-team-booking")).toBe(true);
+    expect(guard.submitBlocked()).toBe(true);
+  });
+  it("opens, rejects untrusted close, closes, and reopens a fresh instance on menopause", () => {
+    const h = bridgeHarness("/redesign/menopause");
+    h.click(); h.click(); expect(h.children).toHaveLength(1);
+    const old = h.children[0].child;
+    h.message("mmd-redesign-deposit-close", "https://other.example"); expect(h.children).toHaveLength(1);
+    h.message(); expect(h.children).toHaveLength(0); expect(h.trigger.focused).toBe(1);
+    h.click(); expect(h.children[0].child).not.toBe(old); expect(h.children[0].child.src).toBe("/redesign/_deposit");
+  });
+  it("preserves the shared modal's exact care-call handoff on menopause", () => {
+    const h = bridgeHarness("/redesign/menopause"); h.click(); h.message("mmd-redesign-deposit-care-call");
+    expect(h.navigations).toEqual(["/care-team-booking"]);
+  });
+  it("keeps menopause unpublished in production", async () => { expect((await fetch(production + "/redesign/menopause")).status).toBe(404); });
 });
