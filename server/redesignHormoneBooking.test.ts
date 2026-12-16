@@ -6,6 +6,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { prepareRedesignPreviewHtml, registerRedesignPreviewRoutes } from "./redesignPreview";
 import { replaceRedesignReserveForm } from "./redesignReserveActions";
+import { applyRedesignSupplementsLink } from "./redesignSupplementsLink";
 
 const workspace = path.resolve(import.meta.dirname, "../client/src/redesign");
 const root = path.join(workspace, "standalone/website");
@@ -101,7 +102,7 @@ describe("Approved hormone draft CTA wiring", () => {
   });
   it.each(["index.html", "care-team.html", "weight-loss.html", "tirzepatide.html"])("does not change other draft responses: %s", file => {
     const original = readFileSync(path.join(root, file), "utf8");
-    expect(prepareRedesignPreviewHtml(original, files, file)).toBe(prepareRedesignPreviewHtml(original, files));
+    expect(prepareRedesignPreviewHtml(original, files, file)).toBe(applyRedesignSupplementsLink(prepareRedesignPreviewHtml(original, files), file));
   });
   it("does not apply approved attributes or bridge to an identical CTA on another page", () => {
     const other = prepareRedesignPreviewHtml(source, files, "weight-loss.html");

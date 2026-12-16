@@ -1,0 +1,19 @@
+{
+  "baseline": "76fb238b17af9d8d80f6d456ff02ca7c7b915cdf",
+  "files": {
+    "server/redesignPreview.ts": {
+      "baselineSha256": "91ccc5ed56cff6b2385111dc9cf743c39bf62dfe5141163bdf5831fb9a10ffb7",
+      "currentSha256": "9c74958464544d0a14ecb28f3f25a46e36c673949aab1f79799cf18dcf13cc9f",
+      "edits": [
+        {
+          "before": "import { replaceRedesignReserveForm } from \"./redesignReserveActions\";\n",
+          "after": "import { replaceRedesignReserveForm } from \"./redesignReserveActions\";\nimport { applyRedesignSupplementsLink } from \"./redesignSupplementsLink\";\n"
+        },
+        {
+          "before": "  return injectRedesignFlowTheme(html.replace(/<head\\b[^>]*>/i, (head) => `${head}\\n${guard}${bridge ? \"\\n\" + bridge : \"\"}`));",
+          "after": "  return injectRedesignFlowTheme(applyRedesignSupplementsLink(html.replace(/<head\\b[^>]*>/i, (head) => `${head}\\n${guard}${bridge ? \"\\n\" + bridge : \"\"}`), sourceFile));"
+        }
+      ]
+    }
+  }
+}

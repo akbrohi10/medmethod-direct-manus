@@ -102,7 +102,7 @@ describe("Actual isolated HTTP preview", () => {
   });
   it("serves the uploaded homepage at the namespace root", async () => {
     const response = await fetch(`${origin}/redesign/`);
-    expect(await response.text()).toBe(prepareRedesignPreviewHtml(readFileSync(path.join(root, "index.html"), "utf8"), files));
+    expect(await response.text()).toBe(prepareRedesignPreviewHtml(readFileSync(path.join(root, "index.html"), "utf8"), files, "index.html"));
   });
   it.each(["/redesign", "/redesign/index", "/redesign/index/", "/redesign/menopause/"])("retains raw query in clean namespace redirects: %s", async route => {
     const response = await fetch(`${origin}${route}?x=%2F%2b&x=1`, { redirect: "manual" });

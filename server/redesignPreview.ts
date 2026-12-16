@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Express } from "express";
 import { injectRedesignFlowTheme } from "./redesignFlowThemeHtml";
 import { replaceRedesignReserveForm } from "./redesignReserveActions";
+import { applyRedesignSupplementsLink } from "./redesignSupplementsLink";
 
 const prefix = "/redesign";
 const policy = [
@@ -73,7 +74,7 @@ export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<stri
     '    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
     '    if (link.getAttribute("data-mmd-redesign-care-call") === "approved" && target.origin === location.origin && target.pathname === "/care-team-booking" && !target.search && !target.hash) return;\n    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
   ) : reviewGuard;
-  return injectRedesignFlowTheme(html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${guard}${bridge ? "\n" + bridge : ""}`));
+  return injectRedesignFlowTheme(applyRedesignSupplementsLink(html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${guard}${bridge ? "\n" + bridge : ""}`), sourceFile));
 }
 
 function collectFiles(root: string, relative = ""): Set<string> {
