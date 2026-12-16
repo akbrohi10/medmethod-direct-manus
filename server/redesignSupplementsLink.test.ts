@@ -32,7 +32,7 @@ function guard(page = html) {
 
 describe("Homepage Supplements card only", () => {
   it("uses exactly the owner-supplied URL for one unchanged service card", () => {
-    expect(REDESIGN_SUPPLEMENTS_URL).toBe("https://us.fullscript.com/s/jal-deek/shop");
+    expect(REDESIGN_SUPPLEMENTS_URL).toBe("https://us.fullscript.com/s/medmethoddirect/shop");
     const cards = html.match(/<a\b[^>]*data-track="service_card"[^>]*>/g)!;
     expect(cards).toHaveLength(6);
     expect(cards.filter(a => a.includes(marker))).toHaveLength(1);
@@ -63,7 +63,7 @@ describe("Homepage Supplements card only", () => {
     expect(h.blocked(REDESIGN_SUPPLEMENTS_URL,false)).toBe(true); expect(h.submitBlocked()).toBe(true);
     expect(guard(baseline).blocked(REDESIGN_SUPPLEMENTS_URL)).toBe(true);
   });
-  it.each([REDESIGN_SUPPLEMENTS_URL+'?x=1', REDESIGN_SUPPLEMENTS_URL+'#x', REDESIGN_SUPPLEMENTS_URL+'/', 'http://us.fullscript.com/s/jal-deek/shop', 'https://us.fullscript.com.evil.example/s/jal-deek/shop', 'https://us.fullscript.com/s/other/shop', 'https://other.example/', '/care-team-booking', 'tel:+18883627011', '/'])('blocks unrelated or altered destinations even when marked: %s', href => {
+  it.each([REDESIGN_SUPPLEMENTS_URL+'?x=1', REDESIGN_SUPPLEMENTS_URL+'#x', REDESIGN_SUPPLEMENTS_URL+'/', 'https://us.fullscript.com/s/jal-deek/shop', 'http://us.fullscript.com/s/medmethoddirect/shop', 'https://us.fullscript.com.evil.example/s/medmethoddirect/shop', 'https://us.fullscript.com/s/other/shop', 'https://other.example/', '/care-team-booking', 'tel:+18883627011', '/'])('blocks unrelated or altered destinations even when marked: %s', href => {
     expect(guard().blocked(href)).toBe(true);
   });
   it("continues allowing local redesign navigation", () => { expect(guard().blocked('/redesign/menopause',false)).toBe(false); });

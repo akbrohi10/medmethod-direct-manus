@@ -32,7 +32,7 @@ All free 15-minute call links on these two pages, including each booking-section
 
 In “Reserve your first visit” on these two pages only, remove the right-hand prototype form card and its hidden form-success block. Replace it with the same filled “Book your visit · $50 deposit” and outlined “Free 15-min call: (888) 362-7011” buttons from each page's hero, preserving their existing actions and green/teal design. Keep the heading, explanatory text, benefits, support links and every other section unchanged. Apply this at response time so uploaded originals remain byte-identical. The owner approved checkpoint-only delivery for this update; do not publish it.
 
-On the `/redesign/` homepage only, the Supplements service card's “Learn more” link opens exactly `https://us.fullscript.com/s/jal-deek/shop` in the same tab. Allow only this marked card and exact destination through the external-link guard. Keep all other cards, menu/footer links, content, styling and safeguards unchanged. Preserve original uploaded bytes through response-time wiring. Save a checkpoint only; do not publish.
+On the `/redesign/` homepage only, the Supplements service card's “Learn more” link opens exactly `https://us.fullscript.com/s/medmethoddirect/shop` in the same tab. Allow only this marked card and exact destination through the external-link guard. Keep all other cards, menu/footer links, content, styling and safeguards unchanged. Preserve original uploaded bytes through response-time wiring. Save a checkpoint only; do not publish.
 
 ## Redesign-only green/teal flow theme
 

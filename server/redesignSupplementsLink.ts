@@ -1,4 +1,4 @@
-export const REDESIGN_SUPPLEMENTS_URL = "https://us.fullscript.com/s/jal-deek/shop";
+export const REDESIGN_SUPPLEMENTS_URL = "https://us.fullscript.com/s/medmethoddirect/shop";
 const localNavigationGuard = '    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;';
 
 /** Only the homepage Supplements service card may leave the draft for this shop. */
