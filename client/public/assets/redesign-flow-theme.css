@@ -1,0 +1,365 @@
+/* Color-only redesign bridge. Every rule is gated by the exact root marker.
+ * No geometry, typography, content, opacity, animation, filtering or media edits.
+ * Cross-origin Stripe/PayPal/scheduling frame contents require their own supported
+ * appearance configuration; parent CSS deliberately never targets those frames.
+ */
+html[data-mmd-redesign-theme="green"] {
+  --mmd-redesign-dark: #003B3E;
+  --mmd-redesign-deep: #002E31;
+  --mmd-redesign-teal: #008F83;
+  --mmd-redesign-eyebrow: #00756B;
+  --mmd-redesign-mint: #E8F3EC;
+  --mmd-redesign-cream: #F7F3EB;
+  --mmd-redesign-navy: #06263B;
+  --mmd-redesign-rgb-dark: 0, 59, 62;
+  --mmd-redesign-rgb-teal: 0, 143, 131;
+  --mmd-redesign-gradient: linear-gradient(135deg, #003B3E 0%, #002E31 100%);
+  --color-brand-pink: #003B3E;
+  --color-brand-purple: #003B3E;
+  --brand-pink: #003B3E;
+  --brand-plum: #003B3E;
+  --brand-purple: #003B3E;
+  --pink: #003B3E;
+  --plum: #003B3E;
+  --purple: #003B3E;
+  --primary: #003B3E;
+  --primary-foreground: #FFFFFF;
+  --accent: #00756B;
+  --accent-foreground: #FFFFFF;
+  --destructive: #003B3E;
+  --destructive-foreground: #FFFFFF;
+  --ring: #00756B;
+  --ink: #003B3E;
+  --btn: linear-gradient(90deg, #003B3E, #002E31);
+  --accent-tint: #E8F3EC;
+  --tint: #E8F3EC;
+  --bg: #F7F3EB;
+  --surface: #FFFFFF;
+  --mmd-error: #003B3E;
+  --mmd-sign-error: #003B3E;
+  --mmd-sign-error-soft: #E8F3EC;
+}
+
+/* Inline foregrounds use declaration boundaries, never substring 'color' that
+ * could accidentally match background-color or border-color on neutral text. */
+html[data-mmd-redesign-theme="green"] :is(
+  [style^="color: #E8339E" i], [style*="; color: #E8339E" i],
+  [style^="color: #7A1E7E" i], [style*="; color: #7A1E7E" i],
+  [style^="color: #E2388E" i], [style*="; color: #E2388E" i],
+  [style^="color: #d51b75" i], [style*="; color: #d51b75" i],
+  [style^="color: #cf1475" i], [style*="; color: #cf1475" i],
+  [style^="color: #f87171" i], [style*="; color: #f87171" i],
+  [style^="color: #ef4444" i], [style*="; color: #ef4444" i],
+  [style^="color: rgb(232, 51, 158)"], [style*="; color: rgb(232, 51, 158)"],
+  [style^="color: rgb(122, 30, 126)"], [style*="; color: rgb(122, 30, 126)"],
+  [style^="color: rgb(226, 56, 142)"], [style*="; color: rgb(226, 56, 142)"],
+  [style^="color: rgb(213, 27, 117)"], [style*="; color: rgb(213, 27, 117)"],
+  [style^="color: rgb(207, 20, 117)"], [style*="; color: rgb(207, 20, 117)"],
+  [style^="color: rgb(248, 113, 113)"], [style*="; color: rgb(248, 113, 113)"],
+  [style^="color: rgb(239, 68, 68)"], [style*="; color: rgb(239, 68, 68)"]
+):not(img, picture, video, iframe, canvas, object, embed):not([data-mmd-preserve-colors]) {
+  color: #003B3E !important;
+}
+
+/* Authored pink gradients: replace only background-image, preserving text clip,
+ * transparent text fill, background position/size, and every non-color property. */
+html[data-mmd-redesign-theme="green"] :is(
+  [style*="linear-gradient" i][style*="#E8339E" i],
+  [style*="linear-gradient" i][style*="#7A1E7E" i],
+  [style*="linear-gradient" i][style*="#E2388E" i],
+  [style*="linear-gradient" i][style*="rgb(232, 51, 158)"],
+  [style*="linear-gradient" i][style*="rgb(122, 30, 126)"],
+  [style*="linear-gradient" i][style*="rgb(226, 56, 142)"],
+  .care-team-gradient-text, .care-team-gradient-button
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([style*="url(" i]):not([style*="--mmd-redesign-"]):not([data-mmd-preserve-colors]) {
+  background-image: linear-gradient(135deg, #003B3E 0%, #002E31 100%) !important;
+}
+
+/* The wheel/selection/exit bands use a translucent brand gradient, not a CTA.
+ * Hex8 and serialized RGBA both remain light surfaces with their original text. */
+html[data-mmd-redesign-theme="green"] :is(
+  [style*="linear-gradient" i][style*="rgba(232, 51, 158,"],
+  [style*="linear-gradient" i][style*="rgba(122, 30, 126,"],
+  [style*="linear-gradient" i][style*="rgba(232,51,158,"],
+  [style*="linear-gradient" i][style*="rgba(122,30,126,"],
+  [style*="linear-gradient" i][style*="#E8339E12" i],
+  [style*="linear-gradient" i][style*="#7A1E7E12" i],
+  [style*="linear-gradient" i][style*="#FDF2F8" i],
+  [style*="linear-gradient" i][style*="rgb(253, 242, 248)"]
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([style*="url(" i]):not([style*="--mmd-redesign-"]):not([data-mmd-preserve-colors]) {
+  background-image: linear-gradient(135deg, #E8F3EC 0%, #F7F3EB 100%) !important;
+}
+
+html[data-mmd-redesign-theme="green"] :is(
+  [style^="background: #E8339E;" i], [style*="; background: #E8339E;" i],
+  [style^="background-color: #E8339E;" i], [style*="; background-color: #E8339E;" i],
+  [style^="background: #7A1E7E;" i], [style*="; background: #7A1E7E;" i],
+  [style^="background-color: #7A1E7E;" i], [style*="; background-color: #7A1E7E;" i],
+  [style^="background: rgb(232, 51, 158)"], [style*="; background: rgb(232, 51, 158)"],
+  [style^="background-color: rgb(232, 51, 158)"], [style*="; background-color: rgb(232, 51, 158)"],
+  [style^="background: rgb(122, 30, 126)"], [style*="; background: rgb(122, 30, 126)"],
+  [style^="background-color: rgb(122, 30, 126)"], [style*="; background-color: rgb(122, 30, 126)"]
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  background-color: #003B3E !important;
+}
+
+html[data-mmd-redesign-theme="green"] :is(
+  [style^="background: rgba(232, 51, 158,"], [style*="; background: rgba(232, 51, 158,"],
+  [style^="background-color: rgba(232, 51, 158,"], [style*="; background-color: rgba(232, 51, 158,"],
+  [style^="background: rgba(232,51,158,"], [style*="; background: rgba(232,51,158,"],
+  [style^="background: rgba(122, 30, 126,"], [style*="; background: rgba(122, 30, 126,"],
+  [style^="background-color: rgba(122, 30, 126,"], [style*="; background-color: rgba(122, 30, 126,"],
+  [style^="background: #f0abcf" i], [style*="; background: #f0abcf" i],
+  [style^="background: rgb(240, 171, 207)"], [style*="; background: rgb(240, 171, 207)"],
+  [style^="background-color: rgb(240, 171, 207)"], [style*="; background-color: rgb(240, 171, 207)"]
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  background-color: #E8F3EC !important;
+}
+
+/* Recolor brand border declarations without touching width/style or transparent
+ * loader segments. Dynamic event-written focus styles match these rules too. */
+html[data-mmd-redesign-theme="green"] :is(
+  [style*="border: "][style*="solid #E8339E" i], [style*="border: "][style*="solid #7A1E7E" i],
+  [style*="border-color: #E8339E" i], [style*="border-color: #7A1E7E" i],
+  [style*="border-color: rgb(232, 51, 158)"], [style*="border-color: rgb(122, 30, 126)"],
+  [style*="border: "][style*="solid rgb(232, 51, 158)"], [style*="border: "][style*="solid rgb(122, 30, 126)"],
+  [style*="border: "][style*="solid rgba(232, 51, 158,"], [style*="border: "][style*="solid rgba(232,51,158,"],
+  [style*="border-color: #ef4444" i], [style*="border-color: rgb(239, 68, 68)"]
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  border-color: #00756B !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  [style*="border-top:"][style*="232, 51, 158"], [style*="border-top:"][style*="232,51,158"],
+  [style*="border-top-color: rgb(232, 51, 158)"], [style*="border-top-color: #E8339E" i]
+):not(img, video, iframe, canvas, svg) { border-top-color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  [style*="border-bottom:"][style*="232, 51, 158"], [style*="border-bottom:"][style*="232,51,158"],
+  [style*="border-bottom-color: rgb(232, 51, 158)"], [style*="border-bottom-color: #E8339E" i]
+):not(img, video, iframe, canvas, svg) { border-bottom-color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] .animate-spin[style*="border-top-color: transparent"] {
+  border-top-color: transparent !important;
+}
+html[data-mmd-redesign-theme="green"] .animate-spin.border-t-transparent:not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  border-top-color: transparent !important;
+}
+
+/* Do not alter shadow geometry: the bounded mapper swaps only color tokens in
+ * inline box-shadow/text-shadow. Tailwind shadows share their color variables. */
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="shadow-pink-"], [class*="shadow-purple-"], [class*="shadow-fuchsia-"],
+  [class*="shadow-["][class*="rgba(91,38,77,"],
+  [class*="shadow-["][class*="rgba(221,45,132,"],
+  [class*="shadow-["][class*="rgba(176,24,124,"],
+  [class*="shadow-["][class*="rgba(143,42,100,"]
+) {
+  --tw-shadow-color: rgb(0 59 62 / 0.16) !important;
+}
+
+/* Tailwind foreground utility tokens: hover-only tokens never recolor a
+ * resting neutral-gray foreground. Gray/neutral/slate utility families untouched. */
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="text-pink-"], [class*=" text-pink-"],
+  [class^="text-purple-"], [class*=" text-purple-"],
+  [class^="text-fuchsia-"], [class*=" text-fuchsia-"],
+  [class^="text-[#E8339E]" i], [class*=" text-[#E8339E]" i],
+  [class^="text-[#7A1E7E]" i], [class*=" text-[#7A1E7E]" i],
+  [class^="text-[#35152f]" i], [class*=" text-[#35152f]" i],
+  [class^="text-[#E2388E]" i], [class*=" text-[#E2388E]" i],
+  [class^="text-[#d51b75]" i], [class*=" text-[#d51b75]" i]
+):not(img, picture, video, iframe, canvas, object, embed):not([data-mmd-preserve-colors]) {
+  color: #003B3E !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="hover:text-pink-"], [class*="hover:text-purple-"], [class*="hover:text-fuchsia-"],
+  [class*="hover:text-[#E8339E]" i], [class*="hover:text-[#7A1E7E]" i],
+  [class*="hover:text-[#cf1475]" i]
+):hover { color: #00756B !important; }
+
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="bg-pink-"], [class*=" bg-pink-"],
+  [class^="bg-purple-"], [class*=" bg-purple-"],
+  [class^="bg-fuchsia-"], [class*=" bg-fuchsia-"],
+  [class^="bg-[#FDF2F8]" i], [class*=" bg-[#FDF2F8]" i],
+  [class^="bg-[#fff7fb]" i], [class*=" bg-[#fff7fb]" i],
+  [class^="bg-[#fff8fb]" i], [class*=" bg-[#fff8fb]" i],
+  [class^="bg-[#E8339E]/" i], [class*=" bg-[#E8339E]/" i]
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  background-color: #E8F3EC !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="bg-pink-4"], [class*=" bg-pink-4"], [class^="bg-pink-5"], [class*=" bg-pink-5"],
+  [class^="bg-pink-6"], [class*=" bg-pink-6"], [class^="bg-pink-7"], [class*=" bg-pink-7"],
+  [class^="bg-purple-5"], [class*=" bg-purple-5"], [class^="bg-purple-6"], [class*=" bg-purple-6"],
+  [class^="bg-purple-7"], [class*=" bg-purple-7"], [class^="bg-fuchsia-5"], [class*=" bg-fuchsia-5"],
+  [class^="bg-fuchsia-6"], [class*=" bg-fuchsia-6"], [class^="bg-fuchsia-7"], [class*=" bg-fuchsia-7"],
+  [class~="bg-[#E8339E]" i], [class~="bg-[#7A1E7E]" i]
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  background-color: #003B3E !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="hover:bg-pink-"], [class*="hover:bg-purple-"], [class*="hover:bg-fuchsia-"]
+):hover:not(:disabled):not([aria-disabled="true"]) { background-color: #003B3E !important; }
+
+/* Tailwind gradient stops also recolor clipped headings without setting fill. */
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="from-pink-"], [class*=" from-pink-"], [class^="from-purple-"], [class*=" from-purple-"],
+  [class^="from-fuchsia-"], [class*=" from-fuchsia-"],
+  [class^="from-[#E8339E]" i], [class*=" from-[#E8339E]" i],
+  [class^="from-[#7A1E7E]" i], [class*=" from-[#7A1E7E]" i]
+) {
+  --tw-gradient-from: #003B3E !important;
+  --tw-gradient-to: #002E31 !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="via-pink-"], [class*=" via-pink-"], [class^="via-purple-"], [class*=" via-purple-"],
+  [class^="via-fuchsia-"], [class*=" via-fuchsia-"]
+) { --tw-gradient-via: #003B3E !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="to-pink-"], [class*=" to-pink-"], [class^="to-purple-"], [class*=" to-purple-"],
+  [class^="to-fuchsia-"], [class*=" to-fuchsia-"],
+  [class^="to-[#E8339E]" i], [class*=" to-[#E8339E]" i],
+  [class^="to-[#7A1E7E]" i], [class*=" to-[#7A1E7E]" i]
+) { --tw-gradient-to: #002E31 !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="from-[#E8339E]/" i], [class*="from-[#7A1E7E]/" i]
+) {
+  --tw-gradient-from: #E8F3EC !important;
+  --tw-gradient-to: #E8F3EC !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="to-[#E8339E]/" i], [class*="to-[#7A1E7E]/" i]
+) { --tw-gradient-to: #E8F3EC !important; }
+
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="border-pink-"], [class*=" border-pink-"],
+  [class^="border-purple-"], [class*=" border-purple-"],
+  [class^="border-fuchsia-"], [class*=" border-fuchsia-"],
+  [class^="border-[#E8339E]" i], [class*=" border-[#E8339E]" i],
+  [class^="border-[#7A1E7E]" i], [class*=" border-[#7A1E7E]" i],
+  [class^="border-[#f0dce5]" i], [class*=" border-[#f0dce5]" i],
+  [class^="border-[#efc9df]" i], [class*=" border-[#efc9df]" i],
+  [class^="border-[#ebc8d9]" i], [class*=" border-[#ebc8d9]" i],
+  [class^="border-[#c7afc8]" i], [class*=" border-[#c7afc8]" i]
+):not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  border-color: #00756B !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="focus:border-pink-"], [class*="focus:border-purple-"], [class*="focus:border-fuchsia-"]
+):focus { border-color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="ring-pink-"], [class*="ring-purple-"], [class*="ring-fuchsia-"],
+  [class*="ring-[#7A1E7E]" i], [class*="ring-[#E8339E]" i], [class*="ring-[#d51b75]" i]
+) { --tw-ring-color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  [class*="decoration-pink-"], [class*="decoration-purple-"], [class*="decoration-fuchsia-"],
+  [class*="decoration-[#d85b9b]" i]
+) { text-decoration-color: #00756B !important; }
+
+/* Named existing flow controls and semantic error states; no generic button
+ * reset, no neutral-text overwrite, and no selection/disabled behavior change. */
+html[data-mmd-redesign-theme="green"] :is(
+  .primary, .mmd-btn, .care-team-gradient-button, .tyv-intake-primary,
+  .mmd-text-payment-pay
+):not(:disabled):not([aria-disabled="true"]) {
+  background-color: #003B3E !important;
+  color: #FFFFFF !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  button[style*="linear-gradient"][style*="#E8339E" i],
+  button[style*="linear-gradient"][style*="rgb(232, 51, 158)"],
+  button[style*="background: rgba(232, 51, 158,"],
+  button[style*="background: rgba(232,51,158,"]
+):not(:disabled):not([aria-disabled="true"]):not([style*="--mmd-redesign-"]) {
+  background-color: #003B3E !important;
+  background-image: linear-gradient(135deg, #003B3E 0%, #002E31 100%) !important;
+  color: #FFFFFF !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  button[style*="rgb(240, 171, 207)"], button[style*="#f0abcf" i], .primary
+):is(:disabled, [aria-disabled="true"]) {
+  background-color: #E8F3EC !important;
+  background-image: none !important;
+  color: #003B3E !important;
+}
+html[data-mmd-redesign-theme="green"] :is(
+  .eyebrow, .intro97-eyebrow, .mmd-progress-label, .premium-heading-accent,
+  .ty-text-link, .legal-link, .info-link, .product-info-link
+) { color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  .field-error, .submission-error, .upload-error, .phone-verification-error,
+  .checkout-error, .checkout-status[data-kind="error"], .ty-inline-error,
+  .typed-sign-error, .sign-forms-validation-message, .mmd-text-payment-error,
+  #care-team-calendar-error,
+  [class^="text-red-"], [class*=" text-red-"]
+) { color: #003B3E !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  input, select, textarea
+)[aria-invalid="true"] { border-color: #003B3E !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="bg-red-50"], [class*=" bg-red-50"]
+) { background-color: #E8F3EC !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  [class^="border-red-"], [class*=" border-red-"]
+) { border-color: #003B3E !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  button, a, input, select, textarea, [tabindex]
+):focus-visible { outline-color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  input[type="checkbox"], input[type="radio"], progress
+) { accent-color: #003B3E !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  .choice.selected, .treatment-option-card.selected, .ty-offer:has(input:checked)
+) { background-color: #E8F3EC !important; border-color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] :is(
+  .mmd-progress-fill, .choice.selected .dot, .treatment-option-card.selected .dot
+) { background-color: #003B3E !important; border-color: #003B3E !important; }
+
+/* Exact shared exit controls retain their original dimensions and shadow alpha. */
+html[data-mmd-redesign-theme="green"] :is(
+  [class~="border-[#ead5df]"], [class~="border-[#b72f74]"]
+) { border-color: #00756B !important; }
+html[data-mmd-redesign-theme="green"] [class~="text-[#5c4755]"] {
+  color: #06263B !important;
+}
+html[data-mmd-redesign-theme="green"] [class*="shadow-[0_8px_18px_rgba(122,30,126,0.08)]"] {
+  --tw-shadow-color: rgb(0 59 62 / 0.08) !important;
+}
+html[data-mmd-redesign-theme="green"] [class*="hover:bg-[#fff8fb]"]:hover {
+  background-color: #E8F3EC !important;
+}
+html[data-mmd-redesign-theme="green"] [class*="decoration-[#d9a2bd]"] {
+  text-decoration-color: #00756B !important;
+}
+html[data-mmd-redesign-theme="green"] [class*="hover:text-[#d51b75]"]:hover {
+  color: #00756B !important;
+}
+html[data-mmd-redesign-theme="green"] .animate-spin[class*="border-[#E8339E]/20"]:not(img, picture, video, iframe, canvas, svg, object, embed):not([data-mmd-preserve-colors]) {
+  border-color: rgba(0, 117, 107, 0.2) !important;
+  border-top-color: #00756B !important;
+}
+/* These stylesheet-authored gradients originally run to the right. */
+html[data-mmd-redesign-theme="green"] :is(.care-team-gradient-text, .care-team-gradient-button) {
+  background-image: linear-gradient(to right, #003B3E, #002E31) !important;
+}
+
+/* Supported clipped-gradient fallback: change the foreground only when the
+ * browser cannot clip; supported clipping keeps the authored transparent fill. */
+html[data-mmd-redesign-theme="green"] .care-team-gradient-text { color: #003B3E !important; }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  html[data-mmd-redesign-theme="green"] .care-team-gradient-text { color: transparent !important; }
+}
+@media (forced-colors: active) {
+  html[data-mmd-redesign-theme="green"] .care-team-gradient-text {
+    background-image: none !important;
+    color: CanvasText !important;
+    -webkit-text-fill-color: CanvasText !important;
+  }
+  html[data-mmd-redesign-theme="green"] :is(.primary, .mmd-btn, .care-team-gradient-button, .tyv-intake-primary, .mmd-text-payment-pay) {
+    background-image: none !important;
+    background-color: ButtonFace !important;
+    color: ButtonText !important;
+    border-color: ButtonText !important;
+  }
+}

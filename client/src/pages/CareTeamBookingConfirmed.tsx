@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { ArrowRight, CalendarPlus, CheckCircle2, CircleHelp } from "lucide-react";
+import { useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 
 const CARE_TEAM_DISCOVERY_CALL_CONVERSION_STORAGE_KEY =
   "medmethod:care-team-discovery-call-conversion-fired";
@@ -72,6 +73,7 @@ export function careTeamCalendarFile(start: Date, generatedAt = new Date(), end 
  * is refreshed during a single browser session.
  */
 export default function CareTeamBookingConfirmed() {
+  useRedesignFlowColors();
   const [automaticAppointment] = useState(() => {
     try { return careTeamReadAppointmentHandoff(window.sessionStorage); } catch { return null; }
   });

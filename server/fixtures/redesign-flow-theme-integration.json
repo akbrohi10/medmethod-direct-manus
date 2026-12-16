@@ -1,0 +1,185 @@
+{
+  "baseline": "057423e9b0ab2760ca61f034e609661cff6fa653",
+  "files": {
+    "client/index.html": {
+      "baselineSha256": "8b2b2f68a5dd5ed7addb3351a37f61ad95c49f4d095f05df96a63402ed9be8a9",
+      "currentSha256": "e66ce2cae608f32b307af232c2035906b5fcb3256c0868db18a6d0cec4080b99",
+      "edits": [
+        {
+          "before": "      })();\n    </script>\n    <!-- END MASTERCLASS3 HEAD SPLIT -->\n    <script id=\"mmd-homepage-paypal-demo\">\n      Object.defineProperty(window, \"__mmdHomepagePayPalDemo\", {\n        value: window.location.pathname === \"/\" && new URLSearchParams(window.location.search).getAll(\"prefill\").indexOf(\"demo\") !== -1,\n",
+          "after": "      })();\n    </script>\n    <!-- END MASTERCLASS3 HEAD SPLIT -->\n    <script data-mmd-redesign-flow-theme src=\"/assets/redesign-flow-theme.js?v=20261216\"></script>\n    <link data-mmd-redesign-flow-theme rel=\"stylesheet\" href=\"/assets/redesign-flow-theme.css?v=20261216\" />\n    <script id=\"mmd-homepage-paypal-demo\">\n      Object.defineProperty(window, \"__mmdHomepagePayPalDemo\", {\n        value: window.location.pathname === \"/\" && new URLSearchParams(window.location.search).getAll(\"prefill\").indexOf(\"demo\") !== -1,\n"
+        }
+      ]
+    },
+    "client/src/App.tsx": {
+      "baselineSha256": "de0338355430abc2fa6d40b372ef12138a0f8ab1647d4288df6e440c65e9cffb",
+      "currentSha256": "ed8681f41ca162ef0e68a0ad72fa1ee342f51362e3f8d49fa59aad5e6b64de5c",
+      "edits": [
+        {
+          "before": "import { Suspense, useEffect } from \"react\";\nimport { Toaster } from \"sonner\";\nimport SocialProofNotifications from \"./components/SocialProofNotifications\";\nimport SocialProofNotificationsLP from \"./components/SocialProofNotificationsLP\";\n",
+          "after": "import { Suspense, useEffect, useLayoutEffect } from \"react\";\nimport { Toaster } from \"sonner\";\nimport SocialProofNotifications from \"./components/SocialProofNotifications\";\nimport SocialProofNotificationsLP from \"./components/SocialProofNotificationsLP\";\n"
+        },
+        {
+          "before": "import { ThemeProvider } from \"./contexts/ThemeContext\";\nimport { lazyWithStaleAssetRecovery as lazy } from \"./lib/lazyWithStaleAssetRecovery\";\nimport { DR_JUMANA_AL_DEEK_BLOG_URL } from \"./lib/externalLinks\";\n\nconst HomeHrt3 = lazy(() => import(\"./pages/HomeHrt3\"));\n\n",
+          "after": "import { ThemeProvider } from \"./contexts/ThemeContext\";\nimport { lazyWithStaleAssetRecovery as lazy } from \"./lib/lazyWithStaleAssetRecovery\";\nimport { DR_JUMANA_AL_DEEK_BLOG_URL } from \"./lib/externalLinks\";\nimport { refreshRedesignFlowTheme } from \"./lib/redesignFlowTheme\";\n\nconst HomeHrt3 = lazy(() => import(\"./pages/HomeHrt3\"));\n\n"
+        },
+        {
+          "before": "}\n\nfunction App() {\n  return (\n    <ErrorBoundary>\n      <ThemeProvider defaultTheme=\"light\">\n",
+          "after": "}\n\nfunction App() {\n  const [themePath] = useLocation();\n  useLayoutEffect(() => { refreshRedesignFlowTheme(); }, [themePath]);\n  return (\n    <ErrorBoundary>\n      <ThemeProvider defaultTheme=\"light\">\n"
+        }
+      ]
+    },
+    "client/src/components/home1/PayPalPaymentForm.tsx": {
+      "baselineSha256": "9aa55fe3631b6349086d7e25ade0d4389a077772b6987d27c11be08e5e8220d1",
+      "currentSha256": "12ed207645f1979c317db7f4734df29211091dbfe7ce76ab3c70b7bfc4ddd9d8",
+      "edits": [
+        {
+          "before": " */\nimport { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from \"@/lib/metaLeadPaymentHooks\";\nimport { trpc } from \"@/lib/trpc\";\nimport {\n  PayPalCardFieldsForm,\n  PayPalCardFieldsProvider,\n",
+          "after": " */\nimport { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from \"@/lib/metaLeadPaymentHooks\";\nimport { trpc } from \"@/lib/trpc\";\nimport { isRedesignFlowTheme, useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\nimport {\n  PayPalCardFieldsForm,\n  PayPalCardFieldsProvider,\n"
+        },
+        {
+          "before": "  submitting: boolean;\n  onSubmit: () => void;\n}) {\n  const { cardFieldsForm } = usePayPalCardFields();\n  const [ready, setReady] = useState(false);\n  const [notEligible, setNotEligible] = useState(false);\n",
+          "after": "  submitting: boolean;\n  onSubmit: () => void;\n}) {\n  useRedesignFlowColors();\n  const { cardFieldsForm } = usePayPalCardFields();\n  const [ready, setReady] = useState(false);\n  const [notEligible, setNotEligible] = useState(false);\n"
+        },
+        {
+          "before": "  referralControl?: ReactNode;\n  onSubmit: () => void;\n}) {\n  const { cardFieldsForm } = usePayPalCardFields();\n  const totalLabel = `$${consultationTotalAmountCents / 100}`;\n  const remainingLabel = `$${remainingAmountCents / 100}`;\n",
+          "after": "  referralControl?: ReactNode;\n  onSubmit: () => void;\n}) {\n  useRedesignFlowColors();\n  const { cardFieldsForm } = usePayPalCardFields();\n  const totalLabel = `$${consultationTotalAmountCents / 100}`;\n  const remainingLabel = `$${remainingAmountCents / 100}`;\n"
+        },
+        {
+          "before": "\n  return (\n    <PayPalCardFieldsProvider\n      createOrder={() => Promise.resolve(orderId)}\n      onApprove={({ orderID }) => {\n        // PayPal has approved the card \u2014 confirm in our DB\n",
+          "after": "\n  return (\n    <PayPalCardFieldsProvider\n      style={isRedesignFlowTheme() ? { input: { color: \"#06263B\" }, \".invalid\": { color: \"#00756B\" }, \".valid\": { color: \"#003B3E\" } } : undefined}\n      createOrder={() => Promise.resolve(orderId)}\n      onApprove={({ orderID }) => {\n        // PayPal has approved the card \u2014 confirm in our DB\n"
+        }
+      ]
+    },
+    "client/src/components/home1/StripePaymentForm.tsx": {
+      "baselineSha256": "a6c4e0bcc448addeda046f287cb9d023e5383fd9fa4fcca056edd744813a04c6",
+      "currentSha256": "41e8d1cb090590723d6a091523193530f3d1b97b5a294f0f9c590a60574f7195",
+      "edits": [
+        {
+          "before": "\nimport { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from \"@/lib/metaLeadPaymentHooks\";\nimport { trpc } from \"@/lib/trpc\";\nimport {\n  Elements,\n  PaymentElement,\n",
+          "after": "\nimport { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from \"@/lib/metaLeadPaymentHooks\";\nimport { trpc } from \"@/lib/trpc\";\nimport { isRedesignFlowTheme, useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\nimport {\n  Elements,\n  PaymentElement,\n"
+        },
+        {
+          "before": "  onError: (msg: string) => void;\n  onPaymentIntentId?: (piId: string) => void;\n}) {\n  const stripe = useStripe();\n  const elements = useElements();\n  const [submitting, setSubmitting] = useState(false);\n",
+          "after": "  onError: (msg: string) => void;\n  onPaymentIntentId?: (piId: string) => void;\n}) {\n  useRedesignFlowColors();\n  const stripe = useStripe();\n  const elements = useElements();\n  const [submitting, setSubmitting] = useState(false);\n"
+        },
+        {
+          "before": "              fontFamily: \"Montserrat, system-ui, sans-serif\",\n              borderRadius: \"12px\",\n              spacingUnit: \"4px\",\n            },\n          },\n        }}\n",
+          "after": "              fontFamily: \"Montserrat, system-ui, sans-serif\",\n              borderRadius: \"12px\",\n              spacingUnit: \"4px\",\n              ...(isRedesignFlowTheme() ? { colorPrimary: \"#003B3E\", colorDanger: \"#00756B\" } : {}),\n            },\n          },\n        }}\n"
+        }
+      ]
+    },
+    "server/_core/index.ts": {
+      "baselineSha256": "29628bc6f5fa706c34cd768f7774ad208fa977087984f60c5d9c96fbc85d35a1",
+      "currentSha256": "3edb8bad77797ea05be505c61e032484d2c2d2ecd4408bda693965834d155fc5",
+      "edits": [
+        {
+          "before": "import { registerRetiredFranchiseTopPicksRoutes } from \"../franchiseTopPicksRoutes\";\nimport { registerMenopauseWebinarRoutes } from \"../menopauseWebinarRoutes\";\nimport { registerRedesignPreviewRoutes } from \"../redesignPreview\";\n\nfunction isPortAvailable(port: number): Promise<boolean> {\n  return new Promise(resolve => {\n",
+          "after": "import { registerRetiredFranchiseTopPicksRoutes } from \"../franchiseTopPicksRoutes\";\nimport { registerMenopauseWebinarRoutes } from \"../menopauseWebinarRoutes\";\nimport { registerRedesignPreviewRoutes } from \"../redesignPreview\";\nimport { injectRedesignFlowTheme } from \"../redesignFlowThemeHtml\";\n\nfunction isPortAvailable(port: number): Promise<boolean> {\n  return new Promise(resolve => {\n"
+        },
+        {
+          "before": "    res.setHeader(\"Cache-Control\", \"no-store\");\n    res.setHeader(\"Referrer-Policy\", \"no-referrer\");\n    res.setHeader(\"X-Robots-Tag\", \"noindex, nofollow\");\n    res.type(\"html\").send(injectMetaLeadGate(readFileSync(intakeThankYouHtml, \"utf8\"), req));\n  });\n  app.get([\"/intake\", \"/intake/\"], (req, res) => {\n    res.setHeader(\"Cache-Control\", \"no-store\");\n    res.type(\"html\").send(injectMetaLeadGate(readFileSync(intakePrototypeHtml, \"utf8\"), req));\n  });\n\n  // Preserve the supplied quiz as an isolated standalone document, without site CSS or tracking.\n",
+          "after": "    res.setHeader(\"Cache-Control\", \"no-store\");\n    res.setHeader(\"Referrer-Policy\", \"no-referrer\");\n    res.setHeader(\"X-Robots-Tag\", \"noindex, nofollow\");\n    res.type(\"html\").send(injectRedesignFlowTheme(injectMetaLeadGate(readFileSync(intakeThankYouHtml, \"utf8\"), req)));\n  });\n  app.get([\"/intake\", \"/intake/\"], (req, res) => {\n    res.setHeader(\"Cache-Control\", \"no-store\");\n    res.type(\"html\").send(injectRedesignFlowTheme(injectMetaLeadGate(readFileSync(intakePrototypeHtml, \"utf8\"), req)));\n  });\n\n  // Preserve the supplied quiz as an isolated standalone document, without site CSS or tracking.\n"
+        },
+        {
+          "before": "    res.setHeader(\"X-Robots-Tag\", \"noindex, nofollow, noarchive\");\n    applyTirzepatideLpPrivacy(res);\n    if (!allowTirzepatideDemoPage(req, res)) return;\n    res.type(\"html\").send(injectTirzepatidePaidMetaEligibility(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, \"utf8\")), req));\n  });\n\n  // Apple Pay / PayPal Live domain validation requires this exact dot-directory\n",
+          "after": "    res.setHeader(\"X-Robots-Tag\", \"noindex, nofollow, noarchive\");\n    applyTirzepatideLpPrivacy(res);\n    if (!allowTirzepatideDemoPage(req, res)) return;\n    res.type(\"html\").send(injectRedesignFlowTheme(injectTirzepatidePaidMetaEligibility(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, \"utf8\")), req)));\n  });\n\n  // Apple Pay / PayPal Live domain validation requires this exact dot-directory\n"
+        }
+      ]
+    },
+    "server/redesignPreview.ts": {
+      "baselineSha256": "726917997225fe58473b7c476461a4029a88948e74d0f651c92d19258dc30f4e",
+      "currentSha256": "d3c6b007d6bf18e2419465bf929b14b74fe694b4848be67def8bccff6238542a",
+      "edits": [
+        {
+          "before": "import { readFileSync, readdirSync, realpathSync } from \"node:fs\";\nimport path from \"node:path\";\nimport type { Express } from \"express\";\n\nconst prefix = \"/redesign\";\nconst policy = [\n",
+          "after": "import { readFileSync, readdirSync, realpathSync } from \"node:fs\";\nimport path from \"node:path\";\nimport type { Express } from \"express\";\nimport { injectRedesignFlowTheme } from \"./redesignFlowThemeHtml\";\n\nconst prefix = \"/redesign\";\nconst policy = [\n"
+        },
+        {
+          "before": "    '    if (target.origin === location.origin && target.pathname.indexOf(\"/redesign/\") === 0) return;',\n    '    if (link.getAttribute(\"data-mmd-redesign-care-call\") === \"approved\" && target.origin === location.origin && target.pathname === \"/care-team-booking\" && !target.search && !target.hash) return;\\n    if (target.origin === location.origin && target.pathname.indexOf(\"/redesign/\") === 0) return;',\n  ) : reviewGuard;\n  return html.replace(/<head\\b[^>]*>/i, (head) => `${head}\\n${guard}${bridge ? \"\\n\" + bridge : \"\"}`);\n}\n\nfunction collectFiles(root: string, relative = \"\"): Set<string> {\n",
+          "after": "    '    if (target.origin === location.origin && target.pathname.indexOf(\"/redesign/\") === 0) return;',\n    '    if (link.getAttribute(\"data-mmd-redesign-care-call\") === \"approved\" && target.origin === location.origin && target.pathname === \"/care-team-booking\" && !target.search && !target.hash) return;\\n    if (target.origin === location.origin && target.pathname.indexOf(\"/redesign/\") === 0) return;',\n  ) : reviewGuard;\n  return injectRedesignFlowTheme(html.replace(/<head\\b[^>]*>/i, (head) => `${head}\\n${guard}${bridge ? \"\\n\" + bridge : \"\"}`));\n}\n\nfunction collectFiles(root: string, relative = \"\"): Set<string> {\n"
+        },
+        {
+          "before": "      // Render only the unchanged homepage modal in its own styled document;\n      // do not load HomeHrt3, App, site tags, or the static draft's prototype form.\n      res.setHeader(\"Content-Security-Policy\", \"object-src 'none'; base-uri 'self'; worker-src 'none'\");\n      res.type(\"html\").send(readFileSync(path.resolve(root, \"../../components/hormone-deposit-form.html\"), \"utf8\"));\n      return;\n    }\n    if (/^[a-z0-9-]+\\.html$/.test(relative) && files.has(relative)) {\n",
+          "after": "      // Render only the unchanged homepage modal in its own styled document;\n      // do not load HomeHrt3, App, site tags, or the static draft's prototype form.\n      res.setHeader(\"Content-Security-Policy\", \"object-src 'none'; base-uri 'self'; worker-src 'none'\");\n      res.type(\"html\").send(injectRedesignFlowTheme(readFileSync(path.resolve(root, \"../../components/hormone-deposit-form.html\"), \"utf8\")));\n      return;\n    }\n    if (/^[a-z0-9-]+\\.html$/.test(relative) && files.has(relative)) {\n"
+        }
+      ]
+    },
+    "client/src/components/home1/LpConsultationModal2.tsx": {
+      "baselineSha256": "9ecb9cfd9e65afb42bec0b2e94fde3bcbee4cd568bb85c4b509f549f86818e97",
+      "currentSha256": "2b9c49047729a3e1f74064efdaffaa33502801b8aa083a60c6a6a728d162b250",
+      "edits": [
+        {
+          "before": "import StripePaymentForm from \"./StripePaymentForm\";\nimport { trpc } from \"@/lib/trpc\";\nimport { useLocation } from \"wouter\";\n\nconst BOOKING_URL = \"https://link.sendmeapro.com/widget/booking/Ew0Y6y4FVcwaZeb9Y826\";\n/** Intake form webhook \u2014 fires on lead capture (creates/updates contact in GHL) */\n",
+          "after": "import StripePaymentForm from \"./StripePaymentForm\";\nimport { trpc } from \"@/lib/trpc\";\nimport { useLocation } from \"wouter\";\nimport { useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\n\nconst BOOKING_URL = \"https://link.sendmeapro.com/widget/booking/Ew0Y6y4FVcwaZeb9Y826\";\n/** Intake form webhook \u2014 fires on lead capture (creates/updates contact in GHL) */\n"
+        },
+        {
+          "before": "  startAtPayment = false,\n  homepageDemo = false,\n}: Props) {\n  const isHomepageDemo = homepageDemo && landingPage === \"/\" && startAtPayment;\n  const [demoPaid, setDemoPaid] = useState(false);\n  const [, navigate] = useLocation();\n",
+          "after": "  startAtPayment = false,\n  homepageDemo = false,\n}: Props) {\n  useRedesignFlowColors();\n  const isHomepageDemo = homepageDemo && landingPage === \"/\" && startAtPayment;\n  const [demoPaid, setDemoPaid] = useState(false);\n  const [, navigate] = useLocation();\n"
+        }
+      ]
+    },
+    "client/src/pages/ThankYou.tsx": {
+      "baselineSha256": "0da36004422f5db93963d661c51f1505c98f62f0849ea32d7fb8777fef2b6ff9",
+      "currentSha256": "3494b497c91849ea327d9b400dfde908f5d7ddd3466f2c4f035544a1375b8947",
+      "edits": [
+        {
+          "before": "import { installPhysicianScheduleListener } from \"@/lib/metaScheduleBooking\";\nimport { homepagePayPalDemoConfirmationRequested } from \"@shared/homepagePayPalDemo\";\nimport { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus } from \"lucide-react\";\n\nconst BRAND_PINK = \"#E8339E\";\nconst BRAND_PLUM = \"#7A1E7E\";\n",
+          "after": "import { installPhysicianScheduleListener } from \"@/lib/metaScheduleBooking\";\nimport { homepagePayPalDemoConfirmationRequested } from \"@shared/homepagePayPalDemo\";\nimport { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus } from \"lucide-react\";\nimport { useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\n\nconst BRAND_PINK = \"#E8339E\";\nconst BRAND_PLUM = \"#7A1E7E\";\n"
+        },
+        {
+          "before": "];\n\nexport default function ThankYou() {\n  const [homepageDemo] = useState(() => typeof window !== \"undefined\" && homepagePayPalDemoConfirmationRequested(window));\n  useEffect(() => {\n    if (homepageDemo) return;\n",
+          "after": "];\n\nexport default function ThankYou() {\n  useRedesignFlowColors();\n  const [homepageDemo] = useState(() => typeof window !== \"undefined\" && homepagePayPalDemoConfirmationRequested(window));\n  useEffect(() => {\n    if (homepageDemo) return;\n"
+        }
+      ]
+    },
+    "client/src/pages/CareTeamBookingConfirmed.tsx": {
+      "baselineSha256": "7d5926023d77ea1b93c06b980fb331cf8c38450f29fd9b6ed6b520e572ccf648",
+      "currentSha256": "e14d8e3a6f45ed254c4d81ce79e88b5d587c6387003667d42a67da0eb980ece4",
+      "edits": [
+        {
+          "before": "import { useEffect, useState } from \"react\";\nimport { Helmet } from \"react-helmet-async\";\nimport { ArrowRight, CalendarPlus, CheckCircle2, CircleHelp } from \"lucide-react\";\n\nconst CARE_TEAM_DISCOVERY_CALL_CONVERSION_STORAGE_KEY =\n  \"medmethod:care-team-discovery-call-conversion-fired\";\n",
+          "after": "import { useEffect, useState } from \"react\";\nimport { Helmet } from \"react-helmet-async\";\nimport { ArrowRight, CalendarPlus, CheckCircle2, CircleHelp } from \"lucide-react\";\nimport { useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\n\nconst CARE_TEAM_DISCOVERY_CALL_CONVERSION_STORAGE_KEY =\n  \"medmethod:care-team-discovery-call-conversion-fired\";\n"
+        },
+        {
+          "before": " * is refreshed during a single browser session.\n */\nexport default function CareTeamBookingConfirmed() {\n  const [automaticAppointment] = useState(() => {\n    try { return careTeamReadAppointmentHandoff(window.sessionStorage); } catch { return null; }\n  });\n",
+          "after": " * is refreshed during a single browser session.\n */\nexport default function CareTeamBookingConfirmed() {\n  useRedesignFlowColors();\n  const [automaticAppointment] = useState(() => {\n    try { return careTeamReadAppointmentHandoff(window.sessionStorage); } catch { return null; }\n  });\n"
+        }
+      ]
+    },
+    "client/src/pages/ThanksPayment.tsx": {
+      "baselineSha256": "5b1b4ee6351dda8a5390aee981d51fae20c18ce21cba81ee723ad1971c2e9326",
+      "currentSha256": "7ada34840d45ef32cd1f3af454eee546504c6417093507517329c6cccfc507d0",
+      "edits": [
+        {
+          "before": "import { trpc } from \"@/lib/trpc\";\nimport { useEffect, useState } from \"react\";\nimport { useLocation } from \"wouter\";\n\nexport default function ThanksPayment() {\n  const [, navigate] = useLocation();\n  const [errorMsg, setErrorMsg] = useState<string | null>(null);\n\n",
+          "after": "import { trpc } from \"@/lib/trpc\";\nimport { useEffect, useState } from \"react\";\nimport { useLocation } from \"wouter\";\nimport { useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\n\nexport default function ThanksPayment() {\n  useRedesignFlowColors();\n  const [, navigate] = useLocation();\n  const [errorMsg, setErrorMsg] = useState<string | null>(null);\n\n"
+        }
+      ]
+    },
+    "client/src/pages/CareTeamBooking.tsx": {
+      "baselineSha256": "f0065f6406be6056bbcf57d39c072573ad7ab1085c9b5632c14ca4b4c0757d59",
+      "currentSha256": "eda4d8bf6b209c0d2b37261b0b4a9db66b191762f50b6f348dffc1a9c60c91dd",
+      "edits": [
+        {
+          "before": "  armExternalMetaLead,\n  isVerifiedCareTeamBookingSuccess,\n} from \"@/lib/metaLeadProviderSuccess\";\n\nconst LOGO = \"/manus-storage/medmethod-logo-navbar_99a2ea82.png\";\n\n",
+          "after": "  armExternalMetaLead,\n  isVerifiedCareTeamBookingSuccess,\n} from \"@/lib/metaLeadProviderSuccess\";\nimport { isRedesignFlowTheme } from \"@/lib/redesignFlowTheme\";\n\nconst LOGO = \"/manus-storage/medmethod-logo-navbar_99a2ea82.png\";\n\n"
+        },
+        {
+          "before": "          {/* Logo \u2014 far left */}\n          <a href=\"/\" className=\"flex items-center shrink-0\">\n            <img\n              src={LOGO}\n              alt=\"MedMethod Direct\"\n              className=\"h-8 sm:h-11 w-auto object-contain\"\n              style={{ clipPath: \"inset(0 0 30% 0)\", marginBottom: \"-6px\" }}\n",
+          "after": "          {/* Logo \u2014 far left */}\n          <a href=\"/\" className=\"flex items-center shrink-0\">\n            <img\n              src={isRedesignFlowTheme() ? \"/assets/redesign-care-team-logo.png\" : LOGO}\n              alt=\"MedMethod Direct\"\n              className=\"h-8 sm:h-11 w-auto object-contain\"\n              style={{ clipPath: \"inset(0 0 30% 0)\", marginBottom: \"-6px\" }}\n"
+        }
+      ]
+    },
+    "client/weight-loss-intake.html": {
+      "baselineSha256": "6f4dfcaefbe43d07de792605df733aa1deb99593f4f2a64359f9a8b4aeef0d39",
+      "currentSha256": "6a974ec0ec2083c5d7567c2e6cace747289e2473b494699a4bae783c542f1d15",
+      "edits": [
+        {
+          "before": "<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\" />\n  <meta name=\"color-scheme\" content=\"light\" />\n  <meta name=\"supported-color-schemes\" content=\"light\" />\n",
+          "after": "<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <script data-mmd-redesign-flow-theme src=\"/assets/redesign-flow-theme.js?v=20261216\"></script>\n  <link data-mmd-redesign-flow-theme rel=\"stylesheet\" href=\"/assets/redesign-flow-theme.css?v=20261216\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\" />\n  <meta name=\"color-scheme\" content=\"light\" />\n  <meta name=\"supported-color-schemes\" content=\"light\" />\n"
+        }
+      ]
+    }
+  }
+}

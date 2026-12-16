@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useLayoutEffect } from "react";
 import { Toaster } from "sonner";
 import SocialProofNotifications from "./components/SocialProofNotifications";
 import SocialProofNotificationsLP from "./components/SocialProofNotificationsLP";
@@ -9,6 +9,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { lazyWithStaleAssetRecovery as lazy } from "./lib/lazyWithStaleAssetRecovery";
 import { DR_JUMANA_AL_DEEK_BLOG_URL } from "./lib/externalLinks";
+import { refreshRedesignFlowTheme } from "./lib/redesignFlowTheme";
 
 const HomeHrt3 = lazy(() => import("./pages/HomeHrt3"));
 
@@ -478,6 +479,8 @@ function SocialProofNotificationsRouter() {
 }
 
 function App() {
+  const [themePath] = useLocation();
+  useLayoutEffect(() => { refreshRedesignFlowTheme(); }, [themePath]);
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light">

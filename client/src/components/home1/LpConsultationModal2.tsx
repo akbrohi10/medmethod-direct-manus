@@ -11,6 +11,7 @@ import PayPalPaymentForm from "./PayPalPaymentForm";
 import StripePaymentForm from "./StripePaymentForm";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
+import { useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 
 const BOOKING_URL = "https://link.sendmeapro.com/widget/booking/Ew0Y6y4FVcwaZeb9Y826";
 /** Intake form webhook — fires on lead capture (creates/updates contact in GHL) */
@@ -469,6 +470,7 @@ export default function LpConsultationModal2({
   startAtPayment = false,
   homepageDemo = false,
 }: Props) {
+  useRedesignFlowColors();
   const isHomepageDemo = homepageDemo && landingPage === "/" && startAtPayment;
   const [demoPaid, setDemoPaid] = useState(false);
   const [, navigate] = useLocation();

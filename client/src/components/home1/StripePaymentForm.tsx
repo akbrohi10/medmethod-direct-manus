@@ -14,6 +14,7 @@
 
 import { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from "@/lib/metaLeadPaymentHooks";
 import { trpc } from "@/lib/trpc";
+import { isRedesignFlowTheme, useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 import {
   Elements,
   PaymentElement,
@@ -49,6 +50,7 @@ function CheckoutForm({
   onError: (msg: string) => void;
   onPaymentIntentId?: (piId: string) => void;
 }) {
+  useRedesignFlowColors();
   const stripe = useStripe();
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
@@ -392,6 +394,7 @@ export default function StripePaymentForm({
               fontFamily: "Montserrat, system-ui, sans-serif",
               borderRadius: "12px",
               spacingUnit: "4px",
+              ...(isRedesignFlowTheme() ? { colorPrimary: "#003B3E", colorDanger: "#00756B" } : {}),
             },
           },
         }}

@@ -29,6 +29,7 @@ import { registerTirzepatidePaidMetaFrame, injectTirzepatidePaidMetaEligibility 
 import { registerRetiredFranchiseTopPicksRoutes } from "../franchiseTopPicksRoutes";
 import { registerMenopauseWebinarRoutes } from "../menopauseWebinarRoutes";
 import { registerRedesignPreviewRoutes } from "../redesignPreview";
+import { injectRedesignFlowTheme } from "../redesignFlowThemeHtml";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -189,11 +190,11 @@ async function startServer() {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
-    res.type("html").send(injectMetaLeadGate(readFileSync(intakeThankYouHtml, "utf8"), req));
+    res.type("html").send(injectRedesignFlowTheme(injectMetaLeadGate(readFileSync(intakeThankYouHtml, "utf8"), req)));
   });
   app.get(["/intake", "/intake/"], (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    res.type("html").send(injectMetaLeadGate(readFileSync(intakePrototypeHtml, "utf8"), req));
+    res.type("html").send(injectRedesignFlowTheme(injectMetaLeadGate(readFileSync(intakePrototypeHtml, "utf8"), req)));
   });
 
   // Preserve the supplied quiz as an isolated standalone document, without site CSS or tracking.
@@ -233,7 +234,7 @@ async function startServer() {
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
     applyTirzepatideLpPrivacy(res);
     if (!allowTirzepatideDemoPage(req, res)) return;
-    res.type("html").send(injectTirzepatidePaidMetaEligibility(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, "utf8")), req));
+    res.type("html").send(injectRedesignFlowTheme(injectTirzepatidePaidMetaEligibility(renderTirzepatideLpPriceHtml(readFileSync(tirzepatideLandingHtml, "utf8")), req)));
   });
 
   // Apple Pay / PayPal Live domain validation requires this exact dot-directory

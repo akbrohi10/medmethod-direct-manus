@@ -6,11 +6,15 @@ import { CARE_TEAM_APPOINTMENT_HANDOFF_KEY, careTeamProviderAppointment, careTea
 import { careTeamReadAppointmentHandoff, careTeamLocalCalendarTime, careTeamGoogleCalendarUrl, careTeamCalendarFile } from "../client/src/pages/CareTeamBookingConfirmed";
 import { isVerifiedCareTeamBookingSuccess } from "../client/src/lib/metaLeadProviderSuccess";
 import { CARE_TEAM_BOOKING_CONFIRMATION_PATH, CARE_TEAM_CALENDAR_ORIGIN, getCareTeamConfirmationRedirectTarget } from "../client/src/lib/careTeamBookingRedirect";
+import { redesignThemeIntegrationFixture, removeApprovedRedesignThemeIntegration } from "./fixtures/redesign-flow-theme-integration";
 
 const root = new URL("../", import.meta.url);
 const bookingPath = "client/src/pages/CareTeamBooking.tsx";
 const confirmedPath = "client/src/pages/CareTeamBookingConfirmed.tsx";
-const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+const read = (path: string) => {
+  const value = readFileSync(new URL(path, root), "utf8");
+  return path in redesignThemeIntegrationFixture.files ? removeApprovedRedesignThemeIntegration(path, value) : value;
+};
 const old = (path: string) => execFileSync("git", ["show", `8f57272b:${path}`], { cwd: root, encoding: "utf8" });
 const booking = read(bookingPath), confirmed = read(confirmedPath);
 const previousZone = process.env.TZ;

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { Express } from "express";
+import { injectRedesignFlowTheme } from "./redesignFlowThemeHtml";
 
 const prefix = "/redesign";
 const policy = [
@@ -70,7 +71,7 @@ export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<stri
     '    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
     '    if (link.getAttribute("data-mmd-redesign-care-call") === "approved" && target.origin === location.origin && target.pathname === "/care-team-booking" && !target.search && !target.hash) return;\n    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
   ) : reviewGuard;
-  return html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${guard}${bridge ? "\n" + bridge : ""}`);
+  return injectRedesignFlowTheme(html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${guard}${bridge ? "\n" + bridge : ""}`));
 }
 
 function collectFiles(root: string, relative = ""): Set<string> {
@@ -114,7 +115,7 @@ export function registerRedesignPreviewRoutes(app: Express, root: string, enable
       // Render only the unchanged homepage modal in its own styled document;
       // do not load HomeHrt3, App, site tags, or the static draft's prototype form.
       res.setHeader("Content-Security-Policy", "object-src 'none'; base-uri 'self'; worker-src 'none'");
-      res.type("html").send(readFileSync(path.resolve(root, "../../components/hormone-deposit-form.html"), "utf8"));
+      res.type("html").send(injectRedesignFlowTheme(readFileSync(path.resolve(root, "../../components/hormone-deposit-form.html"), "utf8")));
       return;
     }
     if (/^[a-z0-9-]+\.html$/.test(relative) && files.has(relative)) {

@@ -16,6 +16,7 @@
  */
 import { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from "@/lib/metaLeadPaymentHooks";
 import { trpc } from "@/lib/trpc";
+import { isRedesignFlowTheme, useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 import {
   PayPalCardFieldsForm,
   PayPalCardFieldsProvider,
@@ -58,6 +59,7 @@ function SubmitButton({
   submitting: boolean;
   onSubmit: () => void;
 }) {
+  useRedesignFlowColors();
   const { cardFieldsForm } = usePayPalCardFields();
   const [ready, setReady] = useState(false);
   const [notEligible, setNotEligible] = useState(false);
@@ -146,6 +148,7 @@ function CardFormInner({
   referralControl?: ReactNode;
   onSubmit: () => void;
 }) {
+  useRedesignFlowColors();
   const { cardFieldsForm } = usePayPalCardFields();
   const totalLabel = `$${consultationTotalAmountCents / 100}`;
   const remainingLabel = `$${remainingAmountCents / 100}`;
@@ -293,6 +296,7 @@ function PayPalCardFormWithProvider({
 
   return (
     <PayPalCardFieldsProvider
+      style={isRedesignFlowTheme() ? { input: { color: "#06263B" }, ".invalid": { color: "#00756B" }, ".valid": { color: "#003B3E" } } : undefined}
       createOrder={() => Promise.resolve(orderId)}
       onApprove={({ orderID }) => {
         // PayPal has approved the card — confirm in our DB

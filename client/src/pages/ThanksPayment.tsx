@@ -11,8 +11,10 @@ import { armVerifiedPaymentLead } from "@/lib/metaLeadPaymentHooks";
 import { trpc } from "@/lib/trpc";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 
 export default function ThanksPayment() {
+  useRedesignFlowColors();
   const [, navigate] = useLocation();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 

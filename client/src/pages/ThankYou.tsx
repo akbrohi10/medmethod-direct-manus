@@ -9,6 +9,7 @@ import { Helmet } from "react-helmet-async";
 import { installPhysicianScheduleListener } from "@/lib/metaScheduleBooking";
 import { homepagePayPalDemoConfirmationRequested } from "@shared/homepagePayPalDemo";
 import { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus } from "lucide-react";
+import { useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 
 const BRAND_PINK = "#E8339E";
 const BRAND_PLUM = "#7A1E7E";
@@ -46,6 +47,7 @@ const STEPS = [
 ];
 
 export default function ThankYou() {
+  useRedesignFlowColors();
   const [homepageDemo] = useState(() => typeof window !== "undefined" && homepagePayPalDemoConfirmationRequested(window));
   useEffect(() => {
     if (homepageDemo) return;

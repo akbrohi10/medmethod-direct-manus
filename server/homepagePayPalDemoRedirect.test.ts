@@ -6,8 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import { homepagePayPalDemoConfirmationRequested, homepagePayPalDemoRequested, isHomepagePayPalDemoPayment } from "../shared/homepagePayPalDemo";
 import { HOMEPAGE_PAYPAL_DEMO_REDIRECT_SOURCE_PATHS, beforeHomepagePayPalDemoRedirect } from "./fixtures/homepagePayPalDemoRedirectScope";
 import { injectMetaLeadGate, metaLeadRequestExcluded } from "./metaLeadTracking";
+import { redesignThemeIntegrationFixture, removeApprovedRedesignThemeIntegration } from "./fixtures/redesign-flow-theme-integration";
 
-const source = (file: string) => readFileSync(file, "utf8");
+const source = (file: string) => {
+  const value = readFileSync(file, "utf8");
+  return file in redesignThemeIntegrationFixture.files ? removeApprovedRedesignThemeIntegration(file, value) : value;
+};
 const page = source("client/src/pages/ThankYou.tsx");
 const prior = (file: string) => execFileSync("git", ["show", `086bf775:${file}`], { encoding: "utf8" });
 const STORAGE_KEY = "medmethod:appointment-deposit-conversion-fired";

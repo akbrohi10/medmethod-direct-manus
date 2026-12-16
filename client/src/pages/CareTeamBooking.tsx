@@ -13,6 +13,7 @@ import {
   armExternalMetaLead,
   isVerifiedCareTeamBookingSuccess,
 } from "@/lib/metaLeadProviderSuccess";
+import { isRedesignFlowTheme } from "@/lib/redesignFlowTheme";
 
 const LOGO = "/manus-storage/medmethod-logo-navbar_99a2ea82.png";
 
@@ -129,7 +130,7 @@ export default function CareTeamBooking() {
           {/* Logo — far left */}
           <a href="/" className="flex items-center shrink-0">
             <img
-              src={LOGO}
+              src={isRedesignFlowTheme() ? "/assets/redesign-care-team-logo.png" : LOGO}
               alt="MedMethod Direct"
               className="h-8 sm:h-11 w-auto object-contain"
               style={{ clipPath: "inset(0 0 30% 0)", marginBottom: "-6px" }}

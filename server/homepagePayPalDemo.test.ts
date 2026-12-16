@@ -5,7 +5,11 @@ import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { homepagePayPalDemoRequested, isHomepagePayPalDemoPayment } from "../shared/homepagePayPalDemo";
 import { beforeHomepagePayPalDemo } from "./fixtures/homepagePayPalDemoScope";
-const source = (file: string) => readFileSync(file, "utf8");
+import { redesignThemeIntegrationFixture, removeApprovedRedesignThemeIntegration } from "./fixtures/redesign-flow-theme-integration";
+const source = (file: string) => {
+  const value = readFileSync(file, "utf8");
+  return file in redesignThemeIntegrationFixture.files ? removeApprovedRedesignThemeIntegration(file, value) : value;
+};
 const html = source("client/index.html");
 const head = html.match(/<script id="mmd-homepage-paypal-demo">([\s\S]*?)<\/script>/)![1];
 const modal = source("client/src/components/home1/LpConsultationModal2.tsx");

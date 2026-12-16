@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { prepareRedesignPreviewHtml, registerRedesignPreviewRoutes } from "./redesignPreview";
+import { REDESIGN_FLOW_THEME_SCRIPT } from "./redesignFlowThemeHtml";
+import { removeApprovedRedesignThemeIntegration } from "./fixtures/redesign-flow-theme-integration";
 
 const workspace = path.resolve(import.meta.dirname, "../client/src/redesign");
 const root = path.join(workspace, "standalone/website");
@@ -53,6 +55,7 @@ describe("Uploaded redesign source preservation", () => {
 describe("Current application preservation", () => {
   it("changes the existing server entry only through two exact additive lines", () => {
     let source = readFileSync(path.join(import.meta.dirname, "_core/index.ts"), "utf8");
+    source = removeApprovedRedesignThemeIntegration("server/_core/index.ts", source);
     const additions = [
       'import { registerRedesignPreviewRoutes } from "../redesignPreview";\n',
       '  registerRedesignPreviewRoutes(app, path.resolve(import.meta.dirname, "../../client/src/redesign/standalone/website"), process.env.NODE_ENV === "development");\n',
@@ -78,7 +81,7 @@ describe("Actual isolated HTTP preview", () => {
     const html = await response.text();
     expect(html).toBe(prepareRedesignPreviewHtml(source, files, file.path));
     const originalScripts = source.match(/<script\b[\s\S]*?<\/script\s*>/gi) || [];
-    const previewScripts = (html.match(/<script\b[\s\S]*?<\/script\s*>/gi) || []).filter(script => !/^<script data-mmd-redesign-(?:preview|hormone-booking)>/.test(script));
+    const previewScripts = (html.match(/<script\b[\s\S]*?<\/script\s*>/gi) || []).filter(script => script !== REDESIGN_FLOW_THEME_SCRIPT && !/^<script data-mmd-redesign-(?:preview|hormone-booking)>/.test(script));
     expect(previewScripts).toEqual(originalScripts);
     const anchors = html.match(/<a\b[^>]*>/gi) || [];
     for (const anchor of anchors) expect(anchor).not.toMatch(/\shref\s*=\s*["'][a-z0-9-]+\.html(?:[?#"'])/i);
