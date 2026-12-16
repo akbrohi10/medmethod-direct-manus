@@ -8,6 +8,7 @@ import vm from "node:vm";
 import { prepareRedesignPreviewHtml, registerRedesignPreviewRoutes } from "./redesignPreview";
 import { REDESIGN_FLOW_THEME_SCRIPT } from "./redesignFlowThemeHtml";
 import { removeApprovedRedesignThemeIntegration } from "./fixtures/redesign-flow-theme-integration";
+import { removeApprovedRedesignGlp1PageResponse, removeApprovedRedesignGlp1ConfigResponse } from "./fixtures/redesign-glp1-response";
 
 const workspace = path.resolve(import.meta.dirname, "../client/src/redesign");
 const root = path.join(workspace, "standalone/website");
@@ -78,7 +79,7 @@ describe("Actual isolated HTTP preview", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("location")).toBeNull();
     const source = readFileSync(path.join(root, file.path), "utf8");
-    const html = await response.text();
+    const html = removeApprovedRedesignGlp1PageResponse(file.path, await response.text(), prepareRedesignPreviewHtml(source, files, file.path));
     expect(html).toBe(prepareRedesignPreviewHtml(source, files, file.path));
     const originalScripts = source.match(/<script\b[\s\S]*?<\/script\s*>/gi) || [];
     const previewScripts = (html.match(/<script\b[\s\S]*?<\/script\s*>/gi) || []).filter(script => script !== REDESIGN_FLOW_THEME_SCRIPT && !/^<script data-mmd-redesign-(?:preview|hormone-booking)>/.test(script));
@@ -97,7 +98,7 @@ describe("Actual isolated HTTP preview", () => {
   it.each(manifest.files.filter(f => !f.path.endsWith(".html")))("serves exact isolated asset bytes: $path", async file => {
     const response = await fetch(`${origin}/redesign/${file.path}`);
     expect(response.status).toBe(200);
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const bytes = removeApprovedRedesignGlp1ConfigResponse(file.path, Buffer.from(await response.arrayBuffer()), readFileSync(path.join(root, file.path)));
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.sha256);
   });
   it("serves the uploaded homepage at the namespace root", async () => {

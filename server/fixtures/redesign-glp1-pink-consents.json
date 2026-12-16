@@ -1,0 +1,202 @@
+{
+  "source": "https://intake.medmethoddirect.com/",
+  "audited_at": "2026-12-17",
+  "source_audit": {
+    "url": "https://intake.medmethoddirect.com/",
+    "mode": "read-only public-source audit",
+    "applicationInteraction": false,
+    "newNetworkRequests": [
+      {
+        "method": "GET",
+        "url": "https://intake.medmethoddirect.com/assets/choice-feedback-BZf6zAK9.js",
+        "status": 200
+      }
+    ],
+    "excluded": "No API, tracker, recording, patient/provider, submission, configuration, database, worker, repository or local shared/intakeSignForms.json operations.",
+    "sourceHashes": {
+      "index.html": "56ce928840b1eeee83414deea19f7608050ebf36d173d4116d3735eb5a644bda",
+      "script-0.js": "37618aaded7fffc604320d8de9636bddc64e472f405067fa59649ff65d54a347",
+      "choice-feedback-BZf6zAK9.js": "e10717c475589379e572adb5f10eb1f54f90ae0755967918f97e5e9ed4dd24e4"
+    }
+  },
+  "documents": [
+    {
+      "id": "glp1",
+      "title": "GLP-1 Weight Care Consent",
+      "bodyHtmlSha256": "0c635052b0a5207f4f74b38cb281d732792b576d056aeef303760a68f9e2de4f",
+      "bodyHtmlBytes": 5014
+    },
+    {
+      "id": "general",
+      "title": "General Consent to Treatment",
+      "bodyHtmlSha256": "08d24b924746debf8481d681de3f756c3f724056d710e0b0de3bb34fc948eccf",
+      "bodyHtmlBytes": 1386
+    },
+    {
+      "id": "telehealth",
+      "title": "Telehealth Consent",
+      "bodyHtmlSha256": "bbf9a09d5a652daf91224021a3db4a9cc593ab017510c53344c79b4fb3392277",
+      "bodyHtmlBytes": 2931
+    },
+    {
+      "id": "privacy",
+      "title": "Notice of Privacy Practices",
+      "bodyHtmlSha256": "1177939dcdb199361708e30b25988adee57a6481e1670ce6a3d6c10870cc2477",
+      "bodyHtmlBytes": 11325
+    },
+    {
+      "id": "medication",
+      "title": "Medication Policy",
+      "bodyHtmlSha256": "854fac5c092f83bf26391696d22dfba994e5659b836eca58e433536fcfaad21e",
+      "bodyHtmlBytes": 3018
+    }
+  ],
+  "hormoneAcknowledgment": {
+    "present": true,
+    "id": "h12",
+    "exactTitle": "You have options!",
+    "exactBody": "A history of breast cancer does not mean you cannot receive care. Your doctor will review your history and discuss appropriate options.",
+    "exactCheckbox": "I have read and understand.",
+    "actualPinkCondition": "explicit route h AND h11 contains breast",
+    "conditionJS": "route === \"h\" && Array.isArray(answers.h11) && answers.h11.includes(\"breast\")",
+    "notPresent": "No stand-alone blanket Hormone Acknowledgment document or checkbox triggered solely by hormone-route selection was found. Do not manufacture new legal copy or render h12 on the weight route.",
+    "payload": "hrt_acknowledged: answers.h12 === true only in route h"
+  },
+  "otherConsentFields": [
+    {
+      "id": "signing-agreement",
+      "key": "__signingAgreement",
+      "type": "checkbox",
+      "labelTemplate": "I've read and agree to all {count} documents above, and I agree to sign electronically – my electronic signature is as valid as a handwritten one.",
+      "labelsByRoute": {
+        "h": "I've read and agree to all 4 documents above, and I agree to sign electronically – my electronic signature is as valid as a handwritten one.",
+        "w": "I've read and agree to all 5 documents above, and I agree to sign electronically – my electronic signature is as valid as a handwritten one."
+      },
+      "condition": "signForms screen h36a or w40sign",
+      "setsKeysByRoute": {
+        "h": [
+          "generalConsentSigned",
+          "telehealthConsentSigned",
+          "privacyPracticesAcknowledged",
+          "medicationPolicyAcknowledged",
+          "electronicSignatureAgreement"
+        ],
+        "w": [
+          "wConsent",
+          "generalConsentSigned",
+          "telehealthConsentSigned",
+          "privacyPracticesAcknowledged",
+          "medicationPolicyAcknowledged",
+          "electronicSignatureAgreement"
+        ]
+      },
+      "checkedExpression": "electronicSignatureAgreement === true && applicableDocuments.every(d => answers[d.checkboxKey] === true)",
+      "timestampKeys": [
+        "__signingAgreementAt",
+        "wConsentAt (weight route only)"
+      ],
+      "required": true
+    },
+    {
+      "id": "signerName",
+      "label": "Full name",
+      "helper": "Type your first and last name — this is your electronic signature.",
+      "type": "text",
+      "required": true,
+      "condition": "signForms",
+      "prefill": "first + last when signerName is empty"
+    },
+    {
+      "id": "signatureData",
+      "label": "Signature style",
+      "helper": "This is your electronic signature. Tap a style to choose it.",
+      "type": "typed-signature-style-buttons",
+      "styles": [
+        "Dancing Script",
+        "Great Vibes",
+        "Homemade Apple"
+      ],
+      "required": true,
+      "condition": "signForms",
+      "relatedKeys": [
+        "__signatureMethod",
+        "__signatureFont",
+        "__typedSignatureName"
+      ]
+    },
+    {
+      "id": "signerRelation",
+      "label": "Relation to patient (only if signing for someone else)",
+      "revealButton": "Signing for someone else?",
+      "type": "text",
+      "required": false,
+      "condition": "signForms and relation reveal expanded"
+    },
+    {
+      "id": "signing-date",
+      "key": "signerDate",
+      "label": "Date",
+      "type": "date",
+      "readOnly": true,
+      "aria-readonly": "true",
+      "required": true,
+      "condition": "signForms",
+      "valueRule": "current date from exported it() / main O()"
+    },
+    {
+      "id": "contact-agreement",
+      "type": "checkbox",
+      "label": "I confirm my information is accurate and agree to the Terms of Service, Privacy Policy and Consent to Telehealth.",
+      "condition": "identity screen h01 or w02",
+      "setsKeys": [
+        "terms",
+        "checkoutAck"
+      ],
+      "timestampKeys": [
+        "__termsAcceptedAt",
+        "__submissionAcknowledgedAt"
+      ],
+      "required": true,
+      "links": {
+        "Terms of Service": "https://medmethoddirect.com/terms",
+        "Privacy Policy": "https://medmethoddirect.com/privacy-policy",
+        "Consent to Telehealth": "https://medmethoddirect.com/consent-to-telehealth"
+      },
+      "checkedExpression": "answers.terms === true && answers.checkoutAck === true"
+    },
+    {
+      "id": "sms-opt-in",
+      "key": "smsOptIn",
+      "type": "checkbox",
+      "label": "Yes, text me about my care, including reminders and health information.",
+      "disclosure": "Yes, text me about my care, including appointment reminders and health information like lab results. Texts aren't encrypted. Msg frequency varies; msg & data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase. Terms of Service · Privacy Policy",
+      "helper": "If unchecked, we'll share health information by phone or your patient portal.",
+      "detailsButton": "Details",
+      "disclosureId": "full-sms-disclosure",
+      "helperId": "sms-opt-in-helper",
+      "required": false,
+      "condition": "identity screen h01 or w02",
+      "timestampKey": "smsOptInAt",
+      "links": {
+        "Terms of Service": "https://medmethoddirect.com/terms",
+        "Privacy Policy": "https://medmethoddirect.com/privacy-policy"
+      }
+    },
+    {
+      "id": "planReview-ack",
+      "key": "checkoutAck",
+      "type": "checkbox",
+      "label": "I confirm my information is accurate and consent to submit it for clinical review.",
+      "condition": "planReview or hPlanReview screen renderer; neither type occurs in the current extracted root-route screen arrays",
+      "required": true
+    },
+    {
+      "id": "checkout-ack",
+      "key": "checkoutAck",
+      "type": "checkbox",
+      "label": "I confirm that my information is accurate and I consent to securely submit this intake for clinical review.",
+      "condition": "checkout screen renderer; no checkout type in the current extracted root-route screen arrays",
+      "required": true
+    }
+  ]
+}

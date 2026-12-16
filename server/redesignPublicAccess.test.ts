@@ -7,6 +7,7 @@ import path from "node:path";
 import { registerRedesignPreviewRoutes } from "./redesignPreview";
 import { redesignPublicAccessFixture, removeApprovedRedesignPublicAccess } from "./fixtures/redesign-public-access-integration";
 import { REDESIGN_DEVELOPMENT_PREAMBLE, stripRedesignDevelopmentPreamble } from "../scripts/redesign-deposit-build";
+import { removeApprovedRedesignGlp1ConfigResponse } from "./fixtures/redesign-glp1-response";
 
 const root = path.resolve(import.meta.dirname, "..");
 const runtime = path.join(root, "dist/redesign/standalone/website");
@@ -84,7 +85,7 @@ describe("Actual isolated production package", () => {
   it.each(manifest.files.filter(file => !file.path.endsWith(".html")))("serves original isolated public asset bytes: $path", async file => {
     const response = await fetch(origin + "/redesign/" + file.path);
     expect(response.status).toBe(200);
-    expect(createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex")).toBe(file.sha256);
+    expect(createHash("sha256").update(removeApprovedRedesignGlp1ConfigResponse(file.path, Buffer.from(await response.arrayBuffer()), readFileSync(path.join(runtime, file.path)))).digest("hex")).toBe(file.sha256);
   });
   it("serves the compiled existing child and every referenced local JS/CSS asset", async () => {
     const response = await fetch(origin + "/redesign/_deposit");

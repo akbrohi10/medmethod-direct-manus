@@ -1,0 +1,63 @@
+{
+  "tirzepatide": {
+    "id": "tirzepatide",
+    "name": "Compounded Tirzepatide (injection)",
+    "ingredient": "tirzepatide",
+    "form": "injection",
+    "schedule": "once-weekly injection",
+    "defaultSize": "",
+    "variants": [
+      { "plan": "monthly", "queryPlan": "1-month", "size": "", "priceCents": 14900, "label": "1-Month Supply" },
+      { "plan": "quarter", "queryPlan": "3-month", "size": "", "priceCents": 29900, "label": "3-Month Supply" }
+    ]
+  },
+  "tirzepatide-drops": {
+    "id": "tirzepatide-drops",
+    "name": "Compounded Tirzepatide Oral Drops",
+    "ingredient": "tirzepatide",
+    "form": "oral drops",
+    "schedule": "once-daily drops under the tongue",
+    "defaultSize": "10ml",
+    "variants": [
+      { "plan": "monthly", "queryPlan": "1-month", "size": "10ml", "priceCents": 14900, "label": "1-Month Supply · 10 mL" },
+      { "plan": "monthly", "queryPlan": "1-month", "size": "15ml", "priceCents": 19900, "label": "1-Month Supply · 15 mL" }
+    ]
+  },
+  "semaglutide": {
+    "id": "semaglutide",
+    "name": "Compounded Semaglutide (injection)",
+    "ingredient": "semaglutide",
+    "form": "injection",
+    "schedule": "once-weekly injection",
+    "defaultSize": "",
+    "variants": [
+      { "plan": "monthly", "queryPlan": "1-month", "size": "", "priceCents": 12900, "label": "1-Month Supply" },
+      { "plan": "quarter", "queryPlan": "3-month", "size": "", "priceCents": 34900, "label": "3-Month Supply" }
+    ]
+  },
+  "semaglutide-drops": {
+    "id": "semaglutide-drops",
+    "name": "Compounded Semaglutide Oral Drops",
+    "ingredient": "semaglutide",
+    "form": "oral drops",
+    "schedule": "once-daily drops under the tongue",
+    "defaultSize": "15ml",
+    "variants": [
+      { "plan": "monthly", "queryPlan": "1-month", "size": "15ml", "priceCents": 11900, "label": "1-Month Supply · 15 mL" }
+    ]
+  },
+  "liraglutide": {
+    "id": "liraglutide",
+    "name": "Compounded Liraglutide (injection)",
+    "ingredient": "liraglutide",
+    "form": "injection",
+    "schedule": "once-daily injection",
+    "defaultSize": "5ml",
+    "variants": [
+      { "plan": "monthly", "queryPlan": "1-month", "size": "5ml", "priceCents": 11500, "label": "1-Month / 28-Day Supply · 5 mL" },
+      { "plan": "quarter", "queryPlan": "3-month", "size": "5ml", "priceCents": 34500, "label": "3-Month / 84-Day Supply · 5 mL" },
+      { "plan": "monthly", "queryPlan": "1-month", "size": "10ml", "priceCents": 17000, "label": "1-Month / 28-Day Supply · 10 mL" },
+      { "plan": "quarter", "queryPlan": "3-month", "size": "10ml", "priceCents": 51000, "label": "3-Month / 84-Day Supply · 10 mL" }
+    ]
+  }
+}

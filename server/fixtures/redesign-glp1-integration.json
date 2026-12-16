@@ -1,0 +1,19 @@
+{
+  "baseline": "260bf86966d73355d75b9c2de24484441e7428fe",
+  "files": {
+    "server/redesignPreview.ts": {
+      "baselineSha256": "9c74958464544d0a14ecb28f3f25a46e36c673949aab1f79799cf18dcf13cc9f",
+      "currentSha256": "6595c094641d935f23e6d9bb01d061bbc9509bfbffccabf03b0b9120272ba666",
+      "edits": [
+        {
+          "before": "",
+          "after": "import { registerRedesignGlp1Routes } from \"./redesignGlp1Routes\";\n"
+        },
+        {
+          "before": "",
+          "after": "  registerRedesignGlp1Routes(app, root, enabled);\n"
+        }
+      ]
+    }
+  }
+}

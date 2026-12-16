@@ -1,3 +1,4 @@
 # Standalone drafts must not be scanned into the existing Tailwind stylesheet.
 # These owner-supplied files are deliberately versioned with git add -f.
 website/
+glp1-intake.html

@@ -32,6 +32,10 @@ const components = path.join(runtime, "components");
 mkdirSync(components, { recursive: true });
 writeFileSync(path.join(components, "hormone-deposit-bridge.js"), readFileSync(path.join(source, "components/hormone-deposit-bridge.js")));
 writeFileSync(path.join(components, "hormone-deposit-form.html"), child);
+writeFileSync(path.join(runtime, "standalone/glp1-intake.html"), readFileSync(path.join(source, "standalone/glp1-intake.html")));
+for (const file of ["glp1-catalog.json", "glp1-intake-context.js", "glp1-intake-api.js", "glp1-intake-netvalve.js", "glp1-landing-cta.js"]) {
+  writeFileSync(path.join(components, file), readFileSync(path.join(source, "components", file)));
+}
 // Only the guarded /redesign/_deposit handler serves this document. Its compiled
 // JS/CSS chunks remain in /assets for the unchanged existing payment form.
 rmSync(compiledChild);

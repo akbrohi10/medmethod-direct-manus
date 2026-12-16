@@ -4,6 +4,7 @@ import type { Express } from "express";
 import { injectRedesignFlowTheme } from "./redesignFlowThemeHtml";
 import { replaceRedesignReserveForm } from "./redesignReserveActions";
 import { applyRedesignSupplementsLink } from "./redesignSupplementsLink";
+import { registerRedesignGlp1Routes } from "./redesignGlp1Routes";
 
 const prefix = "/redesign";
 const policy = [
@@ -92,6 +93,7 @@ function collectFiles(root: string, relative = ""): Set<string> {
 export function registerRedesignPreviewRoutes(app: Express, root: string, enabled: boolean): void {
   // The owner-approved public namespace uses its isolated packaged source tree.
   // An explicitly disabled registration still never reads or serves draft files.
+  registerRedesignGlp1Routes(app, root, enabled);
   const files = enabled ? collectFiles(root) : new Set<string>();
   const realRoot = enabled ? realpathSync(root) : "";
   app.use(/^\/redesign(?=\/|$)/, (req, res) => {
