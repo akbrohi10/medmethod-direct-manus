@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
+import { redesignDepositBuildPlugin } from "./scripts/redesign-deposit-build";
 
 // =============================================================================
 // Manus Debug Collector - Vite Plugin
@@ -196,7 +197,7 @@ function vitePluginStorageProxy(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];
+const plugins = [redesignDepositBuildPlugin(PROJECT_ROOT), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];
 
 export default defineConfig({
   plugins,
@@ -220,6 +221,7 @@ export default defineConfig({
         "weight-loss-intake": path.resolve(import.meta.dirname, "client/weight-loss-intake.html"),
         "intake/index": path.resolve(import.meta.dirname, "client/intake/index.html"),
         "intake/thank-you/index": path.resolve(import.meta.dirname, "client/intake/thank-you/index.html"),
+        "redesign-deposit": path.resolve(import.meta.dirname, "client/src/redesign/components/hormone-deposit-form.html"),
       },
       output: {
         manualChunks: {

@@ -233,5 +233,5 @@ describe("Menopause draft reuses the approved homepage popup", () => {
     const h = bridgeHarness("/redesign/menopause"); h.click(); h.message("mmd-redesign-deposit-care-call");
     expect(h.navigations).toEqual(["/care-team-booking"]);
   });
-  it("keeps menopause unpublished in production", async () => { expect((await fetch(production + "/redesign/menopause")).status).toBe(404); });
+  it("keeps menopause unavailable when registration is explicitly disabled", async () => { expect((await fetch(production + "/redesign/menopause")).status).toBe(404); });
 });

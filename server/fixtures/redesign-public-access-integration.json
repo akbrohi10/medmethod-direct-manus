@@ -1,0 +1,65 @@
+{
+  "baseline": "92cc515ae326f4a0a6e02686cda7e107b846f448",
+  "files": {
+    "server/_core/index.ts": {
+      "baselineSha256": "3edb8bad77797ea05be505c61e032484d2c2d2ecd4408bda693965834d155fc5",
+      "currentSha256": "2aff27d461d19ee8106bbf6564027826c502b4d9bec6f7d82e7927b5b0ddec04",
+      "edits": [
+        {
+          "before": "async function startServer() {\n  const app = express();\n  const server = createServer(app);\n  registerRedesignPreviewRoutes(app, path.resolve(import.meta.dirname, \"../../client/src/redesign/standalone/website\"), process.env.NODE_ENV === \"development\");\n  // \u2500\u2500 Stripe payment webhook \u2014 MUST be registered BEFORE express.json() \u2500\u2500\u2500\u2500\u2500\u2500\n  // Stripe signature verification requires the raw request body (a Buffer).\n  // express.raw() captures it before express.json() parses it away.\n",
+          "after": "async function startServer() {\n  const app = express();\n  const server = createServer(app);\n  const redesignRoot = process.env.NODE_ENV === \"development\"\n    ? path.resolve(import.meta.dirname, \"../../client/src/redesign/standalone/website\")\n    : path.resolve(import.meta.dirname, \"redesign/standalone/website\");\n  registerRedesignPreviewRoutes(app, redesignRoot, true);\n  // \u2500\u2500 Stripe payment webhook \u2014 MUST be registered BEFORE express.json() \u2500\u2500\u2500\u2500\u2500\u2500\n  // Stripe signature verification requires the raw request body (a Buffer).\n  // express.raw() captures it before express.json() parses it away.\n"
+        }
+      ]
+    },
+    "server/redesignPreview.ts": {
+      "baselineSha256": "d3c6b007d6bf18e2419465bf929b14b74fe694b4848be67def8bccff6238542a",
+      "currentSha256": "74e92bfbd652de6369606e33610786cb210f070f365495ef361dfac8b44d447b",
+      "edits": [
+        {
+          "before": "  return file === \"index.html\" ? prefix + \"/\" : prefix + \"/\" + file.slice(0, -5);\n}\n\nexport function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>(), sourceFile?: string): string {\n  // Rewrite only local anchor destinations for known supplied pages. Assets,\n  // external URLs, metadata, scripts, copy and original source bytes stay intact.\n  const bookingTrack = sourceFile === \"hormone-therapy.html\" ? \"hormone-therapy\" : sourceFile === \"menopause.html\" ? \"menopause\" : undefined;\n",
+          "after": "  return file === \"index.html\" ? prefix + \"/\" : prefix + \"/\" + file.slice(0, -5);\n}\n\nexport function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>(), sourceFile?: string, componentsRoot = path.resolve(import.meta.dirname, \"../client/src/redesign/components\")): string {\n  // Rewrite only local anchor destinations for known supplied pages. Assets,\n  // external URLs, metadata, scripts, copy and original source bytes stay intact.\n  const bookingTrack = sourceFile === \"hormone-therapy.html\" ? \"hormone-therapy\" : sourceFile === \"menopause.html\" ? \"menopause\" : undefined;\n"
+        },
+        {
+          "before": "    });\n  });\n  const bridge = bookingTrack\n    ? `<script data-mmd-redesign-hormone-booking>${readFileSync(path.resolve(import.meta.dirname, \"../client/src/redesign/components/hormone-deposit-bridge.js\"), \"utf8\")}</script>`\n    : \"\";\n  const guard = bookingTrack ? reviewGuard.replace(\n    '    if (target.origin === location.origin && target.pathname.indexOf(\"/redesign/\") === 0) return;',\n",
+          "after": "    });\n  });\n  const bridge = bookingTrack\n    ? `<script data-mmd-redesign-hormone-booking>${readFileSync(path.join(componentsRoot, \"hormone-deposit-bridge.js\"), \"utf8\")}</script>`\n    : \"\";\n  const guard = bookingTrack ? reviewGuard.replace(\n    '    if (target.origin === location.origin && target.pathname.indexOf(\"/redesign/\") === 0) return;',\n"
+        },
+        {
+          "before": "}\n\nexport function registerRedesignPreviewRoutes(app: Express, root: string, enabled: boolean): void {\n  // Production explicitly returns 404 for this namespace; source drafts are not\n  // copied into client/public or bundled into the existing frontend application.\n  const files = enabled ? collectFiles(root) : new Set<string>();\n  const realRoot = enabled ? realpathSync(root) : \"\";\n  app.use(/^\\/redesign(?=\\/|$)/, (req, res) => {\n",
+          "after": "}\n\nexport function registerRedesignPreviewRoutes(app: Express, root: string, enabled: boolean): void {\n  // The owner-approved public namespace uses its isolated packaged source tree.\n  // An explicitly disabled registration still never reads or serves draft files.\n  const files = enabled ? collectFiles(root) : new Set<string>();\n  const realRoot = enabled ? realpathSync(root) : \"\";\n  app.use(/^\\/redesign(?=\\/|$)/, (req, res) => {\n"
+        },
+        {
+          "before": "      if (!resolved.startsWith(realRoot + path.sep)) throw new Error(\"Draft outside source root\");\n      const bytes = readFileSync(resolved);\n      if (relative === \"hormone-therapy.html\" || relative === \"menopause.html\") res.setHeader(\"Content-Security-Policy\", policy.replace(\"frame-src 'none'\", \"frame-src 'self'\"));\n      if (relative.endsWith(\".html\")) res.type(\"html\").send(prepareRedesignPreviewHtml(bytes.toString(\"utf8\"), files, relative));\n      else res.type(path.extname(relative)).send(bytes);\n    } catch { res.status(404).type(\"text\").send(\"Draft not found.\"); }\n  });\n",
+          "after": "      if (!resolved.startsWith(realRoot + path.sep)) throw new Error(\"Draft outside source root\");\n      const bytes = readFileSync(resolved);\n      if (relative === \"hormone-therapy.html\" || relative === \"menopause.html\") res.setHeader(\"Content-Security-Policy\", policy.replace(\"frame-src 'none'\", \"frame-src 'self'\"));\n      if (relative.endsWith(\".html\")) res.type(\"html\").send(prepareRedesignPreviewHtml(bytes.toString(\"utf8\"), files, relative, path.resolve(root, \"../../components\")));\n      else res.type(path.extname(relative)).send(bytes);\n    } catch { res.status(404).type(\"text\").send(\"Draft not found.\"); }\n  });\n"
+        }
+      ]
+    },
+    "vite.config.ts": {
+      "baselineSha256": "5c817909524ab2413f5972f218cc4c183c9b08fca1c55e1b3f7691c50a191dbf",
+      "currentSha256": "db294cc0f2eee57fbfc2ac79b0e3db2c99ad03f3fe0a8c166332b910dd49a12b",
+      "edits": [
+        {
+          "before": "import path from \"node:path\";\nimport { defineConfig, type Plugin, type ViteDevServer } from \"vite\";\nimport { vitePluginManusRuntime } from \"vite-plugin-manus-runtime\";\n\n// =============================================================================\n// Manus Debug Collector - Vite Plugin\n",
+          "after": "import path from \"node:path\";\nimport { defineConfig, type Plugin, type ViteDevServer } from \"vite\";\nimport { vitePluginManusRuntime } from \"vite-plugin-manus-runtime\";\nimport { redesignDepositBuildPlugin } from \"./scripts/redesign-deposit-build\";\n\n// =============================================================================\n// Manus Debug Collector - Vite Plugin\n"
+        },
+        {
+          "before": "  };\n}\n\nconst plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];\n\nexport default defineConfig({\n  plugins,\n",
+          "after": "  };\n}\n\nconst plugins = [redesignDepositBuildPlugin(PROJECT_ROOT), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];\n\nexport default defineConfig({\n  plugins,\n"
+        },
+        {
+          "before": "        \"weight-loss-intake\": path.resolve(import.meta.dirname, \"client/weight-loss-intake.html\"),\n        \"intake/index\": path.resolve(import.meta.dirname, \"client/intake/index.html\"),\n        \"intake/thank-you/index\": path.resolve(import.meta.dirname, \"client/intake/thank-you/index.html\"),\n      },\n      output: {\n        manualChunks: {\n",
+          "after": "        \"weight-loss-intake\": path.resolve(import.meta.dirname, \"client/weight-loss-intake.html\"),\n        \"intake/index\": path.resolve(import.meta.dirname, \"client/intake/index.html\"),\n        \"intake/thank-you/index\": path.resolve(import.meta.dirname, \"client/intake/thank-you/index.html\"),\n        \"redesign-deposit\": path.resolve(import.meta.dirname, \"client/src/redesign/components/hormone-deposit-form.html\"),\n      },\n      output: {\n        manualChunks: {\n"
+        }
+      ]
+    },
+    "package.json": {
+      "baselineSha256": "045d85013c065ec6cfdce25071d0825775ee2671cef570d52902e224608eb9be",
+      "currentSha256": "4bb1dd33ee54a5dcd869b4287acd73c2b353ebc114c6657798c3367c5a6f1349",
+      "edits": [
+        {
+          "before": "    \"predev\": \"pnpm generate:treatment-catalog && pnpm generate:quiz-transport && pnpm generate:text-payment-transport && pnpm generate:tirzepatide-lp-transport\",\n    \"dev\": \"NODE_ENV=development tsx watch server/_core/index.ts\",\n    \"prebuild\": \"pnpm generate:treatment-catalog && pnpm generate:quiz-transport && pnpm generate:text-payment-transport && pnpm generate:tirzepatide-lp-transport\",\n    \"build\": \"vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/index.js && esbuild server/runSweepOnce.ts server/seedSuperAdmin.ts --platform=node --packages=external --bundle --format=esm --outdir=dist && mkdir -p dist/config && cp config/glp1-shipping.json dist/config/glp1-shipping.json\",\n    \"start\": \"NODE_ENV=production node dist/index.js\",\n    \"check\": \"tsc --noEmit\",\n    \"format\": \"prettier --write .\",\n",
+          "after": "    \"predev\": \"pnpm generate:treatment-catalog && pnpm generate:quiz-transport && pnpm generate:text-payment-transport && pnpm generate:tirzepatide-lp-transport\",\n    \"dev\": \"NODE_ENV=development tsx watch server/_core/index.ts\",\n    \"prebuild\": \"pnpm generate:treatment-catalog && pnpm generate:quiz-transport && pnpm generate:text-payment-transport && pnpm generate:tirzepatide-lp-transport\",\n    \"build\": \"vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/index.js && esbuild server/runSweepOnce.ts server/seedSuperAdmin.ts --platform=node --packages=external --bundle --format=esm --outdir=dist && mkdir -p dist/config && cp config/glp1-shipping.json dist/config/glp1-shipping.json && node scripts/stage-redesign-runtime.mjs\",\n    \"start\": \"NODE_ENV=production node dist/index.js\",\n    \"check\": \"tsc --noEmit\",\n    \"format\": \"prettier --write .\",\n"
+        }
+      ]
+    }
+  }
+}

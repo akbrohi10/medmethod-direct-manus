@@ -141,7 +141,7 @@ describe("Actual isolated HTTP preview", () => {
     expect(response.headers.has("x-robots-tag")).toBe(false);
     expect(await response.text()).toContain("Existing");
   });
-  it.each(["/redesign", "/redesign/", "/redesign/index.html", "/redesign/menopause", "/redesign/pricing", "/redesign/assets/logo-mmd.png"])("never exposes draft files in production: %s", async route => {
+  it.each(["/redesign", "/redesign/", "/redesign/index.html", "/redesign/menopause", "/redesign/pricing", "/redesign/assets/logo-mmd.png"])("never exposes draft files when registration is explicitly disabled: %s", async route => {
     const response = await fetch(`${productionOrigin}${route}`);
     expect(response.status).toBe(404);
     expect(await response.text()).toContain("unpublished Preview only");

@@ -53,7 +53,10 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
-  registerRedesignPreviewRoutes(app, path.resolve(import.meta.dirname, "../../client/src/redesign/standalone/website"), process.env.NODE_ENV === "development");
+  const redesignRoot = process.env.NODE_ENV === "development"
+    ? path.resolve(import.meta.dirname, "../../client/src/redesign/standalone/website")
+    : path.resolve(import.meta.dirname, "redesign/standalone/website");
+  registerRedesignPreviewRoutes(app, redesignRoot, true);
   // ── Stripe payment webhook — MUST be registered BEFORE express.json() ──────
   // Stripe signature verification requires the raw request body (a Buffer).
   // express.raw() captures it before express.json() parses it away.

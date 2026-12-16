@@ -43,7 +43,7 @@ function cleanPagePath(file: string): string {
   return file === "index.html" ? prefix + "/" : prefix + "/" + file.slice(0, -5);
 }
 
-export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>(), sourceFile?: string): string {
+export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>(), sourceFile?: string, componentsRoot = path.resolve(import.meta.dirname, "../client/src/redesign/components")): string {
   // Rewrite only local anchor destinations for known supplied pages. Assets,
   // external URLs, metadata, scripts, copy and original source bytes stay intact.
   const bookingTrack = sourceFile === "hormone-therapy.html" ? "hormone-therapy" : sourceFile === "menopause.html" ? "menopause" : undefined;
@@ -65,7 +65,7 @@ export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<stri
     });
   });
   const bridge = bookingTrack
-    ? `<script data-mmd-redesign-hormone-booking>${readFileSync(path.resolve(import.meta.dirname, "../client/src/redesign/components/hormone-deposit-bridge.js"), "utf8")}</script>`
+    ? `<script data-mmd-redesign-hormone-booking>${readFileSync(path.join(componentsRoot, "hormone-deposit-bridge.js"), "utf8")}</script>`
     : "";
   const guard = bookingTrack ? reviewGuard.replace(
     '    if (target.origin === location.origin && target.pathname.indexOf("/redesign/") === 0) return;',
@@ -87,8 +87,8 @@ function collectFiles(root: string, relative = ""): Set<string> {
 }
 
 export function registerRedesignPreviewRoutes(app: Express, root: string, enabled: boolean): void {
-  // Production explicitly returns 404 for this namespace; source drafts are not
-  // copied into client/public or bundled into the existing frontend application.
+  // The owner-approved public namespace uses its isolated packaged source tree.
+  // An explicitly disabled registration still never reads or serves draft files.
   const files = enabled ? collectFiles(root) : new Set<string>();
   const realRoot = enabled ? realpathSync(root) : "";
   app.use(/^\/redesign(?=\/|$)/, (req, res) => {
@@ -141,7 +141,7 @@ export function registerRedesignPreviewRoutes(app: Express, root: string, enable
       if (!resolved.startsWith(realRoot + path.sep)) throw new Error("Draft outside source root");
       const bytes = readFileSync(resolved);
       if (relative === "hormone-therapy.html" || relative === "menopause.html") res.setHeader("Content-Security-Policy", policy.replace("frame-src 'none'", "frame-src 'self'"));
-      if (relative.endsWith(".html")) res.type("html").send(prepareRedesignPreviewHtml(bytes.toString("utf8"), files, relative));
+      if (relative.endsWith(".html")) res.type("html").send(prepareRedesignPreviewHtml(bytes.toString("utf8"), files, relative, path.resolve(root, "../../components")));
       else res.type(path.extname(relative)).send(bytes);
     } catch { res.status(404).type("text").send("Draft not found."); }
   });
