@@ -1,0 +1,19 @@
+{
+  "baseline": "5ff2d415544d25bb6fb8d13d65d9031d2a024b7e",
+  "files": {
+    "server/redesignPreview.ts": {
+      "baselineSha256": "74e92bfbd652de6369606e33610786cb210f070f365495ef361dfac8b44d447b",
+      "currentSha256": "91ccc5ed56cff6b2385111dc9cf743c39bf62dfe5141163bdf5831fb9a10ffb7",
+      "edits": [
+        {
+          "before": "import { injectRedesignFlowTheme } from \"./redesignFlowThemeHtml\";\n",
+          "after": "import { injectRedesignFlowTheme } from \"./redesignFlowThemeHtml\";\nimport { replaceRedesignReserveForm } from \"./redesignReserveActions\";\n"
+        },
+        {
+          "before": "  const bookingTrack = sourceFile === \"hormone-therapy.html\"",
+          "after": "  html = replaceRedesignReserveForm(html, sourceFile);\n  const bookingTrack = sourceFile === \"hormone-therapy.html\""
+        }
+      ]
+    }
+  }
+}

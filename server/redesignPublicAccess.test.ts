@@ -76,8 +76,8 @@ describe("Actual isolated production package", () => {
     expect(response.headers.get("content-security-policy")).toContain("form-action 'none'");
     if (["hormone-therapy.html", "menopause.html"].includes(file.path)) {
       const anchors = html.match(/<a\b[^>]*>/gi) || [];
-      expect(anchors.filter(anchor => anchor.includes('data-mmd-redesign-deposit="approved"'))).toHaveLength(3);
-      expect(anchors.filter(anchor => anchor.includes('data-mmd-redesign-care-call="approved"'))).toHaveLength(3);
+      expect(anchors.filter(anchor => anchor.includes('data-mmd-redesign-deposit="approved"'))).toHaveLength(4);
+      expect(anchors.filter(anchor => anchor.includes('data-mmd-redesign-care-call="approved"'))).toHaveLength(4);
       expect(response.headers.get("content-security-policy")).toContain("frame-src 'self'");
     }
   });

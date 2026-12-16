@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { prepareRedesignPreviewHtml, registerRedesignPreviewRoutes } from "./redesignPreview";
+import { replaceRedesignReserveForm } from "./redesignReserveActions";
 
 const workspace = path.resolve(import.meta.dirname, "../client/src/redesign");
 const root = path.join(workspace, "standalone/website");
@@ -82,15 +83,15 @@ function bridgeHarness(pathname = "/redesign/hormone-therapy") {
 }
 
 describe("Approved hormone draft CTA wiring", () => {
-  it("wires all three deposit links and all three free-call links, including the booking-section link", async () => {
+  it("wires all four deposit links and all four free-call links, including the Reserve actions", async () => {
     const response = await fetch(origin + "/redesign/hormone-therapy");
     expect(await response.text()).toBe(html);
-    expect(html.match(/href="\/redesign\/_deposit" data-mmd-redesign-deposit="approved"/g)).toHaveLength(3);
-    expect(html.match(/href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g)).toHaveLength(3);
+    expect(html.match(/href="\/redesign\/_deposit" data-mmd-redesign-deposit="approved"/g)).toHaveLength(4);
+    expect(html.match(/href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g)).toHaveLength(4);
     expect(html).toContain('data-track="hormone-therapy_form_call"');
   });
-  it("preserves original inline CSS and scripts and changes only the six CTA href attributes plus preview scripts", () => {
-    const baseline = prepareRedesignPreviewHtml(source, files);
+  it("preserves original inline CSS and scripts outside the approved Reserve replacement and CTA wiring", () => {
+    const baseline = prepareRedesignPreviewHtml(replaceRedesignReserveForm(source, "hormone-therapy.html"), files);
     const restored = html
       .replace(/\n<script data-mmd-redesign-hormone-booking>[\s\S]*?<\/script>/, "")
       .replace('    if (link.getAttribute("data-mmd-redesign-care-call") === "approved" && target.origin === location.origin && target.pathname === "/care-team-booking" && !target.search && !target.hash) return;\n', "")
@@ -189,11 +190,11 @@ describe("Actual overlay script state and message trust", () => {
 describe("Menopause draft reuses the approved homepage popup", () => {
   const menopauseSource = readFileSync(path.join(root, "menopause.html"), "utf8");
   const menopauseHtml = prepareRedesignPreviewHtml(menopauseSource, files, "menopause.html");
-  it("serves all three deposit and three call links with the same existing overlay", async () => {
+  it("serves all four deposit and four call links with the same existing overlay", async () => {
     const response = await fetch(origin + "/redesign/menopause");
     expect(await response.text()).toBe(menopauseHtml);
-    expect(menopauseHtml.match(/href="\/redesign\/_deposit" data-mmd-redesign-deposit="approved"/g)).toHaveLength(3);
-    expect(menopauseHtml.match(/href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g)).toHaveLength(3);
+    expect(menopauseHtml.match(/href="\/redesign\/_deposit" data-mmd-redesign-deposit="approved"/g)).toHaveLength(4);
+    expect(menopauseHtml.match(/href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g)).toHaveLength(4);
     expect(menopauseHtml).toContain('data-track="menopause_form_call"');
     expect(menopauseHtml).toContain(bridge);
     expect(response.headers.get("content-security-policy")).toContain("frame-src 'self'");
@@ -205,7 +206,7 @@ describe("Menopause draft reuses the approved homepage popup", () => {
       .replace('    if (link.getAttribute("data-mmd-redesign-care-call") === "approved" && target.origin === location.origin && target.pathname === "/care-team-booking" && !target.search && !target.hash) return;\n', "")
       .replace(/ href="\/redesign\/_deposit" data-mmd-redesign-deposit="approved"/g, ' href="#book"')
       .replace(/ href="\/care-team-booking" data-mmd-redesign-care-call="approved"/g, ' href="tel:+18883627011"');
-    expect(restored).toBe(prepareRedesignPreviewHtml(menopauseSource, files));
+    expect(restored).toBe(prepareRedesignPreviewHtml(replaceRedesignReserveForm(menopauseSource, "menopause.html"), files));
   });
   it("does not wire a different page's CTA prefix", () => {
     const unrelated = prepareRedesignPreviewHtml(source, files, "menopause.html");

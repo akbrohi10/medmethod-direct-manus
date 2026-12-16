@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { Express } from "express";
 import { injectRedesignFlowTheme } from "./redesignFlowThemeHtml";
+import { replaceRedesignReserveForm } from "./redesignReserveActions";
 
 const prefix = "/redesign";
 const policy = [
@@ -46,6 +47,7 @@ function cleanPagePath(file: string): string {
 export function prepareRedesignPreviewHtml(html: string, files: ReadonlySet<string> = new Set<string>(), sourceFile?: string, componentsRoot = path.resolve(import.meta.dirname, "../client/src/redesign/components")): string {
   // Rewrite only local anchor destinations for known supplied pages. Assets,
   // external URLs, metadata, scripts, copy and original source bytes stay intact.
+  html = replaceRedesignReserveForm(html, sourceFile);
   const bookingTrack = sourceFile === "hormone-therapy.html" ? "hormone-therapy" : sourceFile === "menopause.html" ? "menopause" : undefined;
   html = html.replace(/<script\b[\s\S]*?<\/script\s*>|<style\b[\s\S]*?<\/style\s*>|<!--[\s\S]*?-->|<a\b[^>]*>/gi, tag => {
     if (!/^<a\b/i.test(tag)) return tag;
