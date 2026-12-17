@@ -6,10 +6,11 @@ import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { homepagePayPalDemoConfirmationRequested } from "../shared/homepagePayPalDemo";
 import { beforeThankYouIntakeUpdate } from "./fixtures/thankYouIntakeUpdate";
+import { beforeThankYouBookingGate } from "./fixtures/thankYouBookingGate";
 import fixture from "./fixtures/thank-you-intake-update.json";
 
 const FILE = "client/src/pages/ThankYou.tsx";
-const source = readFileSync(FILE, "utf8");
+const source = beforeThankYouBookingGate(FILE, readFileSync(FILE, "utf8"));
 const URL = "https://intake.medmethoddirect.com/my-intake";
 const TIMESTAMP_KEY = "medmethod:appointment-deposit-conversion-fired";
 const exactSteps = [

@@ -1,20 +1,33 @@
 /* =============================================================================
    Thank You / Booking Confirmation Page
    - Fires GTM dataLayer event for conversion tracking
-   - Dotted timeline layout for next steps (no boxes)
-   - Step 1: Complete intake and create patient account
+   - Step 1: Book the physician appointment
+   - Step 2: Unlock intake only after verified calendar completion
    ============================================================================= */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { installPhysicianScheduleListener } from "@/lib/metaScheduleBooking";
+import { installPhysicianScheduleListener, isPhysicianBookingComplete } from "@/lib/metaScheduleBooking";
 import { homepagePayPalDemoConfirmationRequested } from "@shared/homepagePayPalDemo";
-import { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus } from "lucide-react";
+import { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus, Lock } from "lucide-react";
 import { useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 
 const BRAND_PINK = "#E8339E";
 const BRAND_PLUM = "#7A1E7E";
 const THANK_YOU_CONVERSION_STORAGE_KEY = "medmethod:appointment-deposit-conversion-fired";
 let thankYouConversionTracked = false;
+const BOOKING_UI_STORAGE_KEY = "medmethod:physician-booking-confirmed:v1";
+const SCHEDULE_COMPLETED_STORAGE_KEY = "mmd_meta_schedule_completed_v1";
+
+function readBookingConfirmed(homepageDemo: boolean): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const key = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;
+    return window.sessionStorage.getItem(key) === "1" ||
+      (!homepageDemo && window.sessionStorage.getItem(SCHEDULE_COMPLETED_STORAGE_KEY) === "1");
+  } catch {
+    return false;
+  }
+}
 
 const INTAKE_LINK = {
   href: "https://intake.medmethoddirect.com/my-intake",
@@ -25,7 +38,7 @@ const INTAKE_LINK = {
 const STEPS = [
   {
     icon: UserPlus,
-    label: "Step 1",
+    label: "Step 2",
     title: "Complete your intake and create your patient portal account",
     description:
       "Takes about 8–10 minutes. Share your health history so Dr. Al-Deek can review it before your visit. At the end, you'll create your patient portal account, or log in if you already have one.",
@@ -34,7 +47,7 @@ const STEPS = [
   },
   {
     icon: Mail,
-    label: "Step 2",
+    label: "Step 3",
     title: "Accept your calendar invite",
     description:
       "Check your email for a calendar invitation and accept it. This confirms your time with our care team.",
@@ -43,7 +56,7 @@ const STEPS = [
   },
   {
     icon: MessageSquare,
-    label: "Step 3",
+    label: "Step 4",
     title: "Reply to our text to confirm your spot",
     description:
       "You'll receive a confirmation text shortly. Reply to confirm and lock in your time. Unconfirmed appointments are released within 24 hours.",
@@ -80,6 +93,52 @@ export default function ThankYou() {
 
     w.dataLayer?.push({ event: "booking_complete" });
   }, [homepageDemo]);
+
+  const [bookingComplete, setBookingComplete] = useState(() => readBookingConfirmed(homepageDemo));
+  const [highlightIntake, setHighlightIntake] = useState(false);
+  const bookingHandled = useRef(bookingComplete);
+  const focusIntakePending = useRef(false);
+  const calendarCard = useRef<HTMLDivElement>(null);
+  const intakeCard = useRef<HTMLDivElement>(null);
+  const intakeAction = useRef<HTMLAnchorElement>(null);
+  const bookingStorageKey = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;
+
+  // UI completion is independent of analytics availability/exclusions. Reuse the
+  // exact provider-origin, iframe-window, calendar and completion-envelope guard.
+  useEffect(() => {
+    if (window.location.pathname.replace(/\/$/, "").toLowerCase() !== "/thank-you") return;
+    const onBooking = (event: MessageEvent) => {
+      const frame = document.querySelector<HTMLIFrameElement>("iframe[data-appointment-calendar-embed]");
+      if (bookingHandled.current || !isPhysicianBookingComplete(event, frame)) return;
+      bookingHandled.current = true;
+      focusIntakePending.current = true;
+      try {
+        // Boolean-only UI memory; never store the receipt or write pixel markers.
+        window.sessionStorage.setItem(bookingStorageKey, "1");
+      } catch {
+        // Booking still unlocks this mounted page when storage is unavailable.
+      }
+      setBookingComplete(true);
+    };
+    window.addEventListener("message", onBooking);
+    return () => window.removeEventListener("message", onBooking);
+  }, [bookingStorageKey]);
+
+  useEffect(() => {
+    if (!bookingComplete || !focusIntakePending.current) return;
+    focusIntakePending.current = false;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    intakeCard.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
+    intakeAction.current?.focus({ preventScroll: true });
+    setHighlightIntake(true);
+    const timer = window.setTimeout(() => setHighlightIntake(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [bookingComplete]);
+
+  const scrollToCalendar = () => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    calendarCard.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
+  };
 
   return (
     <>
@@ -157,16 +216,53 @@ export default function ThankYou() {
             className="text-[#4a4a5a] text-base md:text-lg max-w-md mx-auto"
             style={{ fontFamily: "Montserrat, sans-serif" }}
           >
-            Your $50 deposit is confirmed. Now pick a time below to meet with Dr. Al-Deek.
+            Your $50 deposit is confirmed. Two quick steps to get ready for your visit:
           </p>
-          <a
-            href={INTAKE_LINK.href}
-            data-intake-primary
-            className="inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all"
+          <ol
+            aria-label="Visit preparation progress"
+            aria-live="polite"
+            className="flex items-start justify-center gap-2 sm:gap-4 mt-5 mx-auto max-w-lg text-left"
             style={{ fontFamily: "Montserrat, sans-serif" }}
           >
-            {INTAKE_LINK.text}
-          </a>
+            <li aria-current={!bookingComplete ? "step" : undefined} className="flex-1 rounded-xl px-3 py-3 bg-[#E8339E]/5 border border-[#E8339E]/20">
+              <span className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND_PLUM }}>
+                {bookingComplete ? <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> : <span aria-hidden="true">①</span>}
+                Book your call
+              </span>
+              <span className="block mt-1 text-xs font-semibold" style={{ color: BRAND_PLUM }}>{bookingComplete ? "Booked" : "Current step"}</span>
+            </li>
+            <li aria-hidden="true" className="pt-4 text-[#9999a3]">→</li>
+            <li aria-current={bookingComplete ? "step" : undefined} className={`flex-1 rounded-xl px-3 py-3 border ${bookingComplete ? "bg-[#E8339E]/5 border-[#E8339E]/20" : "bg-[#f0efed] border-[#e8e6e3]"}`}>
+              <span className="flex items-start gap-1.5 text-sm font-bold" style={{ color: bookingComplete ? BRAND_PLUM : "#74747e" }}>
+                <span aria-hidden="true">②</span> Complete your intake
+              </span>
+              <span className="flex items-center gap-1 mt-1 text-xs font-semibold" style={{ color: bookingComplete ? BRAND_PLUM : "#74747e" }}>
+                {!bookingComplete && <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                {bookingComplete ? "Current step" : "Unlocks after booking"}
+              </span>
+            </li>
+          </ol>
+          {bookingComplete ? (
+            <a
+              href={INTAKE_LINK.href}
+              data-intake-primary
+              className="inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all"
+              style={{ fontFamily: "Montserrat, sans-serif" }}
+            >
+              {INTAKE_LINK.text}
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={scrollToCalendar}
+              data-booking-primary
+              aria-controls="physician-calendar-step"
+              className="inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all"
+              style={{ fontFamily: "Montserrat, sans-serif" }}
+            >
+              Book my call ↓
+            </button>
+          )}
           <div className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full bg-[#E8339E]/5 border border-[#E8339E]/20">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
             <span
@@ -179,9 +275,10 @@ export default function ThankYou() {
         </div>
 
         {/* ── GHL Calendar Embed ── */}
-        <div className="w-full max-w-2xl mb-10">
+        <div id="physician-calendar-step" ref={calendarCard} className="w-full max-w-2xl mb-10 scroll-mt-6">
           <div className="bg-white rounded-2xl border border-[#e8e6e3] shadow-sm overflow-hidden">
             <div className="px-6 pt-5 pb-3 border-b border-[#f0eee9]">
+              <span className="block mb-1 text-xs font-bold tracking-[0.1em]" style={{ fontFamily: "Montserrat, sans-serif", color: BRAND_PINK }}>STEP 1</span>
               <h2
                 className="text-lg font-bold text-[#1a1a2e]"
                 style={{ fontFamily: "Montserrat, sans-serif" }}
@@ -247,7 +344,11 @@ export default function ThankYou() {
             return (
               <div key={i}>
                 {/* Step card */}
-                <div className="bg-white rounded-2xl border border-[#e8e6e3] p-6 shadow-sm">
+                <div
+                  id={i === 0 ? "intake-step" : undefined}
+                  ref={i === 0 ? intakeCard : undefined}
+                  className="bg-white rounded-2xl border border-[#e8e6e3] p-6 shadow-sm scroll-mt-6"
+                >
                   <div className="flex items-start gap-4">
                     <div
                       className="flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center"
@@ -274,16 +375,33 @@ export default function ThankYou() {
                       >
                         {step.description}
                       </p>
-                      {step.link && (
+                      {step.link && (bookingComplete ? (
                         <a
+                          ref={intakeAction}
                           href={step.link.href}
-                          {...((step.link as any).external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                          className="inline-flex items-center gap-2 mt-3 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-sm font-semibold shadow-md hover:shadow-lg hover:scale-[1.02] transition-all"
+                          data-intake-step-action
+                          data-booking-highlight={highlightIntake ? "true" : undefined}
+                          className={`inline-flex items-center gap-2 mt-3 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-sm font-semibold shadow-md hover:shadow-lg hover:scale-[1.02] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7A1E7E] ${highlightIntake ? "ring-4 ring-[#E8339E]/30 ring-offset-4" : ""}`}
                           style={{ fontFamily: "Montserrat, sans-serif" }}
                         >
                           {step.link.text}
                         </a>
-                      )}
+                      ) : (
+                        <div className="mt-3">
+                          <button
+                            type="button"
+                            disabled
+                            aria-describedby="intake-unlock-note"
+                            data-intake-locked
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#eeedeb] text-[#74747e] text-sm font-semibold cursor-not-allowed"
+                            style={{ fontFamily: "Montserrat, sans-serif" }}
+                          >
+                            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            {step.link.text}
+                          </button>
+                          <p id="intake-unlock-note" className="mt-2 text-xs font-medium text-[#74747e]" style={{ fontFamily: "Montserrat, sans-serif" }}>Unlocks after booking</p>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>

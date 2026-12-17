@@ -1,0 +1,122 @@
+{
+  "baseline": "3f2e2b2bdca92b707dcadacedbd837fa9e698bfa",
+  "path": "client/src/pages/ThankYou.tsx",
+  "beforeSHA": "3699b7df67436b09ae6fec07a784bcb6d4da90e6abb50ecd530f15e6d5e7a47f",
+  "afterSHA": "f5ddcb1860fde8921177dde30a563eb4bc492228db50381e9caed47e1df1e562",
+  "fragments": [
+    {
+      "start": 177,
+      "end": 288,
+      "before": "   - Dotted timeline layout for next steps (no boxes)\n   - Step 1: Complete intake and create patient account\n",
+      "after": "   - Step 1: Book the physician appointment\n   - Step 2: Unlock intake only after verified calendar completion\n"
+    },
+    {
+      "start": 372,
+      "end": 425,
+      "before": "import { useEffect, useState } from \"react\";\n",
+      "after": "import { useEffect, useRef, useState } from \"react\";\n"
+    },
+    {
+      "start": 470,
+      "end": 576,
+      "before": "import { installPhysicianScheduleListener } from \"@/lib/metaScheduleBooking\";\n",
+      "after": "import { installPhysicianScheduleListener, isPhysicianBookingComplete } from \"@/lib/metaScheduleBooking\";\n"
+    },
+    {
+      "start": 662,
+      "end": 794,
+      "before": "import { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus } from \"lucide-react\";\n",
+      "after": "import { CheckCircle, Mail, MessageSquare, Clock, HelpCircle, ArrowRight, BookOpen, Download, UserPlus, Lock } from \"lucide-react\";\n"
+    },
+    {
+      "start": 1050,
+      "end": 1601,
+      "before": "",
+      "after": "const BOOKING_UI_STORAGE_KEY = \"medmethod:physician-booking-confirmed:v1\";\nconst SCHEDULE_COMPLETED_STORAGE_KEY = \"mmd_meta_schedule_completed_v1\";\n\nfunction readBookingConfirmed(homepageDemo: boolean): boolean {\n  if (typeof window === \"undefined\") return false;\n  try {\n    const key = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;\n    return window.sessionStorage.getItem(key) === \"1\" ||\n      (!homepageDemo && window.sessionStorage.getItem(SCHEDULE_COMPLETED_STORAGE_KEY) === \"1\");\n  } catch {\n    return false;\n  }\n}\n"
+    },
+    {
+      "start": 1772,
+      "end": 1793,
+      "before": "    label: \"Step 1\",\n",
+      "after": "    label: \"Step 2\",\n"
+    },
+    {
+      "start": 2154,
+      "end": 2175,
+      "before": "    label: \"Step 2\",\n",
+      "after": "    label: \"Step 3\",\n"
+    },
+    {
+      "start": 2418,
+      "end": 2439,
+      "before": "    label: \"Step 3\",\n",
+      "after": "    label: \"Step 4\",\n"
+    },
+    {
+      "start": 3821,
+      "end": 6184,
+      "before": "",
+      "after": "\n  const [bookingComplete, setBookingComplete] = useState(() => readBookingConfirmed(homepageDemo));\n  const [highlightIntake, setHighlightIntake] = useState(false);\n  const bookingHandled = useRef(bookingComplete);\n  const focusIntakePending = useRef(false);\n  const calendarCard = useRef<HTMLDivElement>(null);\n  const intakeCard = useRef<HTMLDivElement>(null);\n  const intakeAction = useRef<HTMLAnchorElement>(null);\n  const bookingStorageKey = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;\n\n  // UI completion is independent of analytics availability/exclusions. Reuse the\n  // exact provider-origin, iframe-window, calendar and completion-envelope guard.\n  useEffect(() => {\n    if (window.location.pathname.replace(/\\/$/, \"\").toLowerCase() !== \"/thank-you\") return;\n    const onBooking = (event: MessageEvent) => {\n      const frame = document.querySelector<HTMLIFrameElement>(\"iframe[data-appointment-calendar-embed]\");\n      if (bookingHandled.current || !isPhysicianBookingComplete(event, frame)) return;\n      bookingHandled.current = true;\n      focusIntakePending.current = true;\n      try {\n        // Boolean-only UI memory; never store the receipt or write pixel markers.\n        window.sessionStorage.setItem(bookingStorageKey, \"1\");\n      } catch {\n        // Booking still unlocks this mounted page when storage is unavailable.\n      }\n      setBookingComplete(true);\n    };\n    window.addEventListener(\"message\", onBooking);\n    return () => window.removeEventListener(\"message\", onBooking);\n  }, [bookingStorageKey]);\n\n  useEffect(() => {\n    if (!bookingComplete || !focusIntakePending.current) return;\n    focusIntakePending.current = false;\n    const reducedMotion = window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n    intakeCard.current?.scrollIntoView({ behavior: reducedMotion ? \"instant\" : \"smooth\", block: \"start\" });\n    intakeAction.current?.focus({ preventScroll: true });\n    setHighlightIntake(true);\n    const timer = window.setTimeout(() => setHighlightIntake(false), 2500);\n    return () => window.clearTimeout(timer);\n  }, [bookingComplete]);\n\n  const scrollToCalendar = () => {\n    const reducedMotion = window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n    calendarCard.current?.scrollIntoView({ behavior: reducedMotion ? \"instant\" : \"smooth\", block: \"start\" });\n  };\n"
+    },
+    {
+      "start": 10092,
+      "end": 10180,
+      "before": "            Your $50 deposit is confirmed. Now pick a time below to meet with Dr. Al-Deek.\n",
+      "after": "            Your $50 deposit is confirmed. Two quick steps to get ready for your visit:\n"
+    },
+    {
+      "start": 10195,
+      "end": 10395,
+      "before": "          <a\n            href={INTAKE_LINK.href}\n            data-intake-primary\n            className=\"inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all\"\n",
+      "after": "          <ol\n            aria-label=\"Visit preparation progress\"\n            aria-live=\"polite\"\n            className=\"flex items-start justify-center gap-2 sm:gap-4 mt-5 mx-auto max-w-lg text-left\"\n"
+    },
+    {
+      "start": 10468,
+      "end": 13041,
+      "before": "            {INTAKE_LINK.text}\n          </a>\n",
+      "after": "            <li aria-current={!bookingComplete ? \"step\" : undefined} className=\"flex-1 rounded-xl px-3 py-3 bg-[#E8339E]/5 border border-[#E8339E]/20\">\n              <span className=\"flex items-center gap-1.5 text-sm font-bold\" style={{ color: BRAND_PLUM }}>\n                {bookingComplete ? <CheckCircle className=\"w-4 h-4 shrink-0\" aria-hidden=\"true\" /> : <span aria-hidden=\"true\">①</span>}\n                Book your call\n              </span>\n              <span className=\"block mt-1 text-xs font-semibold\" style={{ color: BRAND_PLUM }}>{bookingComplete ? \"Booked\" : \"Current step\"}</span>\n            </li>\n            <li aria-hidden=\"true\" className=\"pt-4 text-[#9999a3]\">→</li>\n            <li aria-current={bookingComplete ? \"step\" : undefined} className={`flex-1 rounded-xl px-3 py-3 border ${bookingComplete ? \"bg-[#E8339E]/5 border-[#E8339E]/20\" : \"bg-[#f0efed] border-[#e8e6e3]\"}`}>\n              <span className=\"flex items-start gap-1.5 text-sm font-bold\" style={{ color: bookingComplete ? BRAND_PLUM : \"#74747e\" }}>\n                <span aria-hidden=\"true\">②</span> Complete your intake\n              </span>\n              <span className=\"flex items-center gap-1 mt-1 text-xs font-semibold\" style={{ color: bookingComplete ? BRAND_PLUM : \"#74747e\" }}>\n                {!bookingComplete && <Lock className=\"w-3 h-3 shrink-0\" aria-hidden=\"true\" />}\n                {bookingComplete ? \"Current step\" : \"Unlocks after booking\"}\n              </span>\n            </li>\n          </ol>\n          {bookingComplete ? (\n            <a\n              href={INTAKE_LINK.href}\n              data-intake-primary\n              className=\"inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all\"\n              style={{ fontFamily: \"Montserrat, sans-serif\" }}\n            >\n              {INTAKE_LINK.text}\n            </a>\n          ) : (\n            <button\n              type=\"button\"\n              onClick={scrollToCalendar}\n              data-booking-primary\n              aria-controls=\"physician-calendar-step\"\n              className=\"inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all\"\n              style={{ fontFamily: \"Montserrat, sans-serif\" }}\n            >\n              Book my call ↓\n            </button>\n          )}\n"
+    },
+    {
+      "start": 13553,
+      "end": 13662,
+      "before": "        <div className=\"w-full max-w-2xl mb-10\">\n",
+      "after": "        <div id=\"physician-calendar-step\" ref={calendarCard} className=\"w-full max-w-2xl mb-10 scroll-mt-6\">\n"
+    },
+    {
+      "start": 13832,
+      "end": 13992,
+      "before": "",
+      "after": "              <span className=\"block mb-1 text-xs font-bold tracking-[0.1em]\" style={{ fontFamily: \"Montserrat, sans-serif\", color: BRAND_PINK }}>STEP 1</span>\n"
+    },
+    {
+      "start": 16898,
+      "end": 17154,
+      "before": "                <div className=\"bg-white rounded-2xl border border-[#e8e6e3] p-6 shadow-sm\">\n",
+      "after": "                <div\n                  id={i === 0 ? \"intake-step\" : undefined}\n                  ref={i === 0 ? intakeCard : undefined}\n                  className=\"bg-white rounded-2xl border border-[#e8e6e3] p-6 shadow-sm scroll-mt-6\"\n                >\n"
+    },
+    {
+      "start": 18463,
+      "end": 18520,
+      "before": "                      {step.link && (\n",
+      "after": "                      {step.link && (bookingComplete ? (\n"
+    },
+    {
+      "start": 18547,
+      "end": 18592,
+      "before": "",
+      "after": "                          ref={intakeAction}\n"
+    },
+    {
+      "start": 18640,
+      "end": 19193,
+      "before": "                          {...((step.link as any).external ? { target: \"_blank\", rel: \"noopener noreferrer\" } : {})}\n                          className=\"inline-flex items-center gap-2 mt-3 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-sm font-semibold shadow-md hover:shadow-lg hover:scale-[1.02] transition-all\"\n",
+      "after": "                          data-intake-step-action\n                          data-booking-highlight={highlightIntake ? \"true\" : undefined}\n                          className={`inline-flex items-center gap-2 mt-3 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-sm font-semibold shadow-md hover:shadow-lg hover:scale-[1.02] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7A1E7E] ${highlightIntake ? \"ring-4 ring-[#E8339E]/30 ring-offset-4\" : \"\"}`}\n"
+    },
+    {
+      "start": 19366,
+      "end": 20340,
+      "before": "                      )}\n",
+      "after": "                      ) : (\n                        <div className=\"mt-3\">\n                          <button\n                            type=\"button\"\n                            disabled\n                            aria-describedby=\"intake-unlock-note\"\n                            data-intake-locked\n                            className=\"inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#eeedeb] text-[#74747e] text-sm font-semibold cursor-not-allowed\"\n                            style={{ fontFamily: \"Montserrat, sans-serif\" }}\n                          >\n                            <Lock className=\"w-4 h-4 shrink-0\" aria-hidden=\"true\" />\n                            {step.link.text}\n                          </button>\n                          <p id=\"intake-unlock-note\" className=\"mt-2 text-xs font-medium text-[#74747e]\" style={{ fontFamily: \"Montserrat, sans-serif\" }}>Unlocks after booking</p>\n                        </div>\n                      ))}\n"
+    }
+  ]
+}
