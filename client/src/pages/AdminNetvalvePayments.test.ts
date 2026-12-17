@@ -276,3 +276,18 @@ describe("protected action handler (pure local stubs)", () => {
     expect(h.lock.current).toBe(false);
   });
 });
+
+describe("deferred confirmation status rendering", () => {
+  it.each([
+    ["sent", "Accepted by email provider — delivery not confirmed"],
+    ["unknown", "Unconfirmed — do not resend"],
+    ["failed", "Failed — not automatically resent"],
+    ["skipped", "Skipped — email delivery unavailable"],
+    ["mocked", "Sandbox mock — not delivered"],
+  ])("renders %s truthfully without exposing the private provider ID", (status, text) => {
+    fixtures.selected = true;
+    fixtures.detail.data = { ...payment, notifications: [{ key: "PRIVATE_DEDUPE_KEY", kind: "order_received", status, createdAt: 1700000000000, attemptedAt: 1700000000001, providerMessageId: "PRIVATE_PROVIDER_MESSAGE_ID" }] };
+    const html = render(); expect(html).toContain(text); expect(html).toContain("Attempted:");
+    expect(html).not.toContain("PRIVATE_PROVIDER_MESSAGE_ID"); expect(html).not.toContain("PRIVATE_DEDUPE_KEY");
+  });
+});

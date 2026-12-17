@@ -497,3 +497,121 @@ describe("terminal rejection, legacy preservation, pagination and privacy", () =
     await expect(h.service.patientStatus(h.auth)).rejects.toMatchObject({ code: "consent_mismatch" }); expect(h.charge).not.toHaveBeenCalled();
   });
 });
+
+describe("durable confirmation dispatch and full activity retention", () => {
+  it("commits a non-replayable claim before the sender and excludes its message ID from projections", async () => {
+    const h = harness();
+    const send = vi.fn(async (order: { orderId: string }, kind: string) => {
+      expect(order.orderId).toBe(h.seed.internalOrderUUID); expect(kind).toBe("order_received");
+      expect(h.current.deferred?.notifications[0]).toMatchObject({ status: "unknown", attemptedAt: NOW });
+      return { status: "sent" as const, messageId: "private-provider-message" };
+    });
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: { send } });
+    await service.begin(h.auth, consent); await service.enroll(h.auth, HPF);
+    expect(h.current.deferred?.notifications[0]).toMatchObject({ status: "sent", attemptedAt: NOW, sentAt: NOW, providerMessageId: "private-provider-message" });
+    expect(JSON.stringify(await service.detail(h.seed.internalOrderUUID))).not.toContain("private-provider-message");
+    expect(JSON.stringify(await service.patientStatus(h.auth))).not.toContain("notifications");
+    await service.enroll(h.auth, HPF); expect(send).toHaveBeenCalledTimes(1); expect(h.enrollment).toHaveBeenCalledTimes(1);
+  });
+  it.each(["failed", "unknown", "skipped", "mocked"] as const)("retains %s without falsely marking sent or automatically replaying", async status => {
+    const h = harness(), send = vi.fn(async () => ({ status }));
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: { send } });
+    await service.begin(h.auth, consent); await service.enroll(h.auth, HPF); await service.enroll(h.auth, HPF);
+    expect(h.current.deferred?.notifications[0]).toMatchObject({ status, attemptedAt: NOW });
+    expect(h.current.deferred?.notifications[0].sentAt).toBeUndefined(); expect(send).toHaveBeenCalledTimes(1);
+  });
+  it.each(["throw", "hang", "bad-result"])("keeps durable uncertainty after a %s and never resends", async failure => {
+    const h = harness();
+    const send = vi.fn(async () => {
+      if (failure === "throw") throw new Error("PRIVATE_PROVIDER_BODY");
+      if (failure === "hang") return new Promise<{ status: "sent" }>(() => {});
+      return { status: "sent", rawBody: "PRIVATE_PROVIDER_BODY" } as { status: "sent" };
+    });
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: { send } });
+    await service.begin(h.auth, consent); await service.enroll(h.auth, HPF); await service.enroll(h.auth, HPF);
+    expect(h.current.deferred?.notifications[0]).toMatchObject({ status: "unknown", attemptedAt: NOW });
+    expect(h.current.deferred?.notifications[0].sentAt).toBeUndefined(); expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(h.current)).not.toContain("PRIVATE_PROVIDER_BODY");
+  });
+  it("never dispatches when the durable claim cannot be saved", async () => {
+    const h = harness(); await enrolled(h);
+    h.replace({ deferred: { ...h.current.deferred!, notifications: [{ key: `${h.seed.internalOrderUUID}:order_received:v1`, kind: "order_received", status: "queued", createdAt: NOW }] } });
+    h.store.failSave = r => r.deferred?.notifications[0]?.status === "unknown";
+    const send = vi.fn(async () => ({ status: "sent" as const }));
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: { send } });
+    await expect(service.enroll(h.auth, HPF)).rejects.toMatchObject({ code: "storage_unavailable" });
+    expect(send).not.toHaveBeenCalled(); expect(h.current.deferred?.notifications[0].status).toBe("queued");
+  });
+  it("does not replay a provider-accepted message when final persistence fails", async () => {
+    const h = harness(); await enrolled(h);
+    h.replace({ deferred: { ...h.current.deferred!, notifications: [{ key: `${h.seed.internalOrderUUID}:order_received:v1`, kind: "order_received", status: "queued", createdAt: NOW }] } });
+    h.store.failSave = r => r.deferred?.notifications[0]?.status === "sent";
+    const send = vi.fn(async () => ({ status: "sent" as const }));
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: { send } });
+    await expect(service.enroll(h.auth, HPF)).rejects.toMatchObject({ code: "storage_unavailable" });
+    expect(h.current.deferred?.notifications[0].status).toBe("unknown");
+    h.store.failSave = undefined; await service.enroll(h.auth, HPF); expect(send).toHaveBeenCalledTimes(1);
+  });
+  it("dispatches payment confirmation only after exact independently verified payment", async () => {
+    const h = harness(), send = vi.fn(async (_order, kind) => {
+      if (kind === "payment_received") { expect(h.current.state).toBe("verified"); expect(h.current.verifiedPayment?.amount).toBe("161.34"); }
+      return { status: "sent" as const };
+    });
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: { send } });
+    await service.begin(h.auth, consent); await service.enroll(h.auth, HPF); await service.submitMedical(h.auth, medical);
+    await service.recordMedicalApproval(h.seed.internalOrderUUID, ACTOR, { reference: "clinical-review-001" });
+    expect(send).toHaveBeenCalledTimes(1); await service.approve(h.seed.internalOrderUUID, CHARGER);
+    await service.reconcile(h.seed.internalOrderUUID, CHARGER); await service.approve(h.seed.internalOrderUUID, CHARGER);
+    expect(send.mock.calls.map(call => call[1])).toEqual(["order_received", "payment_received"]);
+    expect(h.charge).toHaveBeenCalledTimes(1);
+  });
+  it("preserves more than 100 committed activities instead of discarding earlier history", async () => {
+    const h = harness(); await h.service.begin(h.auth, consent);
+    const initial = Array.from({ length: 120 }, (_v, i) => ({ id: `synthetic-activity-${i}`, at: NOW + i, actor: "patient", action: "synthetic_historical_activity" }));
+    h.replace({ deferred: { ...h.current.deferred!, activities: initial } });
+    await h.service.enroll(h.auth, HPF);
+    expect(h.current.deferred?.activities).toHaveLength(122);
+    expect(h.current.deferred?.activities.slice(0, 120)).toEqual(initial);
+    expect((await h.service.detail(h.seed.internalOrderUUID)).activities).toHaveLength(122);
+  });
+});
+
+describe("email sender and durable service integration", () => {
+  it.each(["failed", "skipped", "unknown"] as const)("retains the actual sender %s result with safe diagnostic fields", async status => {
+    const h = harness(), send = vi.fn(async () => ({ status, reason: "safe_internal_code", httpStatus: 503 }));
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: { send } });
+    await service.begin(h.auth, consent); await service.enroll(h.auth, HPF);
+    expect(h.current.deferred?.notifications[0].status).toBe(status);
+    expect(JSON.stringify(h.current.deferred?.notifications)).not.toContain("safe_internal_code");
+    expect(JSON.stringify(h.current.deferred?.notifications)).not.toContain("httpStatus");
+  });
+  it("runs the actual default sender in mock-only mode without network or email-settings reads", async () => {
+    const { createTirzepatideLpDeferredEmailDelivery } = await import("./tirzepatideLpDeferredEmailDelivery");
+    const h = harness(), readSettings = vi.fn(), network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("NO NETWORK"));
+    const sender = createTirzepatideLpDeferredEmailDelivery({ readSettings });
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: sender });
+    await service.begin(h.auth, consent); await service.enroll(h.auth, HPF);
+    expect(h.current.deferred?.notifications[0]).toMatchObject({ status: "mocked", attemptedAt: NOW });
+    expect(readSettings).not.toHaveBeenCalled(); expect(network).not.toHaveBeenCalled();
+  });
+});
+
+describe("actual email sender durable outcomes", () => {
+  it.each(["failed", "skipped", "unknown"] as const)("persists %s without re-dispatching the actual sender", async status => {
+    const { createTirzepatideLpDeferredEmailDelivery } = await import("./tirzepatideLpDeferredEmailDelivery");
+    const h = harness(), transport = vi.fn(async () => new Response("", { status: status === "failed" ? 422 : 503 }));
+    const sender = createTirzepatideLpDeferredEmailDelivery({ policy: "provider", transport,
+      readSettings: async () => status === "skipped" ? null : { enabled: 1,
+        resendApiKeyEncrypted: "SYNTHETIC_ENCRYPTED_ONLY", senderEmail: "sender@example.invalid", senderName: null, replyToEmail: null },
+      decryptCredential: () => "re_synthetic_test_only_123456",
+    });
+    const service = createTirzepatideLpDeferredService({ ...h.deps, notifications: sender });
+    await service.begin(h.auth, consent); await service.enroll(h.auth, HPF);
+    expect(h.current.deferred?.notifications[0]).toMatchObject({ status, attemptedAt: NOW });
+    expect(h.current.deferred?.notifications[0]).not.toHaveProperty("reason");
+    expect(h.current.deferred?.notifications[0]).not.toHaveProperty("httpStatus");
+    await service.enroll(h.auth, HPF);
+    expect(transport).toHaveBeenCalledTimes(status === "skipped" ? 0 : 1);
+    expect(h.enrollment).toHaveBeenCalledTimes(1);
+  });
+});

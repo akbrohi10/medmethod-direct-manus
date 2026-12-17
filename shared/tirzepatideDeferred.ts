@@ -3,7 +3,7 @@ export const DEFERRED_BILLING_CONSENT = "I authorize MedMethod Direct to securel
 export type DeferredPaymentStatus = "awaiting_card_setup" | "setup_uncertain" | "pending_medical_review" | "pending_approval" | "rejected" | "charge_uncertain" | "declined" | "paid";
 export type DeferredCardMetadata = { brand: string; last4: string; expiryMonth?: string; expiryYear?: string };
 export type DeferredActivity = { id: string; at: number; actor: string; action: string; reason?: string; transactionId?: string };
-export type DeferredNotification = { key: string; kind: "order_received" | "payment_received"; status: "queued" | "mocked" | "sent" | "failed"; createdAt: number; sentAt?: number };
+export type DeferredNotification = { key: string; kind: "order_received" | "payment_received"; status: "queued" | "mocked" | "sent" | "failed" | "unknown" | "skipped"; createdAt: number; attemptedAt?: number; sentAt?: number; providerMessageId?: string };
 export type DeferredPaymentData = {
   version: 1; status: DeferredPaymentStatus;
   consent: { version: string; text: string; acceptedAt: number; totalCents: number; currency: "USD" };

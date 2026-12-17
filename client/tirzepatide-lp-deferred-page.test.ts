@@ -13,10 +13,10 @@ const funnelScript = inlineScripts.find(script => script.includes("var QUIZ ="))
         window.__patientTest = {
           showCheckout: function(){idx=flow.indexOf("v-checkout");show();},
           cardSaved:cardSavedScreen, fillConfirm:fillConfirm, validate:validate,
-          state:function(){return {cardSaved:cardSaved,orderVerified:orderVerified,flow:flow.slice(),idx:idx,completed:completed};},
+          state:function(){return {cardSaved:cardSaved,orderVerified:orderVerified,flow:flow.slice(),idx:idx,completed:completed,normalDeferred:normalDeferred,statusOnly:deferredStatusOnly,saved:savedCardResult};},
           sign:function(){idx=flow.indexOf("p2-sign");$("sigName").value="Private Patient";advance();}
         };
-        bootstrapDeferredCheckout();`);
+        bootstrapDeferredCheckout();`).replace(".catch(function(){resumeUnavailable();});", ".catch(function(error){window.__restoreError=error.message;resumeUnavailable();});");
 const demoInfo = () => ({ enabled: true, mode: "sandbox", expires_at: Date.now() + 60_000, checkout: "simulated" });
 
 // Small, dependency-free DOM fixture. It runs inline code only: no network, browser,
@@ -26,7 +26,9 @@ class Element {
   attrs = new Map<string, string>();
   children: Element[] = [];
   parent: Element | null = null;
-  value = "";
+  private inputValue = "";
+  get value(): string { return this.inputValue; }
+  set value(value: unknown) { this.inputValue = String(value); }
   checked = false;
   disabled = false;
   hidden = false;
@@ -39,8 +41,8 @@ class Element {
   set id(value: string) { this.setAttribute("id", value); }
   get parentNode() { return this.parent; }
   get parentElement() { return this.parent; }
-  get nextElementSibling() { return this.parent?.children[this.parent.children.indexOf(this) + 1] || null; }
-  get previousElementSibling() { return this.parent?.children[this.parent.children.indexOf(this) - 1] || null; }
+  get nextElementSibling(): Element | null { return this.parent?.children[this.parent.children.indexOf(this) + 1] || null; }
+  get previousElementSibling(): Element | null { return this.parent?.children[this.parent.children.indexOf(this) - 1] || null; }
   append(...nodes: Element[]) { nodes.forEach(node => this.appendChild(node)); }
   insertBefore(node: Element, ref: Element) { node.parent = this; this.children.splice(this.children.indexOf(ref), 0, node); return node; }
   get className() { return this.getAttribute("class") || ""; }
@@ -135,14 +137,14 @@ function entryHarness(url: string) {
   return { context, document, location, history, tick: () => { monotonicTime += 400; for (const [id, timer] of [...timers]) { if (timer.due <= monotonicTime) { timers.delete(id); timer.run(); } } }, $: (id: string) => document.getElementById(id)! };
 }
 const SAVED = {orderId: "0d8a95a3-7a9d-43ac-9f5b-d9f31ff718ec", status: "pending_medical_review", cardSaved: true, paymentVerified: false, totalCents: 17400, shippingCents: 2500, card: null, message: ""};
-function patientPage(demo = false, ready = true) {
-  const h = entryHarness(demo ? "https://example.test/tirzepatide-lp?prefill=demo" : "https://example.test/tirzepatide-lp");
+function patientPage(demo = false, ready = true, restored?: unknown, failRestore = false) {
+  const h = entryHarness(restored !== undefined || failRestore ? "https://example.test/resume#" + "A".repeat(43) : demo ? "https://example.test/tirzepatide-lp?prefill=demo" : "https://example.test/tirzepatide-lp");
   let callbacks: any;
   const api = {getDemoInfo: vi.fn(async () => demo ? demoInfo() : null),
     quote: vi.fn(async ({state, plan}: any) => ({state,plan,served:true,medication_cents:14900,shipping_fee:"25.00",total:"174.00"})),
     init: vi.fn(async (input: any) => {callbacks = input; if(!ready) input.onError("Card saving is unavailable"); return {status: ready ? "ready" : "unavailable"};}),
     submit: vi.fn(async () => ({status:"saved"})), complete: vi.fn(async () => ({status:"completed"})), getReceipt: vi.fn(() => null),
-    getDeferredReadiness: vi.fn(async () => ({mode:"sandbox",enrollmentEnabled:ready,chargingEnabled:false})), resume: vi.fn()};
+    getDeferredReadiness: vi.fn(async () => ({mode:"sandbox",enrollmentEnabled:ready,chargingEnabled:false})), resume: vi.fn(async () => { if (failRestore) throw new Error("Unavailable"); return restored; })};
   h.context.MmdTirzepatideLpApi=api;
   h.context.MmdTirzepatideLpDeferredBillingConsent={text:DEFERRED_BILLING_CONSENT,version:DEFERRED_BILLING_CONSENT_VERSION};
   const events = {emit:vi.fn(),screen:vi.fn()};h.context.MmdTirzepatideLpNeutralEvents=events;
@@ -204,5 +206,69 @@ describe("missing transport fail closed", () => {
     expect(h.document.querySelectorAll("[data-lp-billed]").every(el=>el.textContent.includes("Only after approval"))).toBe(true);
     h.context.__patientTest.showCheckout();expect(h.$("fnContinue").disabled).toBe(true);expect(h.$("fnError").textContent).toContain("Card saving is unavailable");
     expect(h.$("cardNum").querySelector("input")).toBeNull();expect(h.$("cardNum").querySelector("iframe")).toBeNull();
+  });
+});
+
+const RESTORE_PHASE1 = { first_name:"Private",last_name:"Patient",email:"restore@example.invalid",phone:"+15555555555",date_of_birth:"1985-01-15",state:"Texas",biological_sex:"Male",primary_goal:"Sustainable Weight Loss",pregnancy_breastfeeding:"",height_feet:5,height_inches:10,weight_lbs:200,goal_weight_lbs:180,medical_conditions:[],recent_upcoming_surgery:"No",surgery_details:"",prior_glp1_use:"Never Taken",medication_choice:"Tirzepatide",plan:"monthly",shipping_address_line1:"123 Test Street",shipping_city:"Austin",shipping_state:"Texas",shipping_zip:"78701" };
+function restoredFile(status:string) {
+  const pending=["pending_medical_review","pending_approval"].includes(status);
+  return { phase1:RESTORE_PHASE1,auth:{},status:pending?"pending":"status",deferred:{...SAVED,status,cardSaved:!["setup_uncertain","awaiting_card_setup"].includes(status),paymentVerified:status==="paid",message:`Service-confirmed ${status}. Contact the Care Team; not a fulfillment confirmation.`} };
+}
+describe("private resume — actual inline page behavior", () => {
+  it("restores pending medical into original Phase 2 without setup, paid state, analytics or auto-consents", async () => {
+    const result=restoredFile("pending_medical_review"),h=patientPage(false,false,result);await flush();
+    expect(h.context.__restoreError).toBeUndefined();
+    expect(h.api.resume).toHaveBeenCalledWith("A".repeat(43));expect(h.location.hash).toBe("");
+    const state=h.test.state();expect(state.normalDeferred).toBe(true);expect(state.cardSaved).toBe(true);expect(state.orderVerified).toBe(false);
+    expect(state.flow[state.idx]).toBe("p2-intro");expect(state.completed).toBe(false);
+    expect(h.$("p2PaymentStatus").parentElement!.nextElementSibling!.textContent).toBe(result.deferred.message);
+    for(const id of ["consentTele","consentComp","consentTerms","deferredBillingConsent"])expect(h.$(id).checked).toBe(false);
+    expect(h.api.init).not.toHaveBeenCalled();expect(h.api.submit).not.toHaveBeenCalled();expect(h.api.complete).not.toHaveBeenCalled();expect(h.api.quote).not.toHaveBeenCalled();
+    expect(h.events.emit).not.toHaveBeenCalled();expect(h.events.screen).not.toHaveBeenCalled();
+  });
+  it("restored pending medical continues to submit without checkout or restored analytics", async () => {
+    const h=patientPage(false,true,restoredFile("pending_medical_review"));await flush();h.test.sign();await flush();
+    expect(h.api.complete).toHaveBeenCalledOnce();expect(h.api.submit).not.toHaveBeenCalled();expect(h.api.init).not.toHaveBeenCalled();
+    expect(h.test.state().completed).toBe(true);expect(h.test.state().orderVerified).toBe(false);
+    const confirm=h.document.querySelector('[data-screen="v-confirm"]')!;
+    expect(confirm.querySelector(".r-sub")!.textContent).toContain("submitted for review");
+    expect(confirm.querySelector(".r-sub")!.textContent).not.toContain("pending_medical_review");
+    expect(h.events.emit).not.toHaveBeenCalled();expect(h.events.screen).not.toHaveBeenCalled();
+  });
+  it.each(["pending_approval","paid","rejected","declined","charge_uncertain","setup_uncertain","awaiting_card_setup"])("restores %s as safe status only without opening checkout/medical or inventing fulfillment", async status => {
+    const result=restoredFile(status),h=patientPage(false,false,result);await flush();const state=h.test.state();
+    expect(state.flow).toEqual(["v-confirm"]);expect(state.statusOnly).toBe(true);expect(state.normalDeferred).toBe(true);expect(state.orderVerified).toBe(false);
+    expect(state.cardSaved).toBe(result.deferred.cardSaved);expect(state.completed).toBe(status==="pending_approval");
+    const confirm=h.document.querySelector('[data-screen="v-confirm"]')!;
+    expect(confirm.querySelector(".r-title")!.textContent).toBe("Order status");expect(confirm.querySelector(".r-sub")!.textContent).toBe(result.deferred.message);
+    expect(confirm.textContent).not.toContain("prescription goes to the pharmacy");expect(confirm.textContent).not.toContain("full refund");expect(confirm.textContent).not.toContain("nothing else is needed");
+    expect(h.$("confTotal").textContent).toBe("$174.00");expect(h.$("fnStepLabel").textContent).toBe("Order status");
+    h.$("fnBack").fire("click");h.$("fnContinue").fire("click");await flush();expect(h.test.state().flow).toEqual(["v-confirm"]);
+    for(const fn of [h.api.init,h.api.submit,h.api.complete,h.api.quote,h.events.emit,h.events.screen])expect(fn).not.toHaveBeenCalled();expect(h.api.getReceipt()).toBeNull();
+  });
+  it("failed restore stays on a safe unavailable-status screen, not a fresh checkout", async () => {
+    const h=patientPage(false,false,undefined,true);await flush();
+    expect(h.test.state().flow).toEqual(["v-confirm"]);expect(h.test.state().orderVerified).toBe(false);expect(h.test.state().cardSaved).toBe(false);
+    const confirm=h.document.querySelector('[data-screen="v-confirm"]')!;expect(confirm.textContent).toContain("Order status unavailable");expect(confirm.textContent).toContain("do not retry card setup or payment");
+    expect(h.$("confTotal").textContent).toBe("Unconfirmed");expect(h.api.init).not.toHaveBeenCalled();expect(h.api.submit).not.toHaveBeenCalled();expect(h.events.screen).not.toHaveBeenCalled();
+  });
+  it("preserves historical nondeferred paid restore into Phase 2", async () => {
+    const h=patientPage(false,true,{phase1:RESTORE_PHASE1,auth:{},status:"paid"});await flush();
+    expect(h.context.__restoreError).toBeUndefined();
+    expect(h.test.state().normalDeferred).toBe(false);expect(h.test.state().orderVerified).toBe(true);expect(h.test.state().cardSaved).toBe(false);expect(h.test.state().flow[h.test.state().idx]).toBe("p2-intro");
+    expect(h.events.emit).not.toHaveBeenCalled();expect(h.api.init).not.toHaveBeenCalled();expect(h.api.submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("private resume medical feedback", () => {
+  it("shows sanitized unconfirmed submission feedback and never claims completion", async () => {
+    const h=patientPage(false,true,restoredFile("pending_medical_review"));await flush();
+    h.api.complete.mockRejectedValue(new Error("PRIVATE MEDICAL CONTACT PROVIDER BODY"));
+    h.test.sign();await flush();
+    expect(h.$("fnError").textContent).toContain("We couldn't confirm your medical-file submission");
+    expect(h.$("fnError").textContent).toContain("Do not submit it again");
+    expect(h.$("fnError").textContent).not.toContain("PRIVATE MEDICAL");
+    expect(h.test.state().completed).toBe(false);expect(h.api.complete).toHaveBeenCalledOnce();
+    expect(h.events.emit).not.toHaveBeenCalled();expect(h.api.submit).not.toHaveBeenCalled();
   });
 });

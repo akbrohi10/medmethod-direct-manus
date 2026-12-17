@@ -47,9 +47,16 @@ export interface TirzepatideLpDeferredAdapter {
   reconcile(input: DeferredReconcileRequest): Promise<DeferredReconcileResult>;
 }
 export type DeferredStore = Pick<TirzepatideLpStore<TirzepatideLpDeferredRecord>, "withRecord" | "findByOrderUUID" | "list" | "isConfigured">;
+export interface DeferredNotificationSender {
+  send(order: DeferredPaymentRow, kind: "order_received" | "payment_received"): Promise<{
+    status: "mocked" | "sent" | "failed" | "unknown" | "skipped"; messageId?: string;
+  }>;
+}
 export type TirzepatideLpDeferredDependencies = {
   /** Existing encrypted store and cross-process lock; save MUST commit before resolving. */
   store: DeferredStore; adapter?: TirzepatideLpDeferredAdapter; now?: () => number; timeoutMs?: number;
+  /** No sender means mock only. Runtime Sandbox delivery also uses an explicit mock policy. */
+  notifications?: DeferredNotificationSender;
 };
 export type DeferredErrorCode = "invalid_input" | "invalid_token" | "not_configured" | "payment_binding_rejected"
   | "consent_mismatch" | "legacy_read_only" | "medical_required" | "medical_approval_required" | "terminal_order" | "storage_unavailable";
@@ -184,20 +191,33 @@ export function createTirzepatideLpDeferredService(deps: TirzepatideLpDeferredDe
   const activity = (r: TirzepatideLpDeferredRecord, actor: string, action: string, extra: { reason?: string; transactionId?: string } = {}) => {
     const d = r.deferred!;
     d.activities.push({ id: randomUUID(), at: clock(), actor, action, ...extra });
-    d.activities = d.activities.slice(-100);
+    // Preserve every committed activity; the existing encrypted-record size limit still applies.
   };
   const queue = (r: TirzepatideLpDeferredRecord, kind: "order_received" | "payment_received") => {
     const key = `${r.internalOrderUUID}:${kind}:v1`, d = r.deferred!;
     if (!d.notifications.some(n => n.key === key)) d.notifications.push({ key, kind, status: "queued", createdAt: clock() });
   };
-  const mockNotifications = async (r: TirzepatideLpDeferredRecord, l: TirzepatideLpLockedRecord<TirzepatideLpDeferredRecord>) => {
-    let changed = false;
+  const processNotifications = async (r: TirzepatideLpDeferredRecord, l: TirzepatideLpLockedRecord<TirzepatideLpDeferredRecord>) => {
     for (const n of r.deferred!.notifications) if (n.status === "queued") {
-      try { deferredEmailContent(row(r, null), n.kind); n.status = "mocked"; }
-      catch { n.status = "failed"; }
-      changed = true;
+      let safeOrder: DeferredPaymentRow;
+      try { safeOrder = row(r, null); deferredEmailContent(safeOrder, n.kind); }
+      catch { n.status = "failed"; await l.save(r); continue; }
+      if (!deps.notifications) { n.status = "mocked"; await l.save(r); continue; }
+      // Commit uncertainty BEFORE dispatch. A lost acknowledgement or crashed
+      // process cannot resend a message that the provider may have accepted.
+      n.status = "unknown"; n.attemptedAt = clock(); await l.save(r);
+      try {
+        const result = object(await bounded(() => deps.notifications!.send(safeOrder, n.kind)), ["status", "messageId", "reason", "httpStatus"]);
+        if (["mocked", "sent", "failed", "unknown", "skipped"].includes(String(result.status))) {
+          n.status = result.status as DeferredPaymentData["notifications"][number]["status"];
+          if (n.status === "sent") {
+            n.sentAt = clock();
+            if (typeof result.messageId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(result.messageId)) n.providerMessageId = result.messageId;
+          }
+        }
+      } catch { /* Keep durable uncertainty; never log provider bodies or replay. */ }
+      await l.save(r);
     }
-    if (changed) await l.save(r); // Sandbox only: never dispatch events, email, or network delivery.
   };
   const patient = (r: TirzepatideLpDeferredRecord): DeferredPatientResult => {
     if (!r.deferred) fail("legacy_read_only");
@@ -271,6 +291,7 @@ export function createTirzepatideLpDeferredService(deps: TirzepatideLpDeferredDe
       activities: (d?.activities ?? []).map(a => ({ id: a.id, at: a.at, actor: a.actor, action: a.action,
         ...(a.reason !== undefined ? { reason: a.reason } : {}), ...(a.transactionId !== undefined ? { transactionId: a.transactionId } : {}) })),
       notifications: (d?.notifications ?? []).map(n => ({ key: n.key, kind: n.kind, status: n.status, createdAt: n.createdAt,
+        ...(n.attemptedAt !== undefined ? { attemptedAt: n.attemptedAt } : {}),
         ...(n.sentAt !== undefined ? { sentAt: n.sentAt } : {}) })) };
   };
   const assertDeferred = (r: TirzepatideLpDeferredRecord) => { if (!r.deferred) fail("legacy_read_only"); binding(r); return r.deferred; };
@@ -308,7 +329,7 @@ export function createTirzepatideLpDeferredService(deps: TirzepatideLpDeferredDe
       is_test: true, verifiedAt: clock(), ...(r.shipping ? { shipping: structuredClone(r.shipping) } : {}) };
     d.status = "paid"; r.state = "verified"; r.netvalve!.reconciliationReason = undefined;
     activity(r, actor, "payment_verified", { transactionId: r.netvalveTransactionId }); queue(r, "payment_received");
-    await l.save(r); await mockNotifications(r, l);
+    await l.save(r); await processNotifications(r, l);
   };
 
   return {
@@ -331,7 +352,9 @@ export function createTirzepatideLpDeferredService(deps: TirzepatideLpDeferredDe
       return authorized(auth, async (r, l) => {
         const d = assertDeferred(r);
         if (d.status === "rejected") fail("terminal_order");
-        if (d.setupAttemptId || d.setupClaimedAt !== undefined) return patient(r); // Unknown setup is permanent, never replayed.
+        if (d.setupAttemptId || d.setupClaimedAt !== undefined) {
+          await processNotifications(r, l); return patient(r); // Recover queued notifications, never replay setup or unknown delivery.
+        }
         assertUnclaimed(r);
         if (d.status !== "awaiting_card_setup") fail("terminal_order");
         const adapter = await requireAdapter(r, "enroll"), b = binding(r);
@@ -349,7 +372,7 @@ export function createTirzepatideLpDeferredService(deps: TirzepatideLpDeferredDe
         } catch { return patient(r); }
         d.vault = { token: reply.token as string, tokenType: "GATEWAY_TOKEN", siteId: b.siteId, clientIdHash: b.clientIdHash, enrolledAt: clock(), card };
         d.status = "pending_medical_review"; activity(r, "patient", "card_saved_without_payment"); queue(r, "order_received");
-        await l.save(r); await mockNotifications(r, l); return patient(r);
+        await l.save(r); await processNotifications(r, l); return patient(r);
       });
     },
     patientStatus: (auth: DeferredAuth): Promise<DeferredPatientResult> => authorized(auth, async r => patient(r)),
@@ -444,7 +467,7 @@ export function createTirzepatideLpDeferredService(deps: TirzepatideLpDeferredDe
       return byOrder(orderId, async (r, l) => {
         const d = assertDeferred(r);
         if (d.status === "rejected") fail("terminal_order");
-        await reconcileLocked(r, l, who); return row(r, await adapterStatus());
+        await reconcileLocked(r, l, who); await processNotifications(r, l); return row(r, await adapterStatus());
       });
     },
   };

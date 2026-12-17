@@ -48,7 +48,7 @@ export type TirzepatideLpRestored = Readonly<{
   auth: TirzepatideLpCaptureInput;
   medical?: TirzepatideLpMedical;
   deferred?: Readonly<DeferredPatientResult>;
-  status: "paid" | "completed" | "pending";
+  status: "paid" | "completed" | "pending" | "status";
 }>;
 /** Temporary narrow contract until the parent adds tirzepatideLp to AppRouter. */
 export interface TirzepatideLpRpc {
@@ -736,6 +736,109 @@ export function createTirzepatideLpTransport({
   });
 }
 
+export interface TirzepatideLpPrivateRestoreRpc {
+  restoreDeferred: { mutate(input: { payment_token: string }): Promise<TirzepatideLpRestored> };
+  deferredStatus: { mutate(input: { auth: TirzepatideLpCaptureInput }): Promise<DeferredPatientResult> };
+  completeDeferred: { mutate(input: { auth: TirzepatideLpCaptureInput; medical: unknown }): Promise<{ status: "completed" }> };
+}
+
+/** Private restore is not checkout or a paid receipt. Keep it outside the legacy
+ * NetValve receipt reconciliation path, including when an administrator has paid
+ * the order since the browser closed. The service owns vault/payment proof. */
+export function createTirzepatideLpPrivateRestoreTransport(
+  base: Readonly<TirzepatideLpApi>, rpc: TirzepatideLpPrivateRestoreRpc
+): Readonly<TirzepatideLpApi> {
+  let restored: TirzepatideLpRestored | undefined;
+  let busy = false, checkoutStarted = false, medicalCompleted = false;
+  let completionAttempt: Promise<{ status: "completed" }> | undefined, completionUncertain = false;
+  const completionMessage = "We couldn't confirm your medical-file submission. Do not submit it again. Contact the Care Team to check your order status.";
+  const bounded = async <T>(work: () => Promise<T>): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try { return await Promise.race([Promise.resolve().then(work), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(failure()), 4000);
+    })]); } finally { if (timer) clearTimeout(timer); }
+  };
+  function patient(value: DeferredPatientResult, phase1: TirzepatidePhase1, auth: TirzepatideLpCaptureInput): Readonly<DeferredPatientResult> {
+    const pending = value && ["pending_medical_review", "pending_approval"].includes(value.status);
+    if (!value || !UUID.test(value.orderId) || auth.paypalOrderId !== `NV${value.orderId.replace(/-/g, "").toUpperCase()}`
+      || !["awaiting_card_setup", "setup_uncertain", "pending_medical_review", "pending_approval", "rejected", "charge_uncertain", "declined", "paid"].includes(value.status)
+      || typeof value.cardSaved !== "boolean" || typeof value.paymentVerified !== "boolean"
+      || !Number.isSafeInteger(value.totalCents) || !Number.isSafeInteger(value.shippingCents) || value.shippingCents < 0
+      || value.totalCents !== TIRZEPATIDE_LP_PLANS[phase1.plan].price * 100 + value.shippingCents
+      || (pending && (!value.cardSaved || value.paymentVerified))
+      || value.paymentVerified !== (value.status === "paid")
+      || typeof value.message !== "string" || !value.message.trim() || value.message.length > 1000) throw failure();
+    // No vault, native transaction ID, or masked card details need to enter the page.
+    return freeze({ orderId: value.orderId, status: value.status, cardSaved: value.cardSaved,
+      paymentVerified: value.paymentVerified, totalCents: value.totalCents, shippingCents: value.shippingCents,
+      card: null, message: value.message });
+  }
+  async function restore(token: string, legacy: () => Promise<TirzepatideLpRestored>) {
+    if (!CAPABILITY.test(token) || busy || restored || checkoutStarted) throw failure();
+    busy = true;
+    try {
+      let result: TirzepatideLpRestored;
+      try { result = await bounded(() => rpc.restoreDeferred.mutate({ payment_token: token })); }
+      catch { return await legacy(); } // Historical nondeferred paid files retain their existing route.
+      if (!result || !validAuth(result.auth) || result.auth.paymentToken !== token || !result.deferred) throw failure();
+      const phase1 = freeze(validateTirzepatidePhase1(result.phase1));
+      const status = patient(result.deferred, phase1, result.auth);
+      const pending = ["pending_medical_review", "pending_approval"].includes(status.status);
+      if (result.status !== (pending ? "pending" : "status")) throw failure();
+      restored = freeze({ phase1, auth: { clientCheckoutUUID: result.auth.clientCheckoutUUID,
+        paymentToken: token, paypalOrderId: result.auth.paypalOrderId }, status: result.status, deferred: status });
+      medicalCompleted = status.status === "pending_approval";
+      return restored;
+    } finally { busy = false; }
+  }
+  const initialize = (input?: TirzepatideLpInitializeDependencies) => {
+    if (busy || restored) return Promise.resolve(Object.freeze({ status: "unavailable" as const }));
+    checkoutStarted = true; return base.initialize(input);
+  };
+  return Object.freeze({ ...base, initialize, init: initialize,
+    async submit(phase1?: unknown) {
+      if (busy) return Object.freeze({ status: "blocked" as const, reason: "busy" as const });
+      if (restored) return Object.freeze({ status: "blocked" as const, reason: "verified" as const });
+      checkoutStarted = true; return base.submit(phase1);
+    },
+    restore: (token: string) => restore(token, () => base.restore(token)),
+    resume: (token: string) => restore(token, () => base.resume(token)),
+    getReceipt: () => restored ? null : base.getReceipt(),
+    async getDeferredStatus() {
+      if (!restored) { if (!base.getDeferredStatus) throw failure(); return base.getDeferredStatus(); }
+      if (busy) throw failure();
+      busy = true;
+      try {
+        const status = patient(await bounded(() => rpc.deferredStatus.mutate({ auth: restored!.auth })), restored.phase1, restored.auth);
+        if (status.orderId !== restored.deferred!.orderId || status.totalCents !== restored.deferred!.totalCents
+          || status.shippingCents !== restored.deferred!.shippingCents) throw failure();
+        restored = freeze({ ...restored, deferred: status, status: ["pending_medical_review", "pending_approval"].includes(status.status) ? "pending" : "status" });
+        if (status.status === "pending_approval") { medicalCompleted = true; completionUncertain = false; }
+        return status;
+      } finally { busy = false; }
+    },
+    async complete(medical: unknown) {
+      if (!restored) return base.complete(medical);
+      if (busy || !["pending_medical_review", "pending_approval"].includes(restored.deferred!.status)) throw failure();
+      if (medicalCompleted) return Object.freeze({ status: "completed" as const });
+      if (completionAttempt || completionUncertain) throw failure(completionMessage);
+      busy = true;
+      try {
+        const submission = { auth: restored.auth, medical: structuredClone(medical) };
+        completionAttempt = Promise.resolve().then(() => rpc.completeDeferred.mutate(submission)).then(result => {
+          if (result?.status !== "completed") throw failure();
+          medicalCompleted = true; completionUncertain = false;
+          return Object.freeze({ status: "completed" as const });
+        });
+        return await bounded(() => completionAttempt!);
+      } catch {
+        if (!medicalCompleted) completionUncertain = true;
+        throw failure(completionMessage);
+      } finally { busy = false; }
+    },
+  });
+}
+
 // Official tRPC + SuperJSON only. POST queries require allowMethodOverride on the
 // parent's tRPC HTTP adapter, keeping even state/plan input out of request URLs.
 const demoEntry = typeof window !== "undefined" && window.MmdTirzepatideLpTakeDemoEntry
@@ -772,7 +875,7 @@ if (typeof window !== "undefined") {
   };
   let normalTransport: Readonly<TirzepatideLpApi> | undefined;
   function normal(): Readonly<TirzepatideLpApi> {
-    return normalTransport ??= createTirzepatideLpNetvalveTransport({
+    return normalTransport ??= createTirzepatideLpPrivateRestoreTransport(createTirzepatideLpNetvalveTransport({
       rpc: client.tirzepatideLp as unknown as TirzepatideLpNetvalveRpc, browser: window,
       deferred: {
         read: () => deferredRpc.deferredReadiness.query(),
@@ -784,7 +887,7 @@ if (typeof window !== "undefined") {
       },
       onConfirmedPayment: (receipt, auth) => window.MmdTirzepatideLpPaidMeta?.confirmed(receipt,
         () => client.tirzepatideLp.claimPaidLead.mutate({ clientCheckoutUUID: auth.clientCheckoutUUID, paymentToken: auth.paymentToken, paypalOrderId: auth.paypalOrderId })),
-    });
+    }), deferredRpc);
   }
   Object.defineProperty(window, "MmdTirzepatideLpGetHotjarTestInfo", {
     value: () => hotjarTestEntry.requested && hotjarTestEntry.token && demoEntry.token && demoEntry.token !== "open"

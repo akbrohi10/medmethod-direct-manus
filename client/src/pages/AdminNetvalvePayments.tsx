@@ -127,9 +127,10 @@ function PaymentHistory({ row }: { row: DeferredPaymentRow }) {
               {row.notifications.map((notification, index) => (
                 <li key={index} className="border-l-2 border-gray-200 pl-3">
                   <p className="font-medium text-gray-800">{notification.kind === "order_received" ? "Order received" : "Payment received"}</p>
-                  <p className="text-xs text-gray-500">Status: {{ queued: "Queued", mocked: "Sandbox mock — not delivered", sent: "Sent", failed: "Failed" }[notification.status]}</p>
+                  <p className="text-xs text-gray-500">Status: {{ queued: "Queued", mocked: "Sandbox mock — not delivered", sent: "Accepted by email provider — delivery not confirmed", failed: "Failed — not automatically resent", unknown: "Unconfirmed — do not resend", skipped: "Skipped — email delivery unavailable" }[notification.status]}</p>
                   <p className="text-xs text-gray-500">Created: {dateTime(notification.createdAt)}</p>
-                  {notification.sentAt != null && <p className="text-xs text-gray-500">Sent: {dateTime(notification.sentAt)}</p>}
+                  {notification.attemptedAt != null && <p className="text-xs text-gray-500">Attempted: {dateTime(notification.attemptedAt)}</p>}
+                  {notification.sentAt != null && <p className="text-xs text-gray-500">Accepted: {dateTime(notification.sentAt)}</p>}
                 </li>
               ))}
             </ul>

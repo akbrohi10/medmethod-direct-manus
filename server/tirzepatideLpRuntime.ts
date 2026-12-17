@@ -8,6 +8,7 @@ import { getTirzepatideShippingConfig } from "./tirzepatideLpConfiguration";
 import { quoteTirzepatideLpShipping } from "./tirzepatideLpShipping";
 import type { TirzepatideLpOrderRecord } from "./tirzepatideLpRecords";
 import { createTirzepatideLpDeferredService } from "./tirzepatideLpDeferred";
+import { createTirzepatideLpDeferredEmailDelivery } from "./tirzepatideLpDeferredEmailDelivery";
 
 export const TIRZ_LP_PREVIEW_ORIGIN = "https://3000-iwgocu23tbk4fbm4omk8n-541ff8d3.sg2.manus.computer";
 const origins = new Set(["https://medmethoddirect.com", "https://www.medmethoddirect.com", "https://medmethod-kywclyds.manus.space", TIRZ_LP_PREVIEW_ORIGIN]);
@@ -25,7 +26,10 @@ export function tirzepatideLpOrigin(req: {headers: {origin?: string; host?: stri
 const envelope = z.object({checkout_uuid: z.string().uuid(), phase1: z.unknown(), demo_mode: z.boolean().default(false)}).strict();
 export const tirzepatideLpStore = createTirzepatideLpStore<TirzepatideLpOrderRecord>();
 // No default provider adapter: unverified HPF-to-vault enrollment is fail-closed.
-export const tirzepatideLpDeferred = createTirzepatideLpDeferredService({ store: tirzepatideLpStore });
+// Existing email configuration is reused, but Sandbox never dispatches patient messages.
+export const tirzepatideLpDeferred = createTirzepatideLpDeferredService({
+  store: tirzepatideLpStore, notifications: createTirzepatideLpDeferredEmailDelivery({ policy: "mock" }),
+});
 const cents = (value: string) => { if (!/^\d+\.\d{2}$/.test(value)) throw new Error("Payment amount is unavailable."); const [a,b] = value.split("."); return Number(a)*100+Number(b); };
 const paymentDependencies = {
   store: tirzepatideLpStore,
@@ -137,7 +141,7 @@ export async function restoreTirzepatidePayment(paymentToken: string) {
   if (!uuid) throw new Error("Your saved file is unavailable.");
   return tirzepatideLpStore.withRecord(uuid, async locked => {
     const record = await locked.read();
-    if (!record || !verifiedRecord(record) || record.paymentToken !== paymentToken) throw new Error("Your saved file is unavailable.");
+    if (!record || record.deferred || !verifiedRecord(record) || record.paymentToken !== paymentToken) throw new Error("Your saved file is unavailable.");
     return {phase1: record.snapshot, auth: {clientCheckoutUUID: uuid, paymentToken, paypalOrderId: record.paypalOrderId!}, status: record.completedAt ? "completed" as const : "paid" as const};
   });
 }
@@ -149,13 +153,16 @@ export async function restoreTirzepatideDeferred(paymentToken: string) {
   const restored = await tirzepatideLpStore.withRecord(uuid, async locked => {
     const record = await locked.read();
     if (!record || record.demoSimulation || !record.deferred || record.paymentToken !== paymentToken
-      || !["pending_medical_review", "pending_approval"].includes(record.deferred.status)) throw new Error("Your saved file is unavailable.");
-    return { phase1: record.snapshot, auth: { clientCheckoutUUID: uuid, paymentToken, paypalOrderId: record.paypalOrderId! }, status: "pending" as const };
+      || record.adminSample) throw new Error("Your saved file is unavailable.");
+    return { phase1: record.snapshot, auth: { clientCheckoutUUID: uuid, paymentToken, paypalOrderId: record.paypalOrderId! } };
   });
   // Release the lock before the service performs its independent capability/vault validation.
+  // This is a read only status lookup: never enroll, reconcile, pay, deliver or replay medical data.
   const deferred = await tirzepatideLpDeferred.patientStatus(restored.auth);
-  if (!deferred.cardSaved) throw new Error("Your saved file is unavailable.");
-  return { ...restored, deferred };
+  const pending = ["pending_medical_review", "pending_approval"].includes(deferred.status);
+  if ((pending && (!deferred.cardSaved || deferred.paymentVerified))
+    || (deferred.status === "paid" && !deferred.paymentVerified)) throw new Error("Your saved file is unavailable.");
+  return { ...restored, status: pending ? "pending" as const : "status" as const, deferred };
 }
 
 export async function resumeTirzepatideFile(token: string) {
@@ -164,7 +171,7 @@ export async function resumeTirzepatideFile(token: string) {
   if (!uuid) throw new Error("This resume link is unavailable or has expired.");
   return tirzepatideLpStore.withRecord(uuid, async locked => {
     const record = await locked.read();
-    if (!record || !verifiedRecord(record) || record.completedAt || record.resumeConsumedAt || !record.resumeExpiresAt || record.resumeExpiresAt <= Date.now()
+    if (!record || record.deferred || !verifiedRecord(record) || record.completedAt || record.resumeConsumedAt || !record.resumeExpiresAt || record.resumeExpiresAt <= Date.now()
       || record.resumeTokenHash !== tirzepatideLpStore.hashCapability(token)) throw new Error("This resume link is unavailable or has expired.");
     record.resumeConsumedAt = Date.now(); record.resumeTokenHash = undefined; record.resumeToken = undefined;
     await locked.save(record);
@@ -187,7 +194,7 @@ export async function completeTirzepatideFile(auth: TirzepatideLpCaptureInput, r
   const {validateTirzepatideMedical} = await import("./tirzepatideLpMedical");
   const deliver = await tirzepatideLpStore.withRecord(auth.clientCheckoutUUID, async locked => {
     const record = await locked.read();
-    if (!record || !verifiedRecord(record) || record.paymentToken !== auth.paymentToken || record.paypalOrderId !== auth.paypalOrderId) throw new Error("Your saved file is unavailable.");
+    if (!record || record.deferred || !verifiedRecord(record) || record.paymentToken !== auth.paymentToken || record.paypalOrderId !== auth.paypalOrderId) throw new Error("Your saved file is unavailable.");
     const deliver = record.verifiedPayment!.mode === "live" && !record.verifiedPayment!.is_test && receipt.mode === "live" && !receipt.is_test;
     if (record.completedAt) return deliver;
     record.medical = validateTirzepatideMedical(rawMedical, record.snapshot);
