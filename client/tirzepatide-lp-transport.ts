@@ -2,6 +2,7 @@ import { createTRPCProxyClient, httpLink } from "@trpc/client";
 import superjson from "superjson";
 import type { AppRouter } from "../server/routers";
 import { TIRZEPATIDE_LP_PLANS } from "../shared/tirzepatideLpPlans";
+import { DEFERRED_BILLING_CONSENT, DEFERRED_BILLING_CONSENT_VERSION, type DeferredPatientResult, type DeferredReadiness } from "../shared/tirzepatideDeferred";
 import { createTirzepatideLpDemoTransport } from "./tirzepatide-lp-demo-transport";
 import { createTirzepatideDemoSimulationTransport, type TirzepatideDemoSimulationRpc } from "./tirzepatide-lp-demo-simulation";
 import { createTirzepatideLpNetvalveTransport, type TirzepatideLpNetvalveRpc } from "./tirzepatide-lp-netvalve";
@@ -46,7 +47,8 @@ export type TirzepatideLpRestored = Readonly<{
   phase1: TirzepatidePhase1;
   auth: TirzepatideLpCaptureInput;
   medical?: TirzepatideLpMedical;
-  status: "paid" | "completed";
+  deferred?: Readonly<DeferredPatientResult>;
+  status: "paid" | "completed" | "pending";
 }>;
 /** Temporary narrow contract until the parent adds tirzepatideLp to AppRouter. */
 export interface TirzepatideLpRpc {
@@ -94,6 +96,10 @@ export interface TirzepatideLpInitializeDependencies {
   onBusy(busy: boolean): void;
   onError(message: string): void;
   onVerified(receipt: Readonly<TirzepatideLpReceipt>): void;
+  /** Saving a card is not payment verification and must not emit paid events. */
+  onCardSaved?(result: Readonly<DeferredPatientResult>): void;
+  /** Explicit patient action; never auto-selected or inferred from other consents. */
+  getDeferredConsent?(): boolean;
   /** Local neutral instrumentation only; never pass fields, errors or receipts. */
   onPaymentAttempt?(status: "started" | "failed"): void;
   /** Patient-visible server quote; never analytics or a source of charge amounts. */
@@ -119,6 +125,8 @@ export interface TirzepatideLpApi {
   restore(paymentToken: string): Promise<TirzepatideLpRestored>;
   resume(token: string): Promise<TirzepatideLpRestored>;
   getReceipt(): Readonly<TirzepatideLpReceipt> | null;
+  getDeferredReadiness?(): Promise<Readonly<DeferredReadiness>>;
+  getDeferredStatus?(): Promise<Readonly<DeferredPatientResult>>;
 }
 interface PaymentWindow {
   location: Pick<Location, "search">;
@@ -139,6 +147,7 @@ declare global {
   interface Window {
     MmdTirzepatideLpApi: Readonly<TirzepatideLpApi>;
     MmdTirzepatideLpPlans: typeof TIRZEPATIDE_LP_PLANS;
+    MmdTirzepatideLpDeferredBillingConsent: Readonly<{text: string; version: string}>;
     MmdTirzepatideLpTakeDemoEntry?: () => {requested: boolean; token: string | null; keragon?: boolean};
     MmdTirzepatideLpTakeHotjarTestEntry?: () => {requested: boolean; token: string | null};
     MmdTirzepatideLpGetHotjarTestInfo?: () => Promise<Readonly<{enabled: true; site_id: 6736717; mode: "sandbox"; checkout: "simulated"; expires_at: number}> | null>;
@@ -636,7 +645,7 @@ export function createTirzepatideLpTransport({
       checkoutUUID = auth.clientCheckoutUUID;
       snapshot = restoredPhase1;
       receipt = receiptCopy(checked);
-      completionStatus = result.status;
+      completionStatus = result.status as "paid" | "completed";
       return freeze({
         phase1: restoredPhase1,
         auth: { ...auth },
@@ -749,20 +758,44 @@ if (typeof window !== "undefined") {
   Object.defineProperty(window, "MmdTirzepatideLpPlans", {
     value: TIRZEPATIDE_LP_PLANS, enumerable: true, configurable: false, writable: false,
   });
+  Object.defineProperty(window, "MmdTirzepatideLpDeferredBillingConsent", {
+    value: Object.freeze({ text: DEFERRED_BILLING_CONSENT, version: DEFERRED_BILLING_CONSENT_VERSION }),
+    enumerable: false, configurable: false, writable: false,
+  });
+  const deferredRpc = client.tirzepatideLp as unknown as {
+    deferredReadiness: { query(): Promise<DeferredReadiness> };
+    beginDeferred: { mutate: NonNullable<Parameters<typeof createTirzepatideLpNetvalveTransport>[0]["deferred"]>["begin"] };
+    enrollDeferred: { mutate: NonNullable<Parameters<typeof createTirzepatideLpNetvalveTransport>[0]["deferred"]>["enroll"] };
+    deferredStatus: { mutate: NonNullable<Parameters<typeof createTirzepatideLpNetvalveTransport>[0]["deferred"]>["status"] };
+    completeDeferred: { mutate: NonNullable<Parameters<typeof createTirzepatideLpNetvalveTransport>[0]["deferred"]>["complete"] };
+    restoreDeferred: { mutate: NonNullable<Parameters<typeof createTirzepatideLpNetvalveTransport>[0]["deferred"]>["restore"] };
+  };
+  let normalTransport: Readonly<TirzepatideLpApi> | undefined;
+  function normal(): Readonly<TirzepatideLpApi> {
+    return normalTransport ??= createTirzepatideLpNetvalveTransport({
+      rpc: client.tirzepatideLp as unknown as TirzepatideLpNetvalveRpc, browser: window,
+      deferred: {
+        read: () => deferredRpc.deferredReadiness.query(),
+        begin: input => deferredRpc.beginDeferred.mutate(input),
+        enroll: input => deferredRpc.enrollDeferred.mutate(input),
+        status: input => deferredRpc.deferredStatus.mutate(input),
+        complete: input => deferredRpc.completeDeferred.mutate(input),
+        restore: input => deferredRpc.restoreDeferred.mutate(input),
+      },
+      onConfirmedPayment: (receipt, auth) => window.MmdTirzepatideLpPaidMeta?.confirmed(receipt,
+        () => client.tirzepatideLp.claimPaidLead.mutate({ clientCheckoutUUID: auth.clientCheckoutUUID, paymentToken: auth.paymentToken, paypalOrderId: auth.paypalOrderId })),
+    });
+  }
   Object.defineProperty(window, "MmdTirzepatideLpGetHotjarTestInfo", {
     value: () => hotjarTestEntry.requested && hotjarTestEntry.token && demoEntry.token && demoEntry.token !== "open"
       ? client.tirzepatideLp.hotjarTestInfo.query() : Promise.resolve(null),
     enumerable: false, configurable: false, writable: false,
   });
   Object.defineProperty(window, "MmdTirzepatideLpApi", {
-    value: createTirzepatideLpDemoTransport({
+    value: Object.freeze({ ...createTirzepatideLpDemoTransport({
       requested: demoEntry.requested,
       rpcDemoInfo: () => client.tirzepatideLp.demoInfo.query(),
-      createNormal: () => createTirzepatideLpNetvalveTransport({
-        rpc: client.tirzepatideLp as unknown as TirzepatideLpNetvalveRpc, browser: window,
-        onConfirmedPayment: (receipt, auth) => window.MmdTirzepatideLpPaidMeta?.confirmed(receipt,
-          () => client.tirzepatideLp.claimPaidLead.mutate({ clientCheckoutUUID: auth.clientCheckoutUUID, paymentToken: auth.paymentToken, paypalOrderId: auth.paypalOrderId })),
-      }),
+      createNormal: normal,
       // The demo is simulated. A stale real-provider demo authorization fails closed.
       createSandbox: () => { throw failure(TIRZEPATIDE_LP_CARD_UNAVAILABLE_MESSAGE); },
       createSimulated: () => createTirzepatideDemoSimulationTransport({
@@ -770,7 +803,10 @@ if (typeof window !== "undefined") {
         randomUUID: () => window.crypto.randomUUID(),
         onConfirmedPayment: receipt => window.MmdTirzepatideLpPaidMeta?.confirmed(receipt),
       }),
-    }),
+    }), ...(!demoEntry.requested ? {
+      getDeferredReadiness: () => normal().getDeferredReadiness!(),
+      getDeferredStatus: () => normal().getDeferredStatus!(),
+    } : {}) }),
     enumerable: true,
     configurable: false,
     writable: false,

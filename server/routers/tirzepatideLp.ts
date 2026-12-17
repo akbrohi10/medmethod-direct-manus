@@ -7,7 +7,7 @@ import { patientQuote, Glp1ShippingUnservedError } from "../tirzepatideLpShippin
 import { TirzepatideLpPaymentError, type TirzepatideLpCaptureInput } from "../tirzepatideLpPayment";
 import { completeTirzepatideFile, createTirzepatideOrder, getTirzepatideDelivery, kickTirzepatideDelivery,
   restoreTirzepatidePayment, resumeTirzepatideFile, retryTirzepatideDeclined, tirzepatideLpOrigin,
-  tirzepatideLpPayment, tirzepatideLpStore } from "../tirzepatideLpRuntime";
+  tirzepatideLpPayment, tirzepatideLpStore, tirzepatideLpDeferred, restoreTirzepatideDeferred } from "../tirzepatideLpRuntime";
 import { sendTirzepatideAdminSamples } from "../tirzepatideLpAdminSamples";
 import { issueTirzepatideDemoCapability, validateTirzepatideDemoHeader, assertTirzepatideDemoOrder, isTirzepatideOpenDemoHeader, openDemoRateLimitOk } from "../tirzepatideLpDemo";
 import { TIRZEPATIDE_LP_KERAGON_HEADER } from "../tirzepatideLpDemo";
@@ -19,6 +19,7 @@ import { tirzepatideMedicalSchema } from "../tirzepatideLpMedical";
 import { TIRZEPATIDE_LP_MEDICATION_CENTS } from "../../shared/tirzepatideLpPlans";
 import { createTirzepatidePaidMetaClaim } from "../tirzepatideLpPaidMeta";
 import { metaLeadRequestExcluded } from "../metaLeadTracking";
+import { TirzepatideLpDeferredError } from "../tirzepatideLpDeferred";
 
 const auth = z.object({clientCheckoutUUID: z.string().uuid(), paymentToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paypalOrderId: z.string().regex(/^[A-Z0-9]{6,64}$/)}).strict();
 const captureAuth = auth.extend({netvalvePaymentToken: z.string().uuid().optional()}).strict();
@@ -27,7 +28,7 @@ const simulation = createTirzepatideDemoSimulation({store: tirzepatideLpStore});
 const claimPaidLead = createTirzepatidePaidMetaClaim(tirzepatideLpStore);
 const denied = () => new TRPCError({code: "FORBIDDEN", message: "This demo link is unavailable or expired. Request a new link from an administrator."});
 const hotjarSimulationRoutes = new Set(["hotjarTestInfo", "demoInfo", "demoCheckout", "demoComplete", "quote"]);
-const providerRoutes = new Set(["config", "netvalveFields", "createOrder", "capture", "status", "retryDeclined", "complete", "restore", "resume", "claimPaidLead"]);
+const providerRoutes = new Set(["config", "netvalveFields", "createOrder", "capture", "status", "retryDeclined", "complete", "restore", "resume", "claimPaidLead", "deferredReadiness", "beginDeferred", "enrollDeferred", "deferredStatus", "completeDeferred", "restoreDeferred"]);
 const patient = publicProcedure.use(async ({ctx, next, path}) => {
   ctx.res.setHeader("Cache-Control", "no-store, private"); ctx.res.setHeader("Referrer-Policy", "no-referrer");
   try { tirzepatideLpOrigin(ctx.req); } catch { throw new TRPCError({code: "FORBIDDEN", message: "Checkout origin is unavailable."}); }
@@ -47,7 +48,7 @@ const admin = superAdminOrAdminProcedure.use(({ctx, next}) => {
 });
 async function safe<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } catch (e) {
-    throw new TRPCError({code: "BAD_REQUEST", message: e instanceof TirzepatideLpPaymentError ? e.message : "This request could not be completed. Please check your information or contact the Care Team; do not make another payment."});
+    throw new TRPCError({code: "BAD_REQUEST", message: e instanceof TirzepatideLpPaymentError || e instanceof TirzepatideLpDeferredError ? e.message : "This request could not be completed. Please check your information or contact the Care Team; do not make another payment."});
   }
 }
 /** Synthetic records can never be passed to either processor, even without a demo header. */
@@ -126,6 +127,7 @@ export const tirzepatideLpRouter = router({
     });
   }),
   netvalveFields: patient.query(() => safe(async () => {
+    if (!(await tirzepatideLpDeferred.readiness()).enrollmentEnabled) throw new TirzepatideLpDeferredError("not_configured");
     if (!tirzepatideLpStore.isConfigured()) throw new Error();
     return initializeTirzepatideLpNetvalveFields();
   })),
@@ -138,8 +140,23 @@ export const tirzepatideLpRouter = router({
   createOrder: patient.input(z.object({checkout_uuid: z.string().uuid(), phase1: z.unknown(), demo_mode: z.boolean()}).strict())
     .mutation(({input, ctx}) => {
       if (input.demo_mode && !ctx.tirzDemo) throw denied();
-      return safe(() => createTirzepatideOrder({...input, demo_mode: !!ctx.tirzDemo}, tirzepatideLpOrigin(ctx.req)));
+      return safe(async () => {
+        if (!(await tirzepatideLpDeferred.readiness()).enrollmentEnabled) throw new TirzepatideLpDeferredError("not_configured");
+        return createTirzepatideOrder({...input, demo_mode: !!ctx.tirzDemo}, tirzepatideLpOrigin(ctx.req));
+      });
     }),
+  deferredReadiness: patient.query(() => safe(tirzepatideLpDeferred.readiness)),
+  beginDeferred: patient.input(z.object({ auth, consent: z.object({ accepted: z.literal(true), version: z.string().min(1).max(100), totalCents: z.number().int().positive() }).strict() }).strict())
+    .mutation(({ input }) => safe(() => tirzepatideLpDeferred.begin(input.auth, input.consent))),
+  enrollDeferred: patient.input(z.object({ auth, hpfToken: z.string().uuid() }).strict())
+    .mutation(({ input }) => safe(() => tirzepatideLpDeferred.enroll(input.auth, input.hpfToken))),
+  deferredStatus: patient.input(z.object({ auth }).strict()).mutation(({ input }) => safe(() => tirzepatideLpDeferred.patientStatus(input.auth))),
+  completeDeferred: patient.input(z.object({ auth, medical: z.unknown() }).strict()).mutation(({ input }) => safe(async () => {
+    const result = await tirzepatideLpDeferred.submitMedical(input.auth, input.medical);
+    if (result.status !== "pending_approval" && result.status !== "paid") throw new TirzepatideLpDeferredError("medical_required");
+    return { status: "completed" as const };
+  })),
+  restoreDeferred: patient.input(z.object({ payment_token: capability }).strict()).mutation(({ input }) => safe(() => restoreTirzepatideDeferred(input.payment_token))),
   capture: patient.input(captureAuth).mutation(({input, ctx}) => safe(async () => {
     await guardProviderOrder(input, !!ctx.tirzDemo);
     const receipt = await tirzepatideLpPayment.capture(input);

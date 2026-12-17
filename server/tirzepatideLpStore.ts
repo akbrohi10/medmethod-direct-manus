@@ -274,7 +274,7 @@ export function createTirzepatideLpStore<R extends TirzepatideLpStorageRecord = 
       return rows.map(row => normalizeUUID(decrypt(row.keyHash, row.encryptedRecord).clientCheckoutUUID));
     },
     async list(limit) {
-      const bounded = boundedLimit(limit, 100);
+      const bounded = boundedLimit(limit, 1000);
       const rows = await query(`SELECT keyHash, encryptedRecord FROM ${TIRZEPATIDE_LP_ORDERS_TABLE} WHERE rowType = 'record' ORDER BY createdAt DESC, keyHash ASC LIMIT ${bounded}`) as RowDataPacket[];
       return rows.map(row => decrypt(row.keyHash, row.encryptedRecord));
     },

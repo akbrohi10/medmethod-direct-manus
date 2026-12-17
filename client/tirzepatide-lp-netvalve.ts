@@ -30,6 +30,7 @@ import {
   validateTirzepatidePhase1,
   type TirzepatidePhase1,
 } from "../server/tirzepatideLpModel";
+import { DEFERRED_BILLING_CONSENT_VERSION, type DeferredPatientResult, type DeferredReadiness } from "../shared/tirzepatideDeferred";
 import {
   TIRZEPATIDE_LP_CARD_DECLINED_MESSAGE as DECLINED,
   TIRZEPATIDE_LP_CARD_ERROR_MESSAGE as ERROR,
@@ -101,8 +102,23 @@ export interface TirzepatideLpNetvalveBrowser {
 export interface TirzepatideLpNetvalveDependencies {
   rpc: TirzepatideLpNetvalveRpc;
   browser: TirzepatideLpNetvalveBrowser;
+  /** Only the original patient route injects this. Absence retains legacy behavior. */
+  deferred?: TirzepatideLpDeferredDependencies;
   onConfirmedPayment?(receipt: Readonly<TirzepatideLpReceipt>, auth: Readonly<TirzepatideLpCaptureInput>): unknown;
 }
+export interface TirzepatideLpDeferredDependencies {
+  read(): Promise<DeferredReadiness>;
+  begin(input: { auth: TirzepatideLpCaptureInput; consent: { accepted: true; version: typeof DEFERRED_BILLING_CONSENT_VERSION; totalCents: number } }): Promise<DeferredPatientResult>;
+  enroll(input: { auth: TirzepatideLpCaptureInput; hpfToken: string }): Promise<DeferredPatientResult>;
+  status(input: { auth: TirzepatideLpCaptureInput }): Promise<DeferredPatientResult>;
+  complete(input: { auth: TirzepatideLpCaptureInput; medical: unknown }): Promise<{ status: "completed" }>;
+  restore(input: { payment_token: string }): Promise<TirzepatideLpRestored>;
+}
+export const TIRZEPATIDE_LP_CARD_SAVING_UNAVAILABLE_MESSAGE =
+  "Card saving is unavailable. No charge, authorization or funds hold has been made. Please try again later.";
+export const TIRZEPATIDE_LP_DEFERRED_CONSENT_REQUIRED_MESSAGE =
+  "Please agree to save your card and to payment only after medical approval before continuing.";
+const DEFERRED_ERROR = "We couldn't confirm that your card was saved. Do not try again; please contact the Care Team. No payment has been collected at checkout.";
 
 const ORIGIN = "https://tokenfield.uat.sandbox-netvalve.com";
 const UUID =
@@ -413,6 +429,7 @@ function receiptCopy(
 export function createTirzepatideLpNetvalveTransport({
   rpc,
   browser,
+  deferred,
   onConfirmedPayment,
 }: TirzepatideLpNetvalveDependencies): Readonly<TirzepatideLpApi> {
   let dependencies: Readonly<TirzepatideLpInitializeDependencies> | undefined;
@@ -431,6 +448,9 @@ export function createTirzepatideLpNetvalveTransport({
   let receipt: Readonly<TirzepatideLpReceipt> | null = null;
   let restoredLegacy = false;
   let completionStatus: "paid" | "completed" | undefined;
+  let cardSaved = false;
+  let deferredResult: Readonly<DeferredPatientResult> | undefined;
+  let readiness: Promise<Readonly<DeferredReadiness>> | undefined;
   let sessionToken: string | undefined;
   let active:
     | { resolve(token: string): void; reject(): void; received: boolean }
@@ -443,12 +463,62 @@ export function createTirzepatideLpNetvalveTransport({
   };
   const blockUncertain = () => {
     uncertain = true;
-    error(UNCERTAIN);
+    error(deferred && !receipt ? DEFERRED_ERROR : UNCERTAIN);
   };
+
+  function getDeferredReadiness(): Promise<Readonly<DeferredReadiness>> {
+    readiness ??= Promise.resolve().then(async () => {
+      try {
+        const result = await bounded(deferred!.read());
+        if (own(result, "mode") !== "sandbox" ||
+          typeof own(result, "enrollmentEnabled") !== "boolean" ||
+          typeof own(result, "chargingEnabled") !== "boolean") throw failure();
+        return Object.freeze({ mode: "sandbox" as const,
+          enrollmentEnabled: result.enrollmentEnabled === true,
+          chargingEnabled: result.chargingEnabled === true,
+          message: result.enrollmentEnabled ? "" : TIRZEPATIDE_LP_CARD_SAVING_UNAVAILABLE_MESSAGE });
+      } catch {
+        return Object.freeze({ mode: "sandbox" as const, enrollmentEnabled: false,
+          chargingEnabled: false, message: TIRZEPATIDE_LP_CARD_SAVING_UNAVAILABLE_MESSAGE });
+      }
+    });
+    return readiness;
+  }
+  function consentAccepted(): boolean {
+    try {
+      return dependencies?.getDeferredConsent
+        ? dependencies.getDeferredConsent() === true
+        : (browser.document.getElementById("deferredBillingConsent") as HTMLInputElement | null)?.checked === true;
+    } catch { return false; }
+  }
+  function patientResult(value: DeferredPatientResult): Readonly<DeferredPatientResult> {
+    if (!value || !UUID.test(value.orderId) ||
+      !["awaiting_card_setup", "setup_uncertain", "pending_medical_review", "pending_approval", "rejected", "charge_uncertain", "declined", "paid"].includes(value.status) ||
+      typeof value.cardSaved !== "boolean" || typeof value.paymentVerified !== "boolean" ||
+      !Number.isSafeInteger(value.totalCents) || value.totalCents < 0 ||
+      !Number.isSafeInteger(value.shippingCents) || value.shippingCents < 0 || value.shippingCents > value.totalCents ||
+      (value.paymentVerified && value.status !== "paid") ||
+      (order && (value.orderId !== order.internalOrderUUID || value.totalCents !== moneyCents(order.amount) || value.shippingCents !== moneyCents(order.shipping_fee)))) throw failure();
+    const messages: Record<DeferredPatientResult["status"], string> = {
+      awaiting_card_setup: "Your card has not been saved. No checkout payment was requested.",
+      setup_uncertain: "Card saving is unconfirmed. Do not retry; contact the Care Team.",
+      pending_medical_review: "Your card is saved. No payment collected. Complete your medical file.",
+      pending_approval: "Medical file received — awaiting approval. No payment collected.",
+      rejected: "Your order was rejected and will not be charged.",
+      charge_uncertain: "Payment is unconfirmed. Do not make another payment; contact the Care Team.",
+      declined: "The payment was declined. This order will not be charged again.",
+      paid: value.paymentVerified ? "Payment independently verified after approval. Fulfillment is not confirmed." : "Payment has not been independently verified. Contact the Care Team.",
+    };
+    // Card/vault metadata is neither read nor exposed by this patient adapter.
+    return Object.freeze({ orderId: value.orderId, status: value.status,
+      cardSaved: value.cardSaved, paymentVerified: value.paymentVerified,
+      totalCents: value.totalCents, shippingCents: value.shippingCents, card: null,
+      message: messages[value.status] });
+  }
 
   function displayedQuoteMatchesOrder(): boolean {
     // Existing consumers without a displayed-quote contract retain their flow.
-    if (dependencies?.getDisplayedQuote === undefined) return true;
+    if (dependencies?.getDisplayedQuote === undefined) return !deferred;
     try {
       const displayed = dependencies.getDisplayedQuote();
       const medicationCents = own(displayed, "medication_cents");
@@ -529,7 +599,7 @@ export function createTirzepatideLpNetvalveTransport({
       throw failure(UNAVAILABLE);
     const form = document.createElement("form");
     form.id = FORM_ID;
-    form.setAttribute("aria-label", "Secure card payment");
+    form.setAttribute("aria-label", deferred ? "Secure card saving" : "Secure card payment");
     form.noValidate = true;
     mask(form);
     // Observe only the dedicated card form and its SDK wrapper, never patient fields.
@@ -563,7 +633,7 @@ export function createTirzepatideLpNetvalveTransport({
     const notice = document.createElement("p");
     notice.className = "payment-sandbox-note";
     notice.setAttribute("role", "note");
-    notice.textContent = "NetValve Sandbox — test cards only. No real charge.";
+    notice.textContent = deferred ? "Secure card saving only. No charge, authorization or funds hold at checkout." : "NetValve Sandbox — test cards only. No real charge.";
     mask(notice);
     const button = document.createElement("button");
     button.id = BUTTON_ID;
@@ -617,6 +687,10 @@ export function createTirzepatideLpNetvalveTransport({
           claims.has(browser.document)
         )
           throw failure(UNAVAILABLE);
+        if (deferred && (await getDeferredReadiness()).enrollmentEnabled !== true) {
+          error(TIRZEPATIDE_LP_CARD_SAVING_UNAVAILABLE_MESSAGE);
+          return Object.freeze({ status: "unavailable" as const });
+        }
         publicConfig(await bounded(rpc.config.query({ demo_mode: false })));
         const fields = fieldsConfig(await bounded(rpc.netvalveFields.query()));
         sessionToken = fields.paymentToken;
@@ -710,8 +784,8 @@ export function createTirzepatideLpNetvalveTransport({
         ready = true;
         return Object.freeze({ status: "ready" as const });
       } catch {
-        error(UNAVAILABLE);
-        return Object.freeze({ status: "error" as const });
+        error(deferred ? TIRZEPATIDE_LP_CARD_SAVING_UNAVAILABLE_MESSAGE : UNAVAILABLE);
+        return Object.freeze({ status: deferred ? "unavailable" as const : "error" as const });
       } finally {
         setBusy(false);
       }
@@ -725,13 +799,21 @@ export function createTirzepatideLpNetvalveTransport({
     if (busy) return Object.freeze({ status: "blocked", reason: "busy" });
     if (uncertain)
       return Object.freeze({ status: "blocked", reason: "uncertain" });
-    if (completionStatus)
+    if (completionStatus || cardSaved)
       return Object.freeze({ status: "blocked", reason: "verified" });
     if (!ready || !sdk || !cardForm)
       return Object.freeze({ status: "blocked", reason: "not-ready" });
+    if (deferred && !consentAccepted()) {
+      error(TIRZEPATIDE_LP_DEFERRED_CONSENT_REQUIRED_MESSAGE);
+      return Object.freeze({ status: "error" });
+    }
     setBusy(true); // Synchronous, before validation, reconciliation, or any await.
     let sensitiveWorkStarted = false;
     try {
+      if (deferred && (await getDeferredReadiness()).enrollmentEnabled !== true) {
+        error(TIRZEPATIDE_LP_CARD_SAVING_UNAVAILABLE_MESSAGE);
+        return Object.freeze({ status: "blocked", reason: "unavailable" });
+      }
       // This flag is set only at the pre-tokenization quote stop below. The old
       // order cannot have a Sale. Edits must get a new immutable order rather
       // than silently charging against stale contact, address or clinical data.
@@ -752,6 +834,10 @@ export function createTirzepatideLpNetvalveTransport({
               validateTirzepatidePhase1(phase1 ?? dependencies?.getPhase1())
             )
           : snapshot;
+      if (deferred && snapshot && JSON.stringify(freeze(validateTirzepatidePhase1(phase1 ?? dependencies?.getPhase1()))) !== JSON.stringify(snapshot)) {
+        error("Your details changed. Please contact the Care Team before saving a card for this order.");
+        return Object.freeze({ status: "error" });
+      }
       if ((await bounded(Promise.resolve(sdk.validateFields()))) !== true) {
         error(ERROR);
         return Object.freeze({ status: "error" });
@@ -804,8 +890,12 @@ export function createTirzepatideLpNetvalveTransport({
       }
       if (!displayedQuoteMatchesOrder()) {
         quoteReviewPending = true;
-        error(TIRZEPATIDE_LP_NETVALVE_QUOTE_CHANGED_MESSAGE);
+        error(deferred ? "Your total changed. Please review the updated order summary and agree again before saving your card." : TIRZEPATIDE_LP_NETVALVE_QUOTE_CHANGED_MESSAGE);
         notify(() => dependencies?.onPaymentAttempt?.("failed"));
+        return Object.freeze({ status: "error" });
+      }
+      if (deferred && !consentAccepted()) {
+        error(TIRZEPATIDE_LP_DEFERRED_CONSENT_REQUIRED_MESSAGE);
         return Object.freeze({ status: "error" });
       }
       quoteReviewPending = false;
@@ -825,6 +915,23 @@ export function createTirzepatideLpNetvalveTransport({
         })
       );
       active = undefined;
+      if (deferred) {
+        // Tokenization is not authorization. Never call capture/Sale on this path.
+        // Consent and the displayed quote are rechecked before persisting enrollment.
+        if (!consentAccepted() || !displayedQuoteMatchesOrder()) throw failure();
+        const totalCents = moneyCents(order.amount);
+        if (totalCents === undefined) throw failure();
+        const begun = patientResult(await bounded(deferred.begin({ auth: auth!, consent: {
+          accepted: true, version: DEFERRED_BILLING_CONSENT_VERSION, totalCents,
+        } }), SERVER_TIMEOUT_MS));
+        if (begun.status !== "awaiting_card_setup" || begun.cardSaved || begun.paymentVerified) throw failure();
+        const saved = patientResult(await bounded(deferred.enroll({ auth: auth!, hpfToken: token }), SERVER_TIMEOUT_MS));
+        if (!saved.cardSaved || saved.paymentVerified || saved.status !== "pending_medical_review") throw failure();
+        cardSaved = true;
+        deferredResult = saved;
+        notify(() => dependencies?.onCardSaved?.(saved));
+        return Object.freeze({ status: "saved" as const, orderID: order.paypalOrderId });
+      }
       let checked: TirzepatideLpReceipt;
       try {
         // Keep exact server decline discrimination; timeout is sanitized separately.
@@ -890,15 +997,30 @@ export function createTirzepatideLpNetvalveTransport({
       throw failure(UNCERTAIN);
     setBusy(true);
     try {
-      publicConfig(await bounded(rpc.config.query({ demo_mode: false })));
+      if (!deferred) publicConfig(await bounded(rpc.config.query({ demo_mode: false })));
       const restored = await bounded(work(), SERVER_TIMEOUT_MS);
       if (
         !restored ||
         !validRestoredAuth(restored.auth) ||
-        !["paid", "completed"].includes(restored.status)
+        !["paid", "completed", ...(deferred ? ["pending"] : [])].includes(restored.status)
       )
         throw failure();
       const restoredPhase1 = freeze(validateTirzepatidePhase1(restored.phase1));
+      if (deferred && restored.status === "pending") {
+        const pending = patientResult(await bounded(deferred.status({ auth: restored.auth }), SERVER_TIMEOUT_MS));
+        if (!pending.cardSaved || pending.paymentVerified ||
+          restored.auth.paypalOrderId !== nativeOrderId(pending.orderId) ||
+          !["pending_medical_review", "pending_approval"].includes(pending.status)) throw failure();
+        auth = Object.freeze({ ...restored.auth });
+        checkoutUUID = auth.clientCheckoutUUID;
+        snapshot = restoredPhase1;
+        deferredResult = pending;
+        cardSaved = true;
+        if (pending.status === "pending_approval") completionStatus = "completed";
+        return freeze({ phase1: restoredPhase1, auth: { ...auth }, status: "pending" as const, deferred: pending,
+          ...(restored.medical === undefined ? {} : { medical: structuredClone(restored.medical) }) });
+      }
+      if (restored.status === "pending") throw failure();
       const checked = await bounded(rpc.status.mutate(restored.auth), SERVER_TIMEOUT_MS);
       if (
         (!validReceipt(checked) && !validLegacyRestoredReceipt(checked)) ||
@@ -974,6 +1096,20 @@ export function createTirzepatideLpNetvalveTransport({
       }
     },
     async complete(medical: unknown) {
+      if (deferred && cardSaved && !receipt) {
+        if (busy || uncertain || !auth || !deferredResult || !deferredResult.cardSaved || deferredResult.paymentVerified) throw failure(DEFERRED_ERROR);
+        if (completionStatus === "completed") return Object.freeze({ status: "completed" as const });
+        setBusy(true);
+        try {
+          const result = await bounded(deferred.complete({ auth, medical: structuredClone(medical) }), SERVER_TIMEOUT_MS);
+          if (result?.status !== "completed") throw failure();
+          completionStatus = "completed";
+          return Object.freeze({ status: "completed" as const });
+        } catch {
+          error("Your medical file could not be confirmed. Please try submitting again or contact the Care Team. No payment collected.");
+          throw failure();
+        } finally { setBusy(false); }
+      }
       if (
         busy ||
         uncertain ||
@@ -1005,13 +1141,22 @@ export function createTirzepatideLpNetvalveTransport({
     restore: (token: string) =>
       restoreResult(() => {
         if (!CAPABILITY.test(token)) throw failure();
-        return rpc.restore.mutate({ payment_token: token });
+        const work = rpc.restore.mutate({ payment_token: token });
+        return deferred ? work.catch(() => deferred.restore({ payment_token: token })) : work;
       }),
     resume: (token: string) =>
       restoreResult(() => {
         if (!CAPABILITY.test(token)) throw failure();
-        return rpc.resume.mutate({ token });
+        const work = rpc.resume.mutate({ token });
+        return deferred ? work.catch(() => deferred.restore({ payment_token: token })) : work;
       }),
     getReceipt: () => receipt,
+    ...(deferred ? { getDeferredReadiness, async getDeferredStatus() {
+      if (busy || uncertain || !auth) throw failure(DEFERRED_ERROR);
+      const result = patientResult(await bounded(deferred.status({ auth }), SERVER_TIMEOUT_MS));
+      if (deferredResult && (result.orderId !== deferredResult.orderId || result.totalCents !== deferredResult.totalCents || result.shippingCents !== deferredResult.shippingCents)) throw failure();
+      deferredResult = result;
+      return result;
+    } } : {}),
   } satisfies TirzepatideLpApi);
 }

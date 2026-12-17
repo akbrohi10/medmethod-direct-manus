@@ -1733,6 +1733,7 @@
         var phase2Added = false;
         var quote = null, quotes = {}, quoteSequence = 0, shippingChosen = false;
         var paymentReady = false, paymentInitializing = false, paymentBusy = false, orderVerified = false, completed = false;
+        var cardSaved = false, savedCardResult = null, cardSavingUnavailable = false;
         var api = window.MmdTirzepatideLpApi;
         var resumeRestored = false;
         var formStarted = false, submittedEvent = false;
@@ -1746,6 +1747,8 @@
         var DEMO_SAMPLE_NOTE = "Demo data only — no clinical submission.";
         var demoInitializedFields = new WeakSet();
         var demoDetailValues = {};
+        var normalDeferred = !demoRequested;
+        var CARD_SAVING_UNAVAILABLE = "Card saving is unavailable. No charge, authorization or funds hold has been made. Please try again later.";
 
         var overlay = document.getElementById("funnel");
         var bodyEl = document.getElementById("fnBody");
@@ -1762,6 +1765,36 @@
         function val(id) { var el = $(id); return el ? el.value.trim() : ""; }
         function num(id) { var v = parseFloat(val(id)); return isNaN(v) ? null : v; }
         function escapeText(v) { return String(v || "").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+        /* Normal patient checkout only. Keep the authorized demo's original copy and flow. */
+        function bootstrapDeferredCheckout() {
+          if (!normalDeferred) return;
+          var consent = window.MmdTirzepatideLpDeferredBillingConsent;
+          var label = document.createElement("label"), checkbox = document.createElement("input"), text = document.createElement("span"), note = document.createElement("p");
+          [label, checkbox, text, note].forEach(function (el) { el.setAttribute("data-hj-suppress", ""); el.setAttribute("data-cs-mask", ""); });
+          label.className = "fn-check"; checkbox.type = "checkbox"; checkbox.id = "deferredBillingConsent";
+          checkbox.checked = false;
+          checkbox.setAttribute("data-consent-version", consent ? consent.version : "");
+          text.textContent = consent ? consent.text : "Card saving is unavailable. Please try again later.";
+          if (!consent || !api || typeof api.getDeferredReadiness !== "function") { cardSavingUnavailable = true; checkbox.disabled = true; }
+          label.appendChild(checkbox); label.appendChild(text);
+          note.className = "fn-plan-note"; note.textContent = "Save your card, then complete your medical file. No charge, authorization (including $0), or funds hold occurs at checkout. Payment is collected only after medical approval.";
+          $("demoCheckoutNote").insertAdjacentElement("afterend", note);
+          note.insertAdjacentElement("afterend", label);
+          checkbox.addEventListener("change", function () { hideError(); syncPaymentButton(); });
+          screens["v-checkout"].querySelector("h2").textContent = "Save your card";
+          screens["v-checkout"].querySelectorAll(".fn-seclabel").forEach(function (el) { if (el.textContent === "Payment") el.textContent = "Secure payment method — no payment collected"; });
+          screens["v-checkout"].querySelector(".total dt").textContent = "Total only after medical approval";
+          CONTINUE_TEXT["v-checkout"] = "Save Card & Continue";
+          FOOT_NOTES["v-checkout"] = "No charge, authorization or hold. Complete your medical file next.";
+          FOOT_NOTES["v-plan"] = "Your displayed total is collected only after medical approval.";
+          document.querySelectorAll(".lp-refund-line").forEach(function (el) { el.textContent = "If our doctor finds tirzepatide isn't right for you, your order will not be charged. Saving a card does not guarantee a prescription."; });
+          var trust = document.querySelectorAll(".lp-trust-stat");
+          trust.forEach(function (el) { if (el.querySelector("strong").textContent === "Full refund") { el.querySelector("strong").textContent = "No charge"; el.querySelector("span").textContent = "unless medically approved"; } });
+        }
+        function resetDeferredConsent() {
+          if (normalDeferred && $("deferredBillingConsent")) $("deferredBillingConsent").checked = false;
+        }
 
         /* ---------------- Demo: server authorization, never a query-string bypass ---------------- */
         function demoAccessAllowed() {
@@ -1783,6 +1816,7 @@
           document.querySelectorAll("#funnel input,#funnel select,#funnel textarea,#funnel button,[data-plan]").forEach(function (el) {
             if (el.id !== "fnClose") el.disabled = disabled || paymentBusy;
           });
+          if (normalDeferred && cardSavingUnavailable && $("deferredBillingConsent")) $("deferredBillingConsent").disabled = true;
           document.querySelectorAll(ctaSelectors).forEach(function (el) {
             el.setAttribute("aria-disabled", disabled ? "true" : "false");
             if (disabled) el.setAttribute("tabindex", "-1"); else el.removeAttribute("tabindex");
@@ -1938,7 +1972,7 @@
         function money(v){ return "$" + Number(v || 0).toFixed(2); }
         function shortMoney(v){ return "$" + Number(v).toLocaleString("en-US",{minimumFractionDigits:Number(v)%1 ? 2 : 0,maximumFractionDigits:2}); }
         function syncPaymentButton(){
-          contBtn.disabled=demoPending || demoFailed || paymentBusy || (flow[idx]==="v-checkout" && (!quote || !quote.served || !paymentReady || orderVerified));
+          contBtn.disabled=demoPending || demoFailed || paymentBusy || (flow[idx]==="v-checkout" && (!quote || !quote.served || !paymentReady || orderVerified || cardSaved || (normalDeferred && (cardSavingUnavailable || !$("deferredBillingConsent") || !$("deferredBillingConsent").checked))));
         }
         function renderQuote(){
           var state=shippingState();
@@ -1952,16 +1986,17 @@
           if (quote && quote.served) $("sumPlanPrice").textContent=money(quote.medication_cents/100);
           document.querySelectorAll("[data-lp-billed]").forEach(function (el) {
             var plan = el.getAttribute("data-lp-billed"), q = quotes[plan], p = PLANS[plan];
-            el.textContent = q && q.served ? "Billed " + shortMoney(q.total) + " at checkout" : q && !q.served ? "Not available in this state" : p ? "Billed " + shortMoney(p.price) + " + shipping at checkout" : el.textContent;
+            el.textContent = q && q.served ? (normalDeferred ? "Only after approval: " + shortMoney(q.total) : "Billed " + shortMoney(q.total) + " at checkout") : q && !q.served ? "Not available in this state" : p ? (normalDeferred ? "Only after approval: " + shortMoney(p.price) + " + shipping" : "Billed " + shortMoney(p.price) + " + shipping at checkout") : el.textContent;
           });
           $("sumShippingLabel").textContent=quote && quote.served ? "Overnight shipping to " + quote.state + ":" : "Overnight shipping";
-          $("sumFormula").hidden=!quote || !quote.served; $("sumFormula").textContent=quote && quote.served ? shortMoney(quote.medication_cents/100) + " + " + shortMoney(quote.shipping_fee) + " shipping = " + shortMoney(quote.total) + " today" : "";
+          $("sumFormula").hidden=!quote || !quote.served; $("sumFormula").textContent=quote && quote.served ? shortMoney(quote.medication_cents/100) + " + " + shortMoney(quote.shipping_fee) + " shipping = " + shortMoney(quote.total) + (normalDeferred ? " only after medical approval. No payment collected at checkout." : " today") : "";
           $("quoteMessage").hidden=!quote || !!quote.served; $("quoteMessage").textContent=quote && quote.message || "";
           $("residenceQuoteMessage").hidden=shippingChosen || !quote || !!quote.served; $("residenceQuoteMessage").textContent=quote && quote.message || "";
           syncPaymentButton();
         }
         function refreshQuote(){
-          if(!demoAccessAllowed() || orderVerified) return;
+          if(!demoAccessAllowed() || orderVerified || cardSaved) return;
+          resetDeferredConsent();
           var state=shippingState(), seq=++quoteSequence; quotes={}; quote=null; renderQuote();
           if(!state || !api) return;
           Promise.all([api.quote({state:state,plan:"monthly"}),api.quote({state:state,plan:"quarter"})]).then(function(results){
@@ -1984,10 +2019,17 @@
           if(!phase2Added){ flow=flow.concat(P2,["v-confirm"]);phase2Added=true;buildDetails(); }
           goTo(flow.indexOf("p2-intro"));
         }
-        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen,getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){quotes[S.plan]=updated;renderQuote();},onPaymentAttempt:function(status){
+        function cardSavedScreen(result) {
+          if (!normalDeferred || !demoAccessAllowed() || !result || result.cardSaved !== true || result.paymentVerified !== false || result.status !== "pending_medical_review") return;
+          cardSaved = true; savedCardResult = result; orderVerified = false; paymentReady = true;
+          if (!phase2Added) { flow = flow.concat(P2, ["v-confirm"]); phase2Added = true; buildDetails(); }
+          goTo(flow.indexOf("p2-intro"));
+        }
+        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified||cardSaved||cardSavingUnavailable) { if(normalDeferred && cardSavingUnavailable)showError(CARD_SAVING_UNAVAILABLE); return; } paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen,onCardSaved:cardSavedScreen,getDeferredConsent:function(){return normalDeferred && $("deferredBillingConsent") && $("deferredBillingConsent").checked === true;},getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){resetDeferredConsent();quotes[S.plan]=updated;renderQuote();},onPaymentAttempt:function(status){
+          if(normalDeferred) return;
           if(status==="started") emitNeutral("payment_started");
           else if(status==="failed") emitNeutral("payment_failed");
-        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
+        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}if(normalDeferred&&!paymentReady){cardSavingUnavailable=true;showError(CARD_SAVING_UNAVAILABLE);syncDemoControls();}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else {cardSavingUnavailable=true;showError(CARD_SAVING_UNAVAILABLE);syncDemoControls();}}); }
 
         /* ---------------- Progress / chrome ---------------- */
         function segInfo(id) {
@@ -2056,7 +2098,7 @@
           if (id === "q-goalweight") renderProj();
           if (id === "v-plan") renderPlan();
           if (id === "v-checkout") { renderSummary(); initializePayment(); }
-          if (id === "p2-intro") { fillCarryover(); if (netvalveSandboxReceipt()) { $("p2PaymentStatus").textContent = "Sandbox payment verified — no real charge"; $("p2PaymentStatus").parentElement.nextElementSibling.textContent = "Test medical file only — not sent for clinical review."; } }
+          if (id === "p2-intro") { fillCarryover(); if (normalDeferred && cardSaved) { $("p2PaymentStatus").textContent = "Card saved — no payment collected"; $("p2PaymentStatus").parentElement.nextElementSibling.textContent = "Complete your medical file before medical review and any payment."; } else if (netvalveSandboxReceipt()) { $("p2PaymentStatus").textContent = "Sandbox payment verified — no real charge"; $("p2PaymentStatus").parentElement.nextElementSibling.textContent = "Test medical file only — not sent for clinical review."; } }
           if (id === "p2-details" && demoEnabled) buildDetails();
           if (id === "p2-sign") $("sigDate").textContent = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
           if (id === "v-confirm") fillConfirm();
@@ -2077,7 +2119,7 @@
         }
         function goBack() {
           if(!demoAccessAllowed()) return;
-          if(paymentBusy || (orderVerified && idx<=flow.indexOf("p2-intro"))) return;
+          if(paymentBusy || ((orderVerified || cardSaved) && idx<=flow.indexOf("p2-intro"))) return;
           if (phase1NavigationLocked()) return;
           var fromPhase1 = QUIZ.indexOf(flow[idx]) > -1 || flow[idx] === "q-projection";
           cancelPhase1Transition();
@@ -2173,7 +2215,9 @@
               if (!val("shipState")) return "Please select your shipping state.";
               if (!/^\d{5}$/.test(val("shipZip"))) return "Please enter a 5-digit ZIP code.";
               if (!quote || !quote.served) return quote && quote.message || "Please select a served shipping state.";
-              if (!paymentReady) return "Secure card payment is still loading. Please wait a moment.";
+              if (normalDeferred && cardSavingUnavailable) return CARD_SAVING_UNAVAILABLE;
+              if (!paymentReady) return normalDeferred ? "Secure card saving is still loading. Please wait a moment." : "Secure card payment is still loading. Please wait a moment.";
+              if (normalDeferred && (!$("deferredBillingConsent") || !$("deferredBillingConsent").checked)) return "Please agree to save your card and to payment only after medical approval before continuing.";
               return "";
             }
             case "p2-meds": {
@@ -2253,6 +2297,22 @@
           $("confPhoneEcho").textContent = S.phone ? " (" + S.phone + ")" : "";
           $("confPlanName").textContent = p ? p.name : "Tirzepatide plan";
           var receipt=api && api.getReceipt();
+          if (normalDeferred && cardSaved && !orderVerified) {
+            var confirm = screens["v-confirm"];
+            confirm.querySelector(".r-title").textContent = "Medical file received — awaiting approval. No payment collected.";
+            confirm.querySelector(".r-sub").textContent = "Your complete medical file has been submitted for review. Saving a card is not medical approval or payment.";
+            var next = confirm.querySelectorAll(".fn-next li");
+            next[1].querySelector("span:last-child").textContent = "Your care team may contact you if more information is needed.";
+            next[2].querySelector("span:last-child").textContent = "Only after medical approval may the displayed total be charged. Treatment and fulfillment are not confirmed.";
+            next[3].querySelector("span:last-child").textContent = "If your order is rejected, it will not be charged.";
+            $("confTotal").previousElementSibling.textContent = "Total only after medical approval";
+            if (savedCardResult) {
+              $("confPlanPrice").textContent = money((savedCardResult.totalCents - savedCardResult.shippingCents) / 100);
+              $("confShipping").textContent = money(savedCardResult.shippingCents / 100);
+              $("confTotal").textContent = money(savedCardResult.totalCents / 100);
+            }
+            return;
+          }
           if(receipt && receipt.status==="COMPLETED"){ $("confPlanPrice").textContent=money(Number(receipt.amount)-Number(receipt.shipping_fee));$("confShipping").textContent=money(receipt.shipping_fee);$("confTotal").textContent=money(receipt.amount); }
         }
         function buildDetails() {
@@ -2425,7 +2485,7 @@
             p.setAttribute("aria-checked", on ? "true" : "false");
           });
         }
-        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy)return; S.plan=p.getAttribute("data-fnplan"); syncFnPlans(); emitNeutral("plan_selected"); refreshQuote(); }); });
+        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy||cardSaved||orderVerified)return; S.plan=p.getAttribute("data-fnplan"); syncFnPlans(); emitNeutral("plan_selected"); refreshQuote(); }); });
         $("fState").addEventListener("change", function () {
           if (!demoAccessAllowed() || paymentBusy || phase1TransitionRunning()) { this.value = S.state; return; }
           S.state = val("fState"); refreshQuote();
@@ -2477,12 +2537,13 @@
             api.submit(phase1()).then(function(result){
               setBusy(false);
               if(result.status==="verified" && !orderVerified) paidScreen();
+              else if(normalDeferred && result.status==="saved" && !cardSaved) showError("Card saving could not be confirmed. Please contact the Care Team before continuing.");
               else if(demoEnabled && demoInfo.checkout==="simulated" && !orderVerified) demoUnavailable();
             }).catch(function(){setBusy(false);if(demoRequested)demoUnavailable();});
             return;
           }
           if (id === "p2-sign") {
-            if (!orderVerified) return showError("Please complete payment before submitting your medical file.");
+            if (!orderVerified && !cardSaved) return showError(normalDeferred ? "Please securely save your card before submitting your medical file. No payment is collected at checkout." : "Please complete payment before submitting your medical file.");
             setBusy(true); api.complete(medical()).then(function(){setBusy(false);if(!demoAccessAllowed())return;completed=true;if(!submittedEvent){submittedEvent=true;emitNeutral("form_submitted");}goTo(idx+1);}).catch(function(){setBusy(false);if(demoRequested)demoUnavailable();}); return;
           }
           goTo(idx + 1);
@@ -2499,7 +2560,7 @@
           if(paymentBusy) return;
           // Carry the landing page's plan selection into the funnel.
           var landing = document.querySelectorAll("[data-plan]");
-          if(!orderVerified) landing.forEach(function (p, i) { if (p.classList.contains("selected")) S.plan = i === 1 ? "quarter" : "monthly"; });
+          if(!orderVerified && !cardSaved) landing.forEach(function (p, i) { if (p.classList.contains("selected")) S.plan = i === 1 ? "quarter" : "monthly"; });
           syncFnPlans();
           overlay.hidden = false;
           if(!formStarted){formStarted=true;emitNeutral("form_started");}
@@ -2525,6 +2586,7 @@
           e.preventDefault();
           if (!phase1AutoChoice(flow[idx])) advance();
         });
+        bootstrapDeferredCheckout();
         syncDemoControls();
         renderQuote();
         initializeDemo();
@@ -2540,10 +2602,10 @@
               fFt:p.height_feet,fIn:p.height_inches,fWt:p.weight_lbs,fGoalWt:p.goal_weight_lbs,fSurgDetails:p.surgery_details,
               shipStreet:p.shipping_address_line1,shipCity:p.shipping_city,shipState:p.shipping_state,shipZip:p.shipping_zip};
             Object.keys(values).forEach(function(id){$(id).value=values[id];});
-            shippingChosen=true;orderVerified=true;paymentReady=true;resumeRestored=true;
+            shippingChosen=true;orderVerified=r.status!=="pending";cardSaved=r.status==="pending";savedCardResult=r.deferred||null;paymentReady=true;resumeRestored=true;
             flow=QUIZ.concat(["v-plan","v-checkout"],P2,["v-confirm"]);phase2Added=true;buildDetails();syncFnPlans();
             overlay.hidden=false;document.body.style.overflow="hidden";
-            if(r.status==="completed"){completed=true;goTo(flow.indexOf("v-confirm"));}else goTo(flow.indexOf("p2-intro"));
+            if(r.status==="completed" || (r.status==="pending" && r.deferred && r.deferred.status==="pending_approval")){completed=true;goTo(flow.indexOf("v-confirm"));}else goTo(flow.indexOf("p2-intro"));
           }).catch(function(){overlay.hidden=false;document.body.style.overflow="hidden";goTo(0);showError("We couldn't resume this visit. Please contact the Care Team.");});
           else {overlay.hidden=false;goTo(0);showError("This resume link is unavailable. Please contact the Care Team.");}
         }

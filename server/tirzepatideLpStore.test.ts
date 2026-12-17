@@ -426,10 +426,22 @@ describe("tirzepatide LP isolated encrypted durable store", () => {
     const sweep = s.pool.sql.find(q => q.text.includes("nextSweepAt <="))!;
     expect(sweep.text).toContain("ORDER BY nextSweepAt ASC, keyHash ASC LIMIT 5");
     expect(sweep.values).toEqual([500]);
-    expect(s.pool.sql.find(q => q.text.includes("ORDER BY createdAt"))!.text).toContain("LIMIT 100");
+    expect(s.pool.sql.find(q => q.text.includes("ORDER BY createdAt"))!.text).toContain("LIMIT 1000");
     expect("cleanup" in s.store).toBe(false);
     expect(s.pool.sql.every(q => q.text.startsWith("SET SESSION") || q.text.includes(TIRZEPATIDE_LP_ORDERS_TABLE))).toBe(true);
     expect(s.pool.sql.some(q => /DELETE|intake_text_payments|intake_submissions/.test(q.text))).toBe(false);
     expect(s.pool.rows.size).toBe(4);
+  });
+  it("retrieves older encrypted records beyond 100 while clamping large requests to 1000", async () => {
+    const s = setup(); await s.save();
+    for (let i = 0; i < 110; i++) {
+      const id = `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
+      await s.store.withRecord(id, async l => { await l.read(); await l.save({ ...s.record, clientCheckoutUUID: id, internalOrderUUID: id, createdAt: 2000 + i }); });
+    }
+    const listed = await s.store.list(5000);
+    expect(listed).toHaveLength(111); expect(listed.at(-1)?.clientCheckoutUUID).toBe(checkout);
+    expect(s.pool.sql.filter(q => q.text.includes("ORDER BY createdAt")).at(-1)?.text).toMatch(/LIMIT 1000$/);
+    expect(await s.store.list(20)).toHaveLength(20);
+    expect(s.pool.sql.some(q => /DELETE/.test(q.text))).toBe(false);
   });
 });

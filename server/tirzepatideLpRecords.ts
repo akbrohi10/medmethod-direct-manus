@@ -1,5 +1,6 @@
 import type { TirzepatidePhase1 } from "./tirzepatideLpModel";
 import type { TirzepatideLpPaymentRecord } from "./tirzepatideLpPayment";
+import type { DeferredPaymentData } from "../shared/tirzepatideDeferred";
 
 export type TirzepatideLpDeliveryRecord = {
   status: "pending" | "processing" | "sent" | "failed";
@@ -9,6 +10,7 @@ export type TirzepatideLpDeliveryRecord = {
 export type TirzepatideLpOrderRecord = TirzepatideLpPaymentRecord<TirzepatidePhase1> & {
   publicOrigin?: string;
   completedAt?: number;
+  deferred?: DeferredPaymentData;
   medical?: Record<string, unknown>;
   documents?: Record<string, string>;
   deliveries?: Partial<Record<"paid" | "medical" | "reminder", TirzepatideLpDeliveryRecord>>;

@@ -4,7 +4,7 @@ import SocialProofNotifications from "./components/SocialProofNotifications";
 import SocialProofNotificationsLP from "./components/SocialProofNotificationsLP";
 import { useLocation } from "wouter";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { lazyWithStaleAssetRecovery as lazy } from "./lib/lazyWithStaleAssetRecovery";
@@ -25,6 +25,7 @@ const LpGlp1 = lazy(() => import("@/pages/LpGlp1"));
 const Locations = lazy(() => import("@/pages/Locations"));
 const AdminSettings = lazy(() => import("@/pages/AdminSettings"));
 const AdminLogin = lazy(() => import("@/pages/AdminLogin"));
+const AdminNetvalvePayments = lazy(() => import("@/pages/AdminNetvalvePayments"));
 const ThanksPayment = lazy(() => import("@/pages/ThanksPayment"));
 const DrAldeekBooking = lazy(() => import("@/pages/DrAldeekBooking"));
 
@@ -419,6 +420,9 @@ function Router() {
         <Route path="/privacy">{() => { window.location.href = "/privacy-policy"; return null; }}</Route>
         <Route path="/admin/login" component={AdminLogin} />
         <Route path="/admin/settings" component={AdminSettings} />
+        <Route path="/admin/netvalve-payments" component={AdminNetvalvePayments} />
+        <Route path="/admin"><Redirect to="/admin/settings" replace /></Route>
+        <Route path="/admin/"><Redirect to="/admin/settings" replace /></Route>
         <Route path="/thanks-payment" component={ThanksPayment} />
         <Route path="/thanks-payment-wl2" component={ThanksPaymentWL2} />
         <Route path="/test-payment" component={TestPayment} />
@@ -461,6 +465,7 @@ function Router() {
 
 function SocialProofNotificationsRouter() {
   const [location] = useLocation();
+  if (location === "/admin" || location.startsWith("/admin/")) return null;
   if (location === "/hormone-symptom-quiz" || location === "/hormone-symptom-quiz/") return null;
   if (location === "/feeling-stuck" || location === "/feeling-stuck/") return null;
   if (location.replace(/\/$/, "") === "/Tirzepatide-LP") return null;
