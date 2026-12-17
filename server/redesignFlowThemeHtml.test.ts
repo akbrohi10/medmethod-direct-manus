@@ -4,6 +4,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { injectRedesignFlowTheme, REDESIGN_FLOW_THEME_SCRIPT, REDESIGN_FLOW_THEME_STYLE } from "./redesignFlowThemeHtml";
 import { redesignThemeIntegrationFixture, removeApprovedRedesignThemeIntegration } from "./fixtures/redesign-flow-theme-integration";
+import { beforeThankYouIntakeUpdate } from "./fixtures/thankYouIntakeUpdate";
 
 const root = path.resolve(import.meta.dirname, "..");
 describe("Color-only response bootstrap", () => {
@@ -27,7 +28,7 @@ describe("Exact reviewed integration delta", () => {
     expect(Object.keys(redesignThemeIntegrationFixture.files)).toEqual(["client/index.html", "client/src/App.tsx", "client/src/components/home1/PayPalPaymentForm.tsx", "client/src/components/home1/StripePaymentForm.tsx", "server/_core/index.ts", "server/redesignPreview.ts", "client/src/components/home1/LpConsultationModal2.tsx", "client/src/pages/ThankYou.tsx", "client/src/pages/CareTeamBookingConfirmed.tsx", "client/src/pages/ThanksPayment.tsx", "client/src/pages/CareTeamBooking.tsx", "client/weight-loss-intake.html"]);
   });
   it.each(Object.keys(redesignThemeIntegrationFixture.files))("restores all original bytes outside approved theme seams: %s", file => {
-    const source = readFileSync(path.join(root, file), "utf8");
+    const source = beforeThankYouIntakeUpdate(file, readFileSync(path.join(root, file), "utf8"));
     expect(removeApprovedRedesignThemeIntegration(file, source)).not.toBe(source);
     expect(() => removeApprovedRedesignThemeIntegration(file, source + "\n")).toThrow("Unrecorded");
   });

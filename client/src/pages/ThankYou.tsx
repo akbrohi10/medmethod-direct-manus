@@ -2,7 +2,7 @@
    Thank You / Booking Confirmation Page
    - Fires GTM dataLayer event for conversion tracking
    - Dotted timeline layout for next steps (no boxes)
-   - Step 4: Create patient account
+   - Step 1: Complete intake and create patient account
    ============================================================================= */
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
@@ -16,31 +16,37 @@ const BRAND_PLUM = "#7A1E7E";
 const THANK_YOU_CONVERSION_STORAGE_KEY = "medmethod:appointment-deposit-conversion-fired";
 let thankYouConversionTracked = false;
 
+const INTAKE_LINK = {
+  href: "https://intake.medmethoddirect.com/my-intake",
+  text: "Start my intake →",
+  external: false,
+};
+
 const STEPS = [
   {
     icon: UserPlus,
     label: "Step 1",
-    title: "Create Your Patient Account",
+    title: "Complete your intake and create your patient portal account",
     description:
-      "Set up your secure patient portal to complete intake forms, sign waivers, upload labs, and communicate with Dr. Al-Deek and our care team before your appointment.",
+      "Takes about 8–10 minutes. Share your health history so Dr. Al-Deek can review it before your visit. At the end, you'll create your patient portal account, or log in if you already have one.",
     color: BRAND_PINK,
-    link: { href: "https://medmethoddirect.md-hq.com/registration", text: "Create Account", external: true },
+    link: INTAKE_LINK,
   },
   {
     icon: Mail,
     label: "Step 2",
-    title: "Accept Your Calendar Invite",
+    title: "Accept your calendar invite",
     description:
-      "Check your email for a calendar invitation and accept it now. This confirms your time slot with our care team.",
+      "Check your email for a calendar invitation and accept it. This confirms your time with our care team.",
     color: BRAND_PLUM,
     link: null,
   },
   {
     icon: MessageSquare,
     label: "Step 3",
-    title: "Reply to Our Text to Secure Your Spot",
+    title: "Reply to our text to confirm your spot",
     description:
-      "You'll receive a confirmation text shortly. We keep our schedule open and available so serious patients can get in quickly — reply to confirm and lock in your time. Unconfirmed appointments are released within 24 hours.",
+      "You'll receive a confirmation text shortly. Reply to confirm and lock in your time. Unconfirmed appointments are released within 24 hours.",
     color: BRAND_PINK,
     link: null,
   },
@@ -153,6 +159,14 @@ export default function ThankYou() {
           >
             Your $50 deposit is confirmed. Now pick a time below to meet with Dr. Al-Deek.
           </p>
+          <a
+            href={INTAKE_LINK.href}
+            data-intake-primary
+            className="inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all"
+            style={{ fontFamily: "Montserrat, sans-serif" }}
+          >
+            {INTAKE_LINK.text}
+          </a>
           <div className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full bg-[#E8339E]/5 border border-[#E8339E]/20">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
             <span
@@ -268,7 +282,6 @@ export default function ThankYou() {
                           style={{ fontFamily: "Montserrat, sans-serif" }}
                         >
                           {step.link.text}
-                          <ArrowRight className="w-4 h-4" />
                         </a>
                       )}
                     </div>

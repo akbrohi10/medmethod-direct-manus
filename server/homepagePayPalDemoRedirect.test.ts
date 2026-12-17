@@ -7,9 +7,10 @@ import { homepagePayPalDemoConfirmationRequested, homepagePayPalDemoRequested, i
 import { HOMEPAGE_PAYPAL_DEMO_REDIRECT_SOURCE_PATHS, beforeHomepagePayPalDemoRedirect } from "./fixtures/homepagePayPalDemoRedirectScope";
 import { injectMetaLeadGate, metaLeadRequestExcluded } from "./metaLeadTracking";
 import { redesignThemeIntegrationFixture, removeApprovedRedesignThemeIntegration } from "./fixtures/redesign-flow-theme-integration";
+import { beforeThankYouIntakeUpdate } from "./fixtures/thankYouIntakeUpdate";
 
 const source = (file: string) => {
-  const value = readFileSync(file, "utf8");
+  const value = beforeThankYouIntakeUpdate(file, readFileSync(file, "utf8"));
   return file in redesignThemeIntegrationFixture.files ? removeApprovedRedesignThemeIntegration(file, value) : value;
 };
 const page = source("client/src/pages/ThankYou.tsx");

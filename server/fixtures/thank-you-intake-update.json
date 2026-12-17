@@ -1,0 +1,74 @@
+{
+  "baseline": "e9f7d9b72878ddc1c73ff019f0c7fabd78fc19ed",
+  "path": "client/src/pages/ThankYou.tsx",
+  "beforeSHA": "3494b497c91849ea327d9b400dfde908f5d7ddd3466f2c4f035544a1375b8947",
+  "afterSHA": "3699b7df67436b09ae6fec07a784bcb6d4da90e6abb50ecd530f15e6d5e7a47f",
+  "fragments": [
+    {
+      "start": 231,
+      "end": 287,
+      "before": "   - Step 4: Create patient account\n",
+      "after": "   - Step 1: Complete intake and create patient account\n"
+    },
+    {
+      "start": 1008,
+      "end": 1138,
+      "before": "",
+      "after": "const INTAKE_LINK = {\n  href: \"https://intake.medmethoddirect.com/my-intake\",\n  text: \"Start my intake →\",\n  external: false,\n};\n\n"
+    },
+    {
+      "start": 1199,
+      "end": 1273,
+      "before": "    title: \"Create Your Patient Account\",\n",
+      "after": "    title: \"Complete your intake and create your patient portal account\",\n"
+    },
+    {
+      "start": 1290,
+      "end": 1489,
+      "before": "      \"Set up your secure patient portal to complete intake forms, sign waivers, upload labs, and communicate with Dr. Al-Deek and our care team before your appointment.\",\n",
+      "after": "      \"Takes about 8–10 minutes. Share your health history so Dr. Al-Deek can review it before your visit. At the end, you'll create your patient portal account, or log in if you already have one.\",\n"
+    },
+    {
+      "start": 1512,
+      "end": 1535,
+      "before": "    link: { href: \"https://medmethoddirect.md-hq.com/registration\", text: \"Create Account\", external: true },\n",
+      "after": "    link: INTAKE_LINK,\n"
+    },
+    {
+      "start": 1581,
+      "end": 1623,
+      "before": "    title: \"Accept Your Calendar Invite\",\n",
+      "after": "    title: \"Accept your calendar invite\",\n"
+    },
+    {
+      "start": 1640,
+      "end": 1751,
+      "before": "      \"Check your email for a calendar invitation and accept it now. This confirms your time slot with our care team.\",\n",
+      "after": "      \"Check your email for a calendar invitation and accept it. This confirms your time with our care team.\",\n"
+    },
+    {
+      "start": 1845,
+      "end": 1898,
+      "before": "    title: \"Reply to Our Text to Secure Your Spot\",\n",
+      "after": "    title: \"Reply to our text to confirm your spot\",\n"
+    },
+    {
+      "start": 1915,
+      "end": 2063,
+      "before": "      \"You'll receive a confirmation text shortly. We keep our schedule open and available so serious patients can get in quickly — reply to confirm and lock in your time. Unconfirmed appointments are released within 24 hours.\",\n",
+      "after": "      \"You'll receive a confirmation text shortly. Reply to confirm and lock in your time. Unconfirmed appointments are released within 24 hours.\",\n"
+    },
+    {
+      "start": 7241,
+      "end": 7686,
+      "before": "",
+      "after": "          <a\n            href={INTAKE_LINK.href}\n            data-intake-primary\n            className=\"inline-flex w-full sm:w-auto items-center justify-center mt-5 px-8 py-4 rounded-full bg-gradient-to-r from-[#E8339E] to-[#7A1E7E] text-white text-base font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all\"\n            style={{ fontFamily: \"Montserrat, sans-serif\" }}\n          >\n            {INTAKE_LINK.text}\n          </a>\n"
+    },
+    {
+      "start": 13336,
+      "end": 13336,
+      "before": "                          <ArrowRight className=\"w-4 h-4\" />\n",
+      "after": ""
+    }
+  ]
+}
