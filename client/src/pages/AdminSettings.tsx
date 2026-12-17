@@ -529,10 +529,6 @@ export default function AdminSettings() {
             onClick={() => setActiveTab("tirzepatide")}
             className={`px-4 py-2 rounded-md text-sm font-semibold transition ${activeTab === "tirzepatide" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
           >Tirzepatide LP</button>
-          <a
-            href="/admin/netvalve-payments"
-            className="px-4 py-2 rounded-md text-sm font-semibold text-gray-500 hover:text-gray-700 transition"
-          >Netvalve Payments (Sandbox)</a>
         </div>
 
         {activeTab === "quiz" && <AdminQuizWebhooks />}

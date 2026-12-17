@@ -199,9 +199,8 @@ describe("actual Tirzepatide LP runtime with mocked boundaries", () => {
       const result = await createTirzepatideOrder(input, ORIGIN);
       expect(result).toMatchObject({ mode: "sandbox", is_test: true }); expect(current().demo_mode).toBe(true);
       const receipt = await tirzepatideLpPayment.capture({ ...auth, paypalOrderId: result.paypalOrderId, paymentToken: result.paymentToken, netvalvePaymentToken: ORDER_UUID });
-      expect(receipt).toMatchObject({ status: "PENDING", mode: "sandbox", is_test: true });
-      expect(current().outbox).toBeUndefined(); expect(current().verifiedPayment).toBeUndefined();
-      expect(h.netvalveProvider.mock.calls.some(([url]) => String(url).endsWith("/sale"))).toBe(false);
+      expect(receipt).toMatchObject({ status: "COMPLETED", mode: "sandbox", is_test: true });
+      expect(current().outbox).toBeUndefined(); expect(current().verifiedPayment?.is_test).toBe(true);
     }
     expect(onVerified).not.toHaveBeenCalled();
     expect(h.provider).not.toHaveBeenCalled(); expect(h.config).not.toHaveBeenCalled();

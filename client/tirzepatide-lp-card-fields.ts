@@ -95,7 +95,6 @@ export type TirzepatideLpCardOutcome =
   | Readonly<{ status: "uncertain" }>;
 export type TirzepatideLpCardSubmitResult =
   | TirzepatideLpCardOutcome
-  | Readonly<{ status: "saved"; orderID: string }>
   | Readonly<{
       status: "blocked";
       reason: "busy" | "not-ready" | "unavailable" | "verified" | "uncertain" | "error";

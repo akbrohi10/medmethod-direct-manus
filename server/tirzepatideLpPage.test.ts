@@ -33,8 +33,7 @@ describe("tirzepatide LP transport integration", () => {
   });
   it("hydrates the original measurements, shipping and surgery inputs on resume", () => {
     for (const entry of ['fFt:p.height_feet','fIn:p.height_inches','fWt:p.weight_lbs','fGoalWt:p.goal_weight_lbs','fSurgDetails:p.surgery_details','shipStreet:p.shipping_address_line1','shipState:p.shipping_state','shipZip:p.shipping_zip']) expect(page).toContain(entry);
-    expect(page).toContain('shippingChosen=true;savedCardResult=r.deferred||null;resumeRestored=true');
-    expect(page).toContain('normalDeferred=!!r.deferred;orderVerified=!r.deferred');
+    expect(page).toContain('shippingChosen=true;orderVerified=true');
   });
   it("fetches both plan quotes and ignores stale state responses", () => {
     expect(page).toContain('Promise.all([api.quote({state:state,plan:"monthly"}),api.quote({state:state,plan:"quarter"})])');
@@ -43,14 +42,14 @@ describe("tirzepatide LP transport integration", () => {
     expect(page).toContain('$("residenceQuoteMessage").hidden=shippingChosen');
   });
   it("gates only checkout for a missing quote, not the whole questionnaire", () => {
-    expect(page).toContain('(flow[idx]==="v-checkout" && (!quote || !quote.served || !paymentReady || orderVerified || cardSaved');
-    expect(page).toContain('if(paymentBusy || deferredStatusOnly || ((orderVerified || cardSaved) && idx<=flow.indexOf("p2-intro"))) return');
+    expect(page).toContain('(flow[idx]==="v-checkout" && (!quote || !quote.served || !paymentReady || orderVerified))');
+    expect(page).toContain('if(paymentBusy || (orderVerified && idx<=flow.indexOf("p2-intro"))) return');
   });
   it("shows medication, state shipping and the exact fee-plus-total formula", () => {
     expect(page).toContain('"Medication · " + p.name');
     expect(page).toContain('id="sumShippingLabel"'); expect(page).toContain('id="sumFormula"');
     expect(page).toContain('"Overnight shipping to " + quote.state');
-    expect(page).toContain('" shipping = " + shortMoney(quote.total) + (normalDeferred ? " only after medical approval. No payment collected at checkout." : " today")');
+    expect(page).toContain('" shipping = " + shortMoney(quote.total) + " today"');
     expect(page).toContain('.plan:has(.shipping-per) .per{grid-column:2 / -1');
   });
   it("uses the frozen verified receipt on confirmation and appends Phase 2 before navigation", () => {
