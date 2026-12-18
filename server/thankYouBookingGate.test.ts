@@ -6,6 +6,7 @@ import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { homepagePayPalDemoConfirmationRequested } from "../shared/homepagePayPalDemo";
 import { beforeThankYouBookingGate } from "./fixtures/thankYouBookingGate";
+import { beforeThankYouBookingNotice } from "./fixtures/thankYouBookingNotice";
 import fixture from "./fixtures/thank-you-booking-gate.json";
 
 const FILE = "client/src/pages/ThankYou.tsx";
@@ -266,7 +267,7 @@ describe("strict approved scope and unchanged tracking", () => {
   const prior = () => execFileSync("git", ["show", `${fixture.baseline}:${FILE}`], { encoding: "utf8" });
   it("reconstructs the full previous checkpoint byte-for-byte and pins shipped source", () => {
     expect(beforeThankYouBookingGate(FILE, source)).toBe(prior());
-    expect(createHash("sha256").update(source).digest("hex")).toBe(fixture.afterSHA);
+    expect(createHash("sha256").update(beforeThankYouBookingNotice(FILE, source)).digest("hex")).toBe(fixture.afterSHA);
     expect(fixture.fragments).toHaveLength(19);
   });
   it.each(["\n", " ", "// unreviewed\n"])("rejects any unrecorded source change %j", extra => {
@@ -287,5 +288,27 @@ describe("strict approved scope and unchanged tracking", () => {
     expect(source).not.toMatch(/fbq|fetch\(|onSubmit=|encodeURIComponent|new URLSearchParams/);
     expect(source.match(/dataLayer\?\.push/g)).toHaveLength(1);
     expect(source).not.toContain("medmethoddirect.md-hq.com/registration");
+  });
+});
+
+
+describe("always-visible static booking notice execution", () => {
+  it.each([false, true])("keeps the exact notice before and after booking without a checkbox, demo=%s", demo => {
+    const h = harness({ search: demo ? "?prefill=demo" : "" });
+    const assertNotice = (tree: any) => {
+      const notices = nodes(tree).filter(n => "data-same-day-booking-notice" in n.props);
+      expect(notices).toHaveLength(1);
+      expect(notices[0].props.role).toBe("note");
+      expect(text(notices[0])).toBe("Booking for today? Please complete your intake before your appointment. If it isn't finished by then, we'll need to reschedule you.");
+      expect(nodes(notices[0]).some(n => n.type === "input" || n.type === "button")).toBe(false);
+      expect(notices[0].props.hidden).toBeUndefined();
+    };
+    assertNotice(h.commit());
+    assertLocked(h);
+    h.emit(); h.commit();
+    const tree = h.commit();
+    assertNotice(tree);
+    expect(intakeLinks(tree)).toHaveLength(2);
+    expect(h.dom.get("action").focus).toHaveBeenCalledOnce();
   });
 });

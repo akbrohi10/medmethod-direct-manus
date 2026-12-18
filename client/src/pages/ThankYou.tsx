@@ -292,6 +292,16 @@ export default function ThankYou() {
                 Choose a date and time that works for you
               </p>
             </div>
+            <div
+              role="note"
+              data-same-day-booking-notice
+              className="mx-4 mt-4 mb-3 rounded-xl border px-4 py-3 sm:mx-6"
+              style={{ backgroundColor: "#F0F8F5", borderColor: "#CDE3D8" }}
+            >
+              <p className="text-sm leading-relaxed" style={{ fontFamily: "Montserrat, sans-serif", color: "#24584A" }}>
+                Booking for today? Please complete your intake before your appointment. If it isn't finished by then, we'll need to reschedule you.
+              </p>
+            </div>
             <iframe
               data-appointment-calendar-embed
               src="https://link.sendmeapro.com/widget/booking/Ew0Y6y4FVcwaZeb9Y826"

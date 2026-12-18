@@ -1,0 +1,9 @@
+{
+  "path": "client/src/pages/ThankYou.tsx",
+  "baseline": "ef54b885eecda2c370854fad82f62838fd438893",
+  "beforeSHA": "f5ddcb1860fde8921177dde30a563eb4bc492228db50381e9caed47e1df1e562",
+  "afterSHA": "3cb4a17e3f5d0dbcd0a4c7c8eee8bf3f467cf22c8608521b7e9c41b0a087fd66",
+  "start": 14486,
+  "end": 15047,
+  "insertion": "            <div\n              role=\"note\"\n              data-same-day-booking-notice\n              className=\"mx-4 mt-4 mb-3 rounded-xl border px-4 py-3 sm:mx-6\"\n              style={{ backgroundColor: \"#F0F8F5\", borderColor: \"#CDE3D8\" }}\n            >\n              <p className=\"text-sm leading-relaxed\" style={{ fontFamily: \"Montserrat, sans-serif\", color: \"#24584A\" }}>\n                Booking for today? Please complete your intake before your appointment. If it isn't finished by then, we'll need to reschedule you.\n              </p>\n            </div>\n"
+}
