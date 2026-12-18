@@ -7,10 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 import { homepagePayPalDemoConfirmationRequested } from "../shared/homepagePayPalDemo";
 import { beforeThankYouBookingGate } from "./fixtures/thankYouBookingGate";
 import { beforeThankYouBookingNotice } from "./fixtures/thankYouBookingNotice";
+import { beforeThankYouBookingHistoryGate } from "./fixtures/thankYouBookingHistoryGate";
 import fixture from "./fixtures/thank-you-booking-gate.json";
 
 const FILE = "client/src/pages/ThankYou.tsx";
-const source = readFileSync(FILE, "utf8");
+const source = beforeThankYouBookingHistoryGate(FILE, readFileSync(FILE, "utf8"));
 const detector = readFileSync("client/src/lib/metaScheduleBooking.ts", "utf8");
 const INTAKE = "https://intake.medmethoddirect.com/my-intake";
 const UI_KEY = "medmethod:physician-booking-confirmed:v1";

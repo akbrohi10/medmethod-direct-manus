@@ -1,0 +1,32 @@
+{
+  "path": "client/src/pages/ThankYou.tsx",
+  "baseline": "10a30d9250ec9db9c942029b7916d4e7eae16547",
+  "beforeSHA": "3cb4a17e3f5d0dbcd0a4c7c8eee8bf3f467cf22c8608521b7e9c41b0a087fd66",
+  "afterSHA": "78b24145c745b2e8a938620ba6c2ad74bafd227529ae71894104c2257346f600",
+  "fragments": [
+    {
+      "start": 1050,
+      "end": 2242,
+      "before": "const BOOKING_UI_STORAGE_KEY = \"medmethod:physician-booking-confirmed:v1\";\nconst SCHEDULE_COMPLETED_STORAGE_KEY = \"mmd_meta_schedule_completed_v1\";\n\nfunction readBookingConfirmed(homepageDemo: boolean): boolean {\n  if (typeof window === \"undefined\") return false;\n  try {\n    const key = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;\n    return window.sessionStorage.getItem(key) === \"1\" ||\n      (!homepageDemo && window.sessionStorage.getItem(SCHEDULE_COMPLETED_STORAGE_KEY) === \"1\");\n  } catch {\n    return false;\n  }\n}\n\n",
+      "after": "const BOOKING_UI_HISTORY_KEY = \"medmethodPhysicianBooking\";\n\nfunction readBookingConfirmed(homepageDemo: boolean): boolean {\n  if (typeof window === \"undefined\") return false;\n  try {\n    const booking = window.history.state?.[BOOKING_UI_HISTORY_KEY];\n    return !!booking && typeof booking === \"object\" && !Array.isArray(booking) &&\n      Object.keys(booking).length === 4 && booking.version === 1 &&\n      booking.path === \"/thank-you\" && booking.demo === homepageDemo && booking.booked === true;\n  } catch {\n    return false;\n  }\n}\n\nfunction rememberBookingConfirmed(homepageDemo: boolean): void {\n  try {\n    const state = window.history.state;\n    if (state !== null && state !== undefined && (typeof state !== \"object\" || Array.isArray(state))) return;\n    // History-entry memory survives refresh but is not inherited by a new visit.\n    // Preserve router state; store no patient data, provider receipt or URL change.\n    window.history.replaceState({\n      ...state,\n      [BOOKING_UI_HISTORY_KEY]: { version: 1, path: \"/thank-you\", demo: homepageDemo, booked: true },\n    }, \"\");\n  } catch {\n    // A verified booking still unlocks this page if history state is unavailable.\n  }\n}\n\n"
+    },
+    {
+      "start": 4881,
+      "end": 4881,
+      "before": "  const bookingStorageKey = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;\n",
+      "after": ""
+    },
+    {
+      "start": 5479,
+      "end": 5525,
+      "before": "      try {\n        // Boolean-only UI memory; never store the receipt or write pixel markers.\n        window.sessionStorage.setItem(bookingStorageKey, \"1\");\n      } catch {\n        // Booking still unlocks this mounted page when storage is unavailable.\n      }\n",
+      "after": "      rememberBookingConfirmed(homepageDemo);\n"
+    },
+    {
+      "start": 5682,
+      "end": 5703,
+      "before": "  }, [bookingStorageKey]);",
+      "after": "  }, [homepageDemo]);"
+    }
+  ]
+}

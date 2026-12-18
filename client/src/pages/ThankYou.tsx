@@ -15,17 +15,32 @@ const BRAND_PINK = "#E8339E";
 const BRAND_PLUM = "#7A1E7E";
 const THANK_YOU_CONVERSION_STORAGE_KEY = "medmethod:appointment-deposit-conversion-fired";
 let thankYouConversionTracked = false;
-const BOOKING_UI_STORAGE_KEY = "medmethod:physician-booking-confirmed:v1";
-const SCHEDULE_COMPLETED_STORAGE_KEY = "mmd_meta_schedule_completed_v1";
+const BOOKING_UI_HISTORY_KEY = "medmethodPhysicianBooking";
 
 function readBookingConfirmed(homepageDemo: boolean): boolean {
   if (typeof window === "undefined") return false;
   try {
-    const key = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;
-    return window.sessionStorage.getItem(key) === "1" ||
-      (!homepageDemo && window.sessionStorage.getItem(SCHEDULE_COMPLETED_STORAGE_KEY) === "1");
+    const booking = window.history.state?.[BOOKING_UI_HISTORY_KEY];
+    return !!booking && typeof booking === "object" && !Array.isArray(booking) &&
+      Object.keys(booking).length === 4 && booking.version === 1 &&
+      booking.path === "/thank-you" && booking.demo === homepageDemo && booking.booked === true;
   } catch {
     return false;
+  }
+}
+
+function rememberBookingConfirmed(homepageDemo: boolean): void {
+  try {
+    const state = window.history.state;
+    if (state !== null && state !== undefined && (typeof state !== "object" || Array.isArray(state))) return;
+    // History-entry memory survives refresh but is not inherited by a new visit.
+    // Preserve router state; store no patient data, provider receipt or URL change.
+    window.history.replaceState({
+      ...state,
+      [BOOKING_UI_HISTORY_KEY]: { version: 1, path: "/thank-you", demo: homepageDemo, booked: true },
+    }, "");
+  } catch {
+    // A verified booking still unlocks this page if history state is unavailable.
   }
 }
 
@@ -101,7 +116,6 @@ export default function ThankYou() {
   const calendarCard = useRef<HTMLDivElement>(null);
   const intakeCard = useRef<HTMLDivElement>(null);
   const intakeAction = useRef<HTMLAnchorElement>(null);
-  const bookingStorageKey = homepageDemo ? `${BOOKING_UI_STORAGE_KEY}:demo` : BOOKING_UI_STORAGE_KEY;
 
   // UI completion is independent of analytics availability/exclusions. Reuse the
   // exact provider-origin, iframe-window, calendar and completion-envelope guard.
@@ -112,17 +126,12 @@ export default function ThankYou() {
       if (bookingHandled.current || !isPhysicianBookingComplete(event, frame)) return;
       bookingHandled.current = true;
       focusIntakePending.current = true;
-      try {
-        // Boolean-only UI memory; never store the receipt or write pixel markers.
-        window.sessionStorage.setItem(bookingStorageKey, "1");
-      } catch {
-        // Booking still unlocks this mounted page when storage is unavailable.
-      }
+      rememberBookingConfirmed(homepageDemo);
       setBookingComplete(true);
     };
     window.addEventListener("message", onBooking);
     return () => window.removeEventListener("message", onBooking);
-  }, [bookingStorageKey]);
+  }, [homepageDemo]);
 
   useEffect(() => {
     if (!bookingComplete || !focusIntakePending.current) return;

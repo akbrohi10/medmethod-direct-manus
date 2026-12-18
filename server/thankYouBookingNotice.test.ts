@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/thank-you-booking-notice.json";
 import { beforeThankYouBookingNotice } from "./fixtures/thankYouBookingNotice";
+import { beforeThankYouBookingHistoryGate } from "./fixtures/thankYouBookingHistoryGate";
 
-const source = readFileSync(fixture.path, "utf8");
+const source = beforeThankYouBookingHistoryGate(fixture.path, readFileSync(fixture.path, "utf8"));
 const baseline = execFileSync("git", ["show", `${fixture.baseline}:${fixture.path}`], { encoding: "utf8" });
 const copy = "Booking for today? Please complete your intake before your appointment. If it isn't finished by then, we'll need to reschedule you.";
 
