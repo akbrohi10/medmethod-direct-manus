@@ -31,6 +31,9 @@ import {
  * POST /sale -> AuthAndSaleTransactionResponseDTO; HPF uses paymentToken, never card data.
  * GET /inquiry?transactionId= -> InquiryTransactionResponseDTO (site, status, amount, native ID)
  * GET /order?transactionId= -> OrderOutputDTO (clientOrderId, transactions[].transactionId)
+ * OpenAPI rechecked 2026-12-21: GET /orders?clientOrderId=&page=0&pageSize=2
+ * -> PageResultOrderDTO.content[] ResultOrderDTO. Exact unique candidate only; still requires
+ * independent inquiry AND linked order verification. Empty/unavailable/ambiguous is NOT unpaid.
  * https://docs.netvalve.com/guides/reference/errorcodes defines definitive decline code ranges.
  * No documented replay/idempotency guarantee is assumed. One durable Sale attempt, ever.
  */
@@ -75,16 +78,22 @@ type TransportDependencies = {
 export type TirzepatideLpNetvalveReconciliationReason = "sale_outcome_unknown" | "transaction_id_missing"
   | "inquiry_unavailable" | "inquiry_not_final" | "transaction_id_mismatch" | "transaction_type_mismatch"
   | "amount_mismatch" | "currency_mismatch" | "site_mismatch" | "order_binding_missing"
-  | "order_binding_mismatch" | "order_transaction_mismatch" | "record_binding_mismatch";
+  | "order_binding_mismatch" | "order_transaction_mismatch" | "record_binding_mismatch"
+  | "order_lookup_unavailable" | "order_lookup_not_unique";
 export type TirzepatideLpNetvalveMetadata = {
   /** Immutable quote-time merchant binding; never store the API key or HPF payment token. */
   siteId: string; clientIdHash: string;
   reconciliationReason?: TirzepatideLpNetvalveReconciliationReason;
 };
 export type TirzepatideLpNetvalvePaymentRecord<T extends TirzepatideLpSnapshot = TirzepatideLpSnapshot> =
-  TirzepatideLpPaymentRecord<T> & { netvalve?: TirzepatideLpNetvalveMetadata };
+  TirzepatideLpPaymentRecord<T> & { netvalve?: TirzepatideLpNetvalveMetadata; recoveryTokenHash?: string };
+/** Redesign-only capability metadata; never part of the clinical snapshot or shared adapter. */
+export type RedesignGlp1ValidatedInput<T extends TirzepatideLpSnapshot = TirzepatideLpSnapshot> =
+  TirzepatideLpValidatedInput<T> & { recoveryTokenHash?: string };
 export type TirzepatideLpNetvalveDependencies<T extends TirzepatideLpSnapshot> =
-  Omit<TirzepatideLpPaymentDependencies<T>, "config"> & TransportDependencies;
+  Omit<TirzepatideLpPaymentDependencies<T>, "config" | "validate"> & TransportDependencies & {
+    validate(input: unknown): Promise<RedesignGlp1ValidatedInput<T>>;
+  };
 export type TirzepatideLpNetvalveCaptureInput = TirzepatideLpCaptureInput & { netvalvePaymentToken?: string };
 
 function transport(deps: TransportDependencies, diagnostic?: NetvalveFieldsDiagnostic) {
@@ -169,6 +178,7 @@ const forbidden = new Set([
   "amount", "amountcents", "currency", "currencycode", "total", "totalcents", "price", "pricecents", "medicationcents", "shippingcents", "shippingfee",
   "card", "creditcard", "debitcard", "carddata", "carddetails", "cardnumber", "creditcardnumber", "pan", "cvv", "cvc", "cardcvv", "cardcvc", "securitycode", "cardsecuritycode",
   "expiry", "expirationdate", "expirymonth", "expiryyear", "cardexpiry", "cardexpiration", "cardexpiremonth", "cardexpireyear", "cardholdername", "billingzip", "paymentsource", "paymenttoken", "netvalvepaymenttoken",
+  "recoverytoken", "recoverytokenhash",
 ]);
 function strictJson(v: unknown, depth = 0, seen = new Set<object>()): asserts v is TirzepatideLpJson {
   if (depth > 24) fail("invalid_input");
@@ -180,7 +190,10 @@ function strictJson(v: unknown, depth = 0, seen = new Set<object>()): asserts v 
     if (Array.isArray(v) && key === "length") continue;
     if (typeof key !== "string" || ["__proto__", "constructor", "prototype"].includes(key)) fail("invalid_input");
     const d = Object.getOwnPropertyDescriptor(v, key)!;
-    if (!d.enumerable || !Object.hasOwn(d, "value") || forbidden.has(key.toLowerCase().replace(/[^a-z0-9]/g, ""))) fail("invalid_input");
+    // Exactly these root metadata names are permitted; neither raw capability nor hash may
+    // appear in a snapshot, nested object, card payload, or arbitrary metadata alias.
+    const recoveryMetadata = depth === 0 && (key === "recovery_token" || key === "recoveryTokenHash");
+    if (!d.enumerable || !Object.hasOwn(d, "value") || (!recoveryMetadata && forbidden.has(key.toLowerCase().replace(/[^a-z0-9]/g, "")))) fail("invalid_input");
     strictJson(d.value, depth + 1, seen);
   }
   seen.delete(v);
@@ -195,11 +208,12 @@ function canonical(v: TirzepatideLpJson): string {
   const o = v as TirzepatideLpSnapshot;
   return `{${Object.keys(o).sort().map(k => `${JSON.stringify(k)}:${canonical(o[k])}`).join(",")}}`;
 }
-function validateEnvelope(v: unknown): asserts v is TirzepatideLpValidatedInput {
+function validateEnvelope(v: unknown): asserts v is RedesignGlp1ValidatedInput {
   strictJson(v); const o = recordObject(v);
-  if (Object.keys(o).some(k => !["clientCheckoutUUID", "plan", "snapshot", "is_test", "demo_mode"].includes(k))
+  if (Object.keys(o).some(k => !["clientCheckoutUUID", "plan", "snapshot", "is_test", "demo_mode", "recoveryTokenHash"].includes(k))
     || typeof o.clientCheckoutUUID !== "string" || !UUID.test(o.clientCheckoutUUID) || !["monthly", "quarter"].includes(String(o.plan))
     || typeof o.is_test !== "boolean" || (o.demo_mode !== undefined && typeof o.demo_mode !== "boolean")
+    || (o.recoveryTokenHash !== undefined && (typeof o.recoveryTokenHash !== "string" || !/^[a-f0-9]{64}$/.test(o.recoveryTokenHash)))
     || !o.snapshot || typeof o.snapshot !== "object" || Array.isArray(o.snapshot)) fail("invalid_input");
 }
 const clientHash = (c: TirzepatideLpNetvalveConfig) => createHash("sha256").update(c.clientId).digest("hex");
@@ -259,11 +273,32 @@ export function createRedesignGlp1NetvalvePaymentService<T extends TirzepatideLp
       || !["monthly", "quarter"].includes(r.plan) || r.medicationCents !== redesignGlp1MedicationCents(r.snapshot.drug, r.plan, r.snapshot.size)
       || r.totalCents !== r.medicationCents + r.shippingCents || r.totalCents > MAX_CENTS
       || !Number.isInteger(r.captureAttempts) || r.captureAttempts < 0 || r.captureAttempts > 1) fail("payment_binding_rejected");
+    if (r.recoveryTokenHash !== undefined && (typeof r.recoveryTokenHash !== "string" || !/^[a-f0-9]{64}$/.test(r.recoveryTokenHash))) fail("payment_binding_rejected");
     if (r.verifiedPayment && (r.verifiedPayment.provider !== "netvalve" || r.verifiedPayment.mode !== "sandbox" || !r.verifiedPayment.is_test
       || r.verifiedPayment.internalOrderUUID !== r.internalOrderUUID || r.verifiedPayment.paypalOrderId !== r.paypalOrderId
       || r.verifiedPayment.currency !== "USD" || r.verifiedPayment.amount !== money(r.totalCents)
       || r.verifiedPayment.shipping_fee !== money(r.shippingCents) || r.verifiedPayment.status !== "COMPLETED"
       || r.verifiedPayment.captureId !== r.netvalveTransactionId || !nativeId(r.verifiedPayment.captureId))) fail("payment_binding_rejected");
+  };
+  const locateNativeId = async (r:PaymentRecord,locked:Locked,c:TirzepatideLpNetvalveConfig) => {
+    // Authenticated merchant-scoped exact order filter only. No email, name, address, card,
+    // clinical data, or capability in query strings; never broad-search or create a new order.
+    let page:Record<string,unknown>;
+    try { page=recordObject(await api.request(c,`/orders?clientOrderId=${encodeURIComponent(r.paypalOrderId!)}&includeAllStatuses=true&page=0&pageSize=2`)); }
+    catch { await reason(r,locked,"order_lookup_unavailable");return; }
+    // Pagination must prove completeness and uniqueness. Never choose the first match from
+    // duplicates/truncated pages, even when one claims APPROVED. No lookup proves unpaid.
+    if(!Array.isArray(page.content) || page.content.length!==1 || page.totalElements!==1
+      || page.totalPages!==1 || page.number!==0 || page.last!==true) {
+      await reason(r,locked,"order_lookup_not_unique");return;
+    }
+    const candidate=recordObject(page.content[0]);
+    if(candidate.clientOrderId!==r.paypalOrderId) return rejectBinding(r,locked,"order_binding_mismatch");
+    if(candidate.currency!=="USD" || !equalAmount(candidate.amount,r.totalCents)) return rejectBinding(r,locked,"amount_mismatch");
+    const id=nativeId(candidate.transactionId);
+    if(!id) {await reason(r,locked,"transaction_id_missing");return;}
+    r.netvalveTransactionId=id;
+    await locked.save(r); // Native ID only, never verification based on order-search status.
   };
   const reconcile = async (r: PaymentRecord, locked: Locked, c: TirzepatideLpNetvalveConfig) => {
     const id = nativeId(r.netvalveTransactionId);
@@ -335,6 +370,7 @@ export function createRedesignGlp1NetvalvePaymentService<T extends TirzepatideLp
       if (c.siteId !== r.netvalve!.siteId || clientHash(c) !== r.netvalve!.clientIdHash) fail("mode_mismatch");
       // Every previously claimed attempt is read-only forever, even after restart or any elapsed time.
       if (r.captureAttempts || r.firstCaptureAttemptAt !== undefined || r.state === "capture_uncertain") {
+        if (!r.netvalveTransactionId) await locateNativeId(r,locked,c);
         if (r.netvalveTransactionId) await reconcile(r, locked, c);
         return receipt(r);
       }
@@ -361,7 +397,7 @@ export function createRedesignGlp1NetvalvePaymentService<T extends TirzepatideLp
   };
   return {
     async create(raw) {
-      let input: TirzepatideLpValidatedInput<T>;
+      let input: RedesignGlp1ValidatedInput<T>;
       try {
         strictJson(raw); if (Buffer.byteLength(JSON.stringify(raw)) > MAX_JSON) fail("invalid_input");
         input = await deps.validate(raw); validateEnvelope(input);
@@ -395,6 +431,7 @@ export function createRedesignGlp1NetvalvePaymentService<T extends TirzepatideLp
           const internalOrderUUID = randomUUID(), at = clock();
           r = { internalOrderUUID, clientCheckoutUUID: input.clientCheckoutUUID.toLowerCase(), fingerprint, paymentToken: randomBytes(32).toString("base64url"),
             snapshot: input.snapshot, plan: input.plan, medicationCents, shippingCents, totalCents: medicationCents + shippingCents,
+            ...(input.recoveryTokenHash ? { recoveryTokenHash: input.recoveryTokenHash } : {}),
             ...(shipping ? { shipping } : {}), mode: "sandbox", is_test: true, demo_mode: input.demo_mode === true, createdAt: at,
             createRequestId: randomUUID(), captureRequestId: randomUUID(), state: "ready", paypalOrderId: clientOrderId(internalOrderUUID),
             provider: "netvalve", createAttempts: 0, captureAttempts: 0, firstCreateAttemptAt: at,

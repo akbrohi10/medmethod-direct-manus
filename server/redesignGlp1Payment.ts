@@ -1,4 +1,4 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { tirzepatidePhase1Schema } from "./tirzepatideLpModel";
 import { tirzepatideMedicalSchema } from "./tirzepatideLpMedical";
@@ -22,10 +22,21 @@ export const redesignGlp1Phase1Schema = z.preprocess(raw => {
   const input=raw as {[key:string]:unknown};
   if (!drug.safeParse(input.medication_choice).success || input.medication_choice!==input.drug) return raw;
   const {drug:selectedDrug,size,source,care_selection,...legacy}=input;
-  return {legacy:{...legacy,medication_choice:"Yes"},drug:selectedDrug,size,source,care_selection};
+  return {legacy:{...legacy,medication_choice:"Yes",
+    state:typeof legacy.state === "string" ? normalizeGlp1ShippingState(legacy.state) ?? legacy.state : legacy.state,
+    shipping_state:typeof legacy.shipping_state === "string" ? normalizeGlp1ShippingState(legacy.shipping_state) ?? legacy.shipping_state : legacy.shipping_state,
+  },drug:selectedDrug,size,source,care_selection};
 },z.object({legacy:tirzepatidePhase1Schema,drug,size:z.string().max(20),source:z.literal("redesign"),
   care_selection:z.enum(["weight-only","weight-hormone","hormone","both"]).optional()}).strict()).transform(v =>
-  ({...v.legacy,drug:v.drug,size:v.size,source:v.source,medication_choice:v.drug,...v.care_selection?{care_selection:v.care_selection}:{}}));
+  ({...v.legacy,drug:v.drug,size:v.size,source:v.source,medication_choice:v.drug,...v.care_selection?{care_selection:v.care_selection}:{}}))
+  .superRefine((p,ctx) => {
+    // UTC calendar comparison, not elapsed milliseconds or a rounded 365-day year.
+    // The shared schema already rejects impossible/future dates; retain that check.
+    const [year,month,day]=p.date_of_birth.split("-").map(Number), today=new Date();
+    const age=today.getUTCFullYear()-year-((today.getUTCMonth()+1<month || (today.getUTCMonth()+1===month && today.getUTCDate()<day)) ? 1 : 0);
+    if(age<18) ctx.addIssue({code:"custom",path:["date_of_birth"],message:"You must be 18 or older to use MedMethod Direct."});
+    if(p.shipping_state!==p.state) ctx.addIssue({code:"custom",path:["shipping_state"],message:"Shipping state must match your treatment state."});
+  });
 const consentDocuments=z.array(z.enum(["glp1","general","telehealth","privacy","medication"])).length(5)
   .refine(ids=>new Set(ids).size===5,"All five consent documents must be signed.");
 export const redesignGlp1MedicalSchema=tirzepatideMedicalSchema.safeExtend({
@@ -47,8 +58,18 @@ export const redesignGlp1MedicalSchema=tirzepatideMedicalSchema.safeExtend({
 });
 const auth = z.object({clientCheckoutUUID:z.string().uuid(),paymentToken:z.string().regex(/^[A-Za-z0-9_-]{43}$/),paypalOrderId:z.string().regex(/^NV[A-F0-9]{32}$/)}).strict();
 const capture = auth.extend({netvalvePaymentToken:z.string().uuid().optional()}).strict();
+const createRequest = z.object({checkout_uuid:z.string().uuid(),phase1:z.unknown(),demo_mode:z.literal(false),
+  recovery_token:z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional()}).strict();
+const recoveryRequest = z.object({checkout_uuid:z.string().uuid(),recovery_token:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict();
+const recoveryHash = (token:string) => createHash("sha256").update(token,"utf8").digest("hex");
 type Snapshot = z.infer<typeof redesignGlp1Phase1Schema>;
-type Record = TirzepatideLpPaymentRecord<Snapshot> & {retryCheckoutUUID?:string;medical?:TirzepatideLpSnapshot;completedAt?:number};
+type Record = TirzepatideLpPaymentRecord<Snapshot> & {recoveryTokenHash?:string;retryCheckoutUUID?:string;medical?:TirzepatideLpSnapshot;completedAt?:number};
+export type RedesignGlp1RecoveryResult = {
+  status:"ready"|"paid"|"completed"|"pending"|"declined"|"unavailable"|"none";
+  phase1?:Snapshot;medical?:TirzepatideLpSnapshot;
+  auth?:z.infer<typeof auth>;receipt?:import("./tirzepatideLpPayment").TirzepatideLpReceipt;
+  order?:import("./tirzepatideLpPayment").TirzepatideLpCreateResult;
+};
 export type RedesignGlp1Dependencies = {
   store?:TirzepatideLpPaymentStore<TirzepatideLpPaymentRecord<Snapshot>>;
   fetch?:typeof globalThis.fetch;
@@ -62,6 +83,24 @@ function validateSnapshot(raw:unknown):Snapshot {
   const p = redesignGlp1Phase1Schema.parse(raw);
   redesignGlp1MedicationCents(p.drug,p.plan,p.size);
   return p;
+}
+/** Route boundary helper: never return Zod input, unknown property names, or dynamic messages. */
+export function redesignGlp1SafeFieldErrors(error:unknown):{field:string;message:string}[] {
+  if(!(error instanceof z.ZodError)) return [];
+  const fields=new Set(["first_name","last_name","email","phone","date_of_birth","state","biological_sex","primary_goal",
+    "pregnancy_breastfeeding","height_feet","height_inches","weight_lbs","goal_weight_lbs","medical_conditions",
+    "recent_upcoming_surgery","surgery_details","prior_glp1_use","medication_choice","plan","shipping_address_line1",
+    "shipping_address_line2","shipping_city","shipping_state","shipping_zip","drug","size","source","care_selection"]);
+  const seen=new Set<string>(),result:{field:string;message:string}[]=[];
+  for(const issue of error.issues) {
+    const field=issue.path.find(part=>typeof part==="string" && fields.has(part));
+    if(typeof field!=="string" || seen.has(field)) continue;
+    seen.add(field);
+    result.push({field,message:field==="date_of_birth" ? issue.code==="custom" && issue.message==="You must be 18 or older to use MedMethod Direct."
+      ? "You must be 18 or older to use MedMethod Direct." : "Enter a valid date of birth."
+      : field==="shipping_state" ? "Shipping state must match your treatment state." : "Check this answer before continuing."});
+  }
+  return result;
 }
 function shipping(input:{state:string;plan:"monthly"|"quarter";drug:string;size:string}, supplied?:ReturnType<typeof loadGlp1ShippingConfig>) {
   redesignGlp1MedicationCents(input.drug,input.plan,input.size);
@@ -79,9 +118,10 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
   const payment = createRedesignGlp1NetvalvePaymentService<Snapshot>({
     store,
     validate:async raw => {
-      const input=z.object({checkout_uuid:z.string().uuid(),phase1:z.unknown(),demo_mode:z.literal(false)}).strict().parse(raw);
+      const input=createRequest.parse(raw);
       const snapshot=validateSnapshot(input.phase1);
-      return {clientCheckoutUUID:input.checkout_uuid,plan:snapshot.plan,snapshot,is_test:true,demo_mode:false};
+      return {clientCheckoutUUID:input.checkout_uuid,plan:snapshot.plan,snapshot,is_test:true,demo_mode:false,
+        ...(input.recovery_token ? {recoveryTokenHash:recoveryHash(input.recovery_token)} : {})};
     },
     quoteShipping:async ctx => {
       const q=shipping({state:ctx.snapshot.shipping_state,plan:ctx.plan,drug:ctx.snapshot.drug,size:ctx.snapshot.size},deps.shippingConfig);
@@ -99,6 +139,29 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
           r.paypalOrderId!==value.paypalOrderId || r.snapshot.source!=="redesign") throw new Error("Saved redesign order unavailable.");
       return r;
     });
+  }
+  /** Authenticated reconciliation only; this helper never calls capture/Sale. */
+  async function savedStatus(value:z.infer<typeof auth>):Promise<RedesignGlp1RecoveryResult> {
+    let receipt:import("./tirzepatideLpPayment").TirzepatideLpReceipt|undefined,declined=false;
+    try { receipt=await payment.status(value); }
+    catch(e) {
+      if(e && typeof e==="object" && "code" in e && e.code==="declined") declined=true;
+      else throw e;
+    }
+    const r=await readAuthorized(value);
+    if(r.completedAt!==undefined && (!Number.isSafeInteger(r.completedAt) || r.completedAt<0 || !r.verifiedPayment || !redesignGlp1MedicalSchema.safeParse(r.medical).success))
+      throw new Error("Saved redesign order unavailable.");
+    if(!redesignGlp1Phase1Schema.safeParse(r.snapshot).success) throw new Error("Saved redesign order unavailable.");
+    // The shared receipt has only verified COMPLETED/unverified PENDING, not DECLINED.
+    // The top-level recovery status is authoritative for decline; never synthesize paid.
+    receipt ??= {provider:"netvalve",internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,
+      captureId:r.verifiedPayment?.captureId ?? null,amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),
+      mode:"sandbox",is_test:true,status:r.verifiedPayment ? "COMPLETED" : "PENDING"};
+    return {status:declined ? "declined" : r.verifiedPayment ? r.completedAt!==undefined ? "completed" : "paid"
+        : r.state==="ready" && r.captureAttempts===0 && r.firstCaptureAttemptAt===undefined ? "ready" : "pending",
+      phase1:r.snapshot,...(r.medical ? {medical:r.medical} : {}),auth:value,...(receipt ? {receipt} : {}),
+      order:{internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,paymentToken:r.paymentToken,
+        amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:"sandbox",is_test:true}};
   }
   return async (action:string,body:unknown):Promise<unknown> => {
     if (action === "quote") {
@@ -127,9 +190,31 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
         z.object({}).strict().parse(body);
         return initializeTirzepatideLpNetvalveFields({...deps.config?{config:deps.config}:{},...deps.fetch?{fetch:deps.fetch}:{}});
       case "create":
-      case "createOrder": return payment.create(body);
+      case "createOrder": {
+        // Surface scoped Zod issues BEFORE the service's intentionally opaque input boundary.
+        // Route owners must allowlist issue paths and use constant safe messages, never raw input.
+        const input=createRequest.parse(body);validateSnapshot(input.phase1);
+        return payment.create(body);
+      }
       case "capture": return payment.capture(capture.parse(body));
-      case "status": return payment.status(auth.parse(body));
+      case "status": return payment.status(auth.parse(body)); // Existing secure-field adapter receipt contract.
+      case "recover": {
+        const input=recoveryRequest.parse(body);
+        try {
+          const recovered=await store.withRecord(input.checkout_uuid.toLowerCase(),async locked => {
+            const r=await locked.read() as Record|null;
+            if(!r) return {status:"none" as const}; // Only a genuine successful missing read.
+            if(typeof r.recoveryTokenHash!=="string" || !/^[a-f0-9]{64}$/.test(r.recoveryTokenHash)
+              || !timingSafeEqual(Buffer.from(r.recoveryTokenHash,"hex"),Buffer.from(recoveryHash(input.recovery_token),"hex"))
+              || r.clientCheckoutUUID!==input.checkout_uuid.toLowerCase() || r.snapshot?.source!=="redesign") return {status:"unavailable" as const};
+            const parsed=auth.safeParse({clientCheckoutUUID:r.clientCheckoutUUID,paymentToken:r.paymentToken,paypalOrderId:r.paypalOrderId});
+            return parsed.success ? {auth:parsed.data} : {status:"unavailable" as const};
+          });
+          // Release the authorization lock before status acquires the same isolated record lock.
+          if("status" in recovered) return recovered;
+          return await savedStatus(recovered.auth);
+        } catch { return {status:"unavailable"}; } // Corrupt/auth/storage errors are NEVER missing.
+      }
       case "retryDeclined": {
         const input=auth.parse(body);
         let definitive=false;
@@ -190,6 +275,8 @@ export type RedesignGlp1StorageRecord = Pick<TirzepatideLpPaymentRecord, "client
   internalOrderUUID?: string;
   paymentToken?: string;
   paymentTokenHash?: string;
+  /** SHA-256 of the browser capability, retained only inside the encrypted record. No index/DDL. */
+  recoveryTokenHash?: string;
   resumeToken?: string;
   resumeTokenHash?: string;
   nextSweepAt?: number;
@@ -314,6 +401,7 @@ export function createRedesignGlp1Store<R extends RedesignGlp1StorageRecord = Ti
       || checkoutHash(record.clientCheckoutUUID) !== hash) throw new RedesignGlp1StoreError();
     if (record.internalOrderUUID !== undefined) normalizeUUID(record.internalOrderUUID);
     if (record.keragonFailed !== undefined && typeof record.keragonFailed !== "boolean") throw new RedesignGlp1StoreError();
+    if (record.recoveryTokenHash !== undefined) validHash(record.recoveryTokenHash);
     capabilityHash(record, "payment");
     capabilityHash(record, "resume");
     return record;

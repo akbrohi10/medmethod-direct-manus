@@ -449,6 +449,14 @@
         padding:13px 16px;font-weight:600;font-size:15px;margin-top:22px;line-height:1.5;
       }
       .fn-error[hidden]{display:none;}
+      .fn-inline-error{color:#8A2836;font-size:14px;line-height:1.5;margin:6px 0 0;}
+      [aria-invalid="true"].fn-input,[aria-invalid="true"].securecontainer{border-color:#8A2836;}
+      .fn-review-email,.fn-recovery{background:var(--mint);border:1px solid var(--stone);border-radius:12px;padding:12px 14px;margin:0 0 18px;overflow-wrap:anywhere;}
+      .fn-text-link{background:none;border:0;color:var(--dark-teal);text-decoration:underline;cursor:pointer;padding:2px 0;font:inherit;font-weight:700;}
+      .fn-email-suggestion{font-size:14px;margin-top:7px;overflow-wrap:anywhere;}
+      .fn-med-row .fn-field{margin:0;min-width:0;}
+      .fn-recovery[hidden],.fn-email-suggestion[hidden]{display:none;}
+      .fn-continue:disabled{cursor:not-allowed;opacity:.7;}
       .fn-footer{background:#FDFBF6;border-top:1px solid var(--stone);padding:16px 20px calc(16px + env(safe-area-inset-bottom));flex:none;}
       .fn-footer-inner{max-width:640px;margin:0 auto;}
       .fn-continue{width:100%;font-size:17.5px;}
@@ -1109,6 +1117,8 @@
       <div class="fn-body" id="fnBody" data-hj-suppress data-cs-mask>
         <div class="fn-card" data-hj-suppress data-cs-mask>
 
+          <div id="paymentRecovery" class="fn-recovery" role="status" hidden data-hj-suppress data-cs-mask><p id="paymentRecoveryMessage" data-hj-suppress data-cs-mask></p><button type="button" id="checkPaymentStatus" class="fn-text-link" data-hj-suppress data-cs-mask>Check payment status</button></div>
+
           <!-- ===== PHASE 1 · QUIZ ===== -->
 
           <section class="fn-screen" data-screen="q-goal" data-hj-suppress data-cs-mask>
@@ -1147,11 +1157,11 @@
             <div class="fn-row3" data-hj-suppress data-cs-mask>
               <div class="fn-field" data-hj-suppress data-cs-mask>
                 <label for="fFt" data-hj-suppress data-cs-mask>Height — feet</label>
-                <input class="fn-input" id="fFt" type="number" inputmode="numeric" min="3" max="8" placeholder="5"  data-hj-suppress  data-cs-mask />
+                <input class="fn-input" id="fFt" type="number" inputmode="numeric" min="3" max="8" step="1" placeholder="5"  data-hj-suppress  data-cs-mask />
               </div>
               <div class="fn-field" data-hj-suppress data-cs-mask>
                 <label for="fIn" data-hj-suppress data-cs-mask>Inches</label>
-                <input class="fn-input" id="fIn" type="number" inputmode="numeric" min="0" max="11" placeholder="6"  data-hj-suppress  data-cs-mask />
+                <input class="fn-input" id="fIn" type="number" inputmode="numeric" min="0" max="11" step="1" placeholder="6"  data-hj-suppress  data-cs-mask />
               </div>
               <div class="fn-field" data-hj-suppress data-cs-mask>
                 <label for="fWt" data-hj-suppress data-cs-mask>Weight (lbs)</label>
@@ -1278,6 +1288,7 @@
             <div class="fn-field" data-hj-suppress data-cs-mask>
               <label for="fEmail" data-hj-suppress data-cs-mask>Email address</label>
               <input class="fn-input" id="fEmail" type="email" autocomplete="email" placeholder="you@example.com"  data-hj-suppress  data-cs-mask />
+              <div id="emailSuggestion" class="fn-email-suggestion" role="status" hidden data-hj-suppress data-cs-mask><span id="emailSuggestionText" data-hj-suppress data-cs-mask></span> <button id="emailSuggestionFix" class="fn-text-link" type="button" data-hj-suppress data-cs-mask>Use this email</button></div>
             </div>
           </section>
 
@@ -1319,6 +1330,7 @@
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Your selected medication · Pre-approval review</h2>
             <p class="fn-sub" id="selectedMedicationReview" data-hj-suppress data-cs-mask></p>
             <p class="fn-sub" id="planPersonal" data-hj-suppress data-cs-mask>This is your selected option for review, not a prescription approval. A licensed provider decides whether treatment is appropriate after reviewing your complete medical history.</p>
+            <p class="fn-review-email" data-hj-suppress data-cs-mask>We'll send your portal invite and updates to: <strong id="planEmail" data-hj-suppress data-cs-mask></strong> <button type="button" class="fn-text-link" data-edit-email="v-plan" data-hj-suppress data-cs-mask>Edit</button></p>
             <div class="fn-field" id="draftSizeWrap" hidden data-hj-suppress data-cs-mask><label for="draftSize">Medication size</label><select id="draftSize" class="fn-input" data-hj-suppress data-cs-mask></select></div>
             <p class="fn-seclabel" data-hj-suppress data-cs-mask>Choose Your Plan</p>
             <div class="plan-card" style="box-shadow:0 10px 28px rgba(6,38,59,.12);" data-hj-suppress data-cs-mask>
@@ -1361,6 +1373,8 @@
           <section class="fn-screen" data-screen="v-checkout" hidden data-hj-suppress data-cs-mask>
             <h2 class="fn-q" tabindex="-1" data-hj-suppress data-cs-mask>Checkout</h2>
             <p class="fn-sub" data-hj-suppress data-cs-mask>Where should we ship your medication if your provider approves your file?</p>
+            <p class="fn-review-email" data-hj-suppress data-cs-mask>We'll send your portal invite and updates to: <strong id="checkoutEmail" data-hj-suppress data-cs-mask></strong> <button type="button" class="fn-text-link" data-edit-email="v-checkout" data-hj-suppress data-cs-mask>Edit</button></p>
+            <div id="checkoutEligibility" class="fn-field" hidden data-hj-suppress data-cs-mask><span data-hj-suppress data-cs-mask>Date of birth</span> <button type="button" id="checkoutDobEdit" class="fn-text-link" data-hj-suppress data-cs-mask>Edit date of birth</button></div>
             <p class="fn-seclabel" style="margin-top:0;" data-hj-suppress data-cs-mask>Shipping Address</p>
             <div class="fn-field" data-hj-suppress data-cs-mask>
               <label for="shipStreet" data-hj-suppress data-cs-mask>Street address</label>
@@ -1389,6 +1403,7 @@
               <div class="fn-field" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>Expiry (MM/YYYY)</label><div class="securecontainer" id="cardExp" aria-label="Secure card expiry" data-hj-suppress data-cs-mask></div></div>
               <div class="fn-field" data-hj-suppress data-cs-mask><label data-hj-suppress data-cs-mask>CVC</label><div class="securecontainer" id="cardCvc" aria-label="Secure card security code" data-hj-suppress data-cs-mask></div></div>
             </div>
+            <p class="fn-plan-note" data-hj-suppress data-cs-mask>HSA/FSA cards may be accepted. If yours is declined, try a regular debit or credit card.</p>
             <p id="demoCheckoutNote" class="demo-note" role="note" hidden></p>
             <p class="fn-seclabel" data-hj-suppress data-cs-mask>Order Summary</p>
             <div class="fn-summary" data-hj-suppress data-cs-mask>
@@ -1646,6 +1661,14 @@
         var demoRequested = !!(context && context.demoRequested);
         document.documentElement.removeAttribute("data-demo-requested");
         var demoEnabled = false, demoPending = true, demoFailed = false, demoInfo = null;
+        var recoveryPending = !demoRequested, recoveryBlocked = false, recoveryLineage = false, recoveryPromise = null;
+        var editReturn = null, validationAttempted = {}, inlineSequence = 0, lastPaymentError = "";
+        var PAYMENT_DECLINED = "Your card was declined. You were not charged. Please try another card or call us at (888) 362-7011.";
+        var PAYMENT_UNCONFIRMED = "Payment confirmation is unavailable. Please don't pay again. Check payment status or call us at (888) 362-7011.";
+        var PAYMENT_STORAGE = "Secure checkout recovery is unavailable in this browser. Please enable browser storage or call (888) 362-7011 before paying.";
+        var PAYMENT_PENDING = "Your payment is still being checked. Please don't pay again. Check payment status or call us at (888) 362-7011.";
+        var PAYMENT_QUOTE_CHANGED = "Your total changed. Please review the updated order summary and click Complete Order again.";
+        var EMAIL_INVALID = "That email doesn’t look complete — please check it and try again (for example, you@example.com).";
         var DEMO_UNAVAILABLE = "Demo unavailable — this draft review could not be verified. Checkout is disabled. No clinical information was sent.";
         var DEMO_SAMPLE_NOTE = "Demo data only — no clinical submission.";
         var demoInitializedFields = new WeakSet();
@@ -1664,7 +1687,7 @@
 
         function $(id) { return document.getElementById(id); }
         function val(id) { var el = $(id); return el ? el.value.trim() : ""; }
-        function num(id) { var v = parseFloat(val(id)); return isNaN(v) ? null : v; }
+        function num(id) { var text = val(id), v = Number(text); return text && Number.isFinite(v) ? v : null; }
         function escapeText(v) { return String(v || "").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 
         /* ---------------- Demo: server authorization, never a query-string bypass ---------------- */
@@ -1691,8 +1714,14 @@
             el.setAttribute("aria-disabled", disabled ? "true" : "false");
             if (disabled) el.setAttribute("tabindex", "-1"); else el.removeAttribute("tabindex");
           });
-          $("draftDrug").disabled = disabled || paymentBusy || orderVerified;
-          $("draftSize").disabled = disabled || paymentBusy || orderVerified;
+          $("draftDrug").disabled = disabled || paymentBusy || productLocked();
+          $("draftSize").disabled = disabled || paymentBusy || productLocked();
+          document.querySelectorAll('[data-fnplan],.fn-opts[data-field="med"] .fn-opt').forEach(function(el){el.disabled=disabled || paymentBusy || productLocked() || el.hidden;});
+          $("checkPaymentStatus").disabled = demoRequested || recoveryPending || paymentBusy;
+          backBtn.disabled=disabled || paymentBusy || recoveryPending || (recoveryLineage && idx<=flow.indexOf("v-checkout"));
+          if(recoveryLineage || orderVerified){
+            document.querySelectorAll('[data-screen^="q-"] input,[data-screen^="q-"] textarea,[data-screen^="q-"] select,[data-screen^="q-"] button,#shipStreet,#shipCity,#shipState,#shipZip,[data-edit-email],#checkoutDobEdit,.fn-state-opts button').forEach(function(el){el.disabled=true;});
+          }
           syncPaymentButton();
         }
         function syncDemoOptionButtons() {
@@ -1768,7 +1797,7 @@
           if (!context || !context.valid) {
             demoPending = false; syncDemoControls(); forceOpen(); showError(context ? context.error : "Medication context unavailable. Checkout is disabled."); return;
           }
-          if (!demoRequested) { demoPending = false; syncDemoControls(); openFunnel(); return; }
+          if (!demoRequested) { forceOpen(); await recoverPayment(true); return; }
           try {
             if (!api || typeof api.demoInfo !== "function") throw new Error("Demo unavailable");
             var info = await api.demoInfo();
@@ -1790,7 +1819,7 @@
         }
         function bmi() {
           var ft = num("fFt"), inch = num("fIn"), w = num("fWt");
-          if (ft === null || ft < 3 || ft > 8 || inch === null || inch < 0 || inch > 11 || w === null || w < 50 || w > 900) return null;
+          if (!Number.isInteger(ft) || ft < 3 || ft > 8 || !Number.isInteger(inch) || inch < 0 || inch > 11 || w === null || w < 50 || w > 900) return null;
           var h = ft * 12 + inch;
           return 703 * w / (h * h);
         }
@@ -1830,7 +1859,9 @@
         function money(v){ return "$" + Number(v || 0).toFixed(2); }
         function shortMoney(v){ return "$" + Number(v).toLocaleString("en-US",{minimumFractionDigits:Number(v)%1 ? 2 : 0,maximumFractionDigits:2}); }
         function syncPaymentButton(){
-          contBtn.disabled=!context || !context.valid || demoPending || demoFailed || paymentBusy || (flow[idx]==="v-checkout" && (!quote || !quote.served || !paymentReady || orderVerified));
+          var id=flow[idx];
+          contBtn.disabled=!context || !context.valid || demoPending || demoFailed || recoveryPending || paymentBusy || (id==="v-checkout" && (recoveryBlocked || !quote || !quote.served || !paymentReady || orderVerified));
+          contBtn.innerHTML=paymentBusy ? "Processing..." : (CONTINUE_TEXT[id] || "Continue") + (id === "v-confirm" ? "" : ' <span class="arr">&rarr;</span>');
         }
         function renderQuote(){
           var state=shippingState();
@@ -1848,12 +1879,13 @@
           });
           $("sumShippingLabel").textContent=quote && quote.served ? "Overnight shipping to " + quote.state + ":" : "Overnight shipping";
           $("sumFormula").hidden=!quote || !quote.served; $("sumFormula").textContent=quote && quote.served ? shortMoney(quote.medication_cents/100) + " + " + shortMoney(quote.shipping_fee) + " shipping = " + shortMoney(quote.total) + " today" : "";
-          $("quoteMessage").hidden=!quote || !!quote.served; $("quoteMessage").textContent=quote && quote.message || "";
-          $("residenceQuoteMessage").hidden=shippingChosen || !quote || !!quote.served; $("residenceQuoteMessage").textContent=quote && quote.message || "";
+          $("quoteMessage").hidden=!quote || !!quote.served; $("quoteMessage").textContent=quote && !quote.served ? "Shipping is unavailable in this state. Please review your state selection." : "";
+          $("residenceQuoteMessage").hidden=shippingChosen || !quote || !!quote.served; $("residenceQuoteMessage").textContent=quote && !quote.served ? "Treatment and shipping are unavailable in this state. Please review your state selection." : "";
+          if(flow[idx]==="v-checkout")refreshInline("v-checkout");
           syncPaymentButton();
         }
         function refreshQuote(){
-          if(!demoAccessAllowed() || orderVerified) return;
+          if(!demoAccessAllowed() || recoveryPending || recoveryBlocked || orderVerified) return;
           var state=shippingState(), seq=++quoteSequence; quotes={}; quote=null; renderQuote();
           if(!state) return;
           if(!api || typeof api.quote !== "function") return showError("Draft checkout transport is unavailable. No payment or clinical information was sent.");
@@ -1862,12 +1894,83 @@
             if(seq!==quoteSequence || !demoAccessAllowed()) return;
             var checked={}; results.forEach(function(result,i){checked[names[i]]=context.validateQuote(result,names[i],state);});
             quotes=checked; renderQuote();
-          }).catch(function(issue){if(seq===quoteSequence){quotes={};quote=null;renderQuote();showError(issue && issue.message || "Shipping could not be calculated. Checkout is disabled; please try again.");}});
+          }).catch(function(issue){if(seq===quoteSequence){quotes={};quote=null;renderQuote();showError("Shipping could not be calculated. Checkout is disabled; please try again.");}});
         }
         function phase1Phone(){var digits=S.phone.replace(/\D/g, "");if(digits.length===11&&digits.charAt(0)==="1")digits=digits.slice(1);return digits.length===10 ? "+1"+digits : S.phone;}
         function phase1(){ return {first_name:S.firstName,last_name:S.lastName,email:S.email,phone:phase1Phone(),date_of_birth:S.dob,state:S.state,biological_sex:S.sex,primary_goal:S.goal,pregnancy_breastfeeding:S.sex==="Male"?"":S.preg,height_feet:num("fFt"),height_inches:num("fIn"),weight_lbs:num("fWt"),goal_weight_lbs:num("fGoalWt"),medical_conditions:S.conditions,recent_upcoming_surgery:S.surgery,surgery_details:S.surgeryDetails||"",prior_glp1_use:S.glp1,medication_choice:S.med,drug:S.drug,plan:S.plan,size:S.size,source:"redesign",shipping_address_line1:val("shipStreet"),shipping_address_line2:"",shipping_city:val("shipCity"),shipping_state:val("shipState"),shipping_zip:val("shipZip")}; }
         function medical(){ var meds=[]; if(!$("medNone").checked) document.querySelectorAll(".fn-med-row").forEach(function(r){var n=r.querySelector(".med-name").value.trim(),d=r.querySelector(".med-dose").value.trim(); if(n) meds.push({name:n,dosage:d,directions:""});}); var details={}; document.querySelectorAll(".fn-detail-ta").forEach(function(t){if(t.value.trim()) details[t.getAttribute("data-detail")]=t.value.trim();}); return {current_medications:meds,medications_none:$("medNone").checked,allergies_text:$("allergyNone").checked?"":val("allergyText"),allergies_none:$("allergyNone").checked,gastroparesis:S.gastro,kidney_disease:S.kidney,diabetic_retinopathy:S.eye,prior_weight_loss_surgery:S.wlsurgery,weight_loss_surgery_type:val("wlWhich"),weight_loss_surgery_when:val("wlWhen"),pregnancy_plans:S.sex==="Male"?"":S.pregplan,contraception:val("contraText"),flagged_details:details,optional_notes:val("moreText"),consent_telehealth:$("consentTele").checked,consent_compounded:$("consentComp").checked,consent_terms_privacy:$("consentTerms").checked,signature_typed_name:val("sigName"),contact_information_agreement:$("pinkContactAgreement").checked,sms_opt_in:$("pinkSmsOptIn").checked,care_selection:S.care,hormone_conditions:S.care==="weight-hormone"?Array.prototype.map.call(document.querySelectorAll('input[name="draftHormoneCondition"]:checked'),function(el){return el.value;}):[],hrt_acknowledged:S.care==="weight-hormone"&&!$("draftHormoneAck").hidden?$("draftHormoneAcknowledgment").checked:false,consent_documents:$("pinkSigningAgreement").checked?["glp1","general","telehealth","privacy","medication"]:[],electronic_signature_agreement:$("pinkSigningAgreement").checked,ackGeneral:$("pinkSigningAgreement").checked,wConsent:$("pinkSigningAgreement").checked,generalConsentSigned:$("pinkSigningAgreement").checked,telehealthConsentSigned:$("pinkSigningAgreement").checked,privacyPracticesAcknowledged:$("pinkSigningAgreement").checked,medicationPolicyAcknowledged:$("pinkSigningAgreement").checked}; }
-        function setBusy(b){ paymentBusy=b; syncDemoControls(); }
+        function setBusy(b){ paymentBusy=!!b; syncDemoControls(); }
+        function productLocked(){return recoveryPending || recoveryBlocked || recoveryLineage || orderVerified;}
+        function renderRecovery(){
+          $("paymentRecovery").hidden=demoRequested || (!recoveryPending && !recoveryBlocked);
+          $("paymentRecoveryMessage").textContent=recoveryPending ? "Checking your saved payment status. Please wait before paying." : lastPaymentError || PAYMENT_UNCONFIRMED;
+          $("checkPaymentStatus").disabled=recoveryPending || paymentBusy || demoRequested;
+        }
+        function safePaymentMessage(message){
+          if(message===PAYMENT_STORAGE)return PAYMENT_STORAGE;
+          if(message===PAYMENT_QUOTE_CHANGED)return PAYMENT_QUOTE_CHANGED;
+          if(message===PAYMENT_DECLINED || message==="Your card was declined. Please check the details or try a different card.")return PAYMENT_DECLINED;
+          if(message===PAYMENT_UNCONFIRMED || message===PAYMENT_PENDING || message==="We could not confirm your payment yet. Do not pay again. Check payment status or call (888) 362-7011." || message==="Secure redesign payment is unavailable. Please contact the Care Team before trying another payment." || message==="We couldn't confirm your payment. Please contact the Care Team before trying again.")return PAYMENT_UNCONFIRMED;
+          if(message==="We couldn't process your card. Please try again.")return "Please check your card details and try again.";
+          if(message==="Secure card payment is unavailable. Please try again later.")return message;
+          if(demoEnabled && message==="MOCKED walkthrough requires the fixed dummy identity and a matching MOCKED quote. No payment occurred.")return message;
+          return "Secure card payment is unavailable. Please try again later.";
+        }
+        function paymentError(message){
+          if(orderVerified)return;
+          lastPaymentError=safePaymentMessage(message);
+          if(lastPaymentError===PAYMENT_UNCONFIRMED || lastPaymentError===PAYMENT_STORAGE){recoveryBlocked=true;renderRecovery();syncDemoControls();}
+          if(flow[idx]==="v-checkout"){clearTargetError($("cardNum"));renderValidation([{target:$("cardNum"),message:lastPaymentError}],true);}
+          else showError(lastPaymentError);
+        }
+        function restorePhase1(p){
+          if(!p || typeof p!=="object" || Array.isArray(p))throw new Error("Invalid saved review");
+          var selected={drug:p.drug || p.medication_choice,plan:p.plan,size:p.size};
+          context.setSelection(selected);
+          var actual=context.getSelection();
+          if(actual.drug!==selected.drug || actual.plan!==selected.plan || actual.size!==selected.size)throw new Error("Invalid saved selection");
+          var fields={fFirst:"first_name",fLast:"last_name",fEmail:"email",fPhone:"phone",fDob:"date_of_birth",fState:"state",fFt:"height_feet",fIn:"height_inches",fWt:"weight_lbs",fGoalWt:"goal_weight_lbs",fSurgDetails:"surgery_details",shipStreet:"shipping_address_line1",shipCity:"shipping_city",shipState:"shipping_state",shipZip:"shipping_zip"};
+          Object.keys(fields).forEach(function(id){var value=p[fields[id]];$(id).value=value===null || value===undefined ? "" : String(value);});
+          Object.assign(S,{goal:p.primary_goal || "",sex:p.biological_sex || "",preg:p.pregnancy_breastfeeding || "",conditions:Array.isArray(p.medical_conditions)?p.medical_conditions.slice():[],surgery:p.recent_upcoming_surgery || "",surgeryDetails:p.surgery_details || "",glp1:p.prior_glp1_use || "",state:p.state || "",firstName:p.first_name || "",lastName:p.last_name || "",email:p.email || "",phone:p.phone || "",dob:p.date_of_birth || ""});
+          document.querySelectorAll('input[name="cond"]').forEach(function(el){el.checked=el.id==="condNone" ? S.conditions.length===0 : S.conditions.indexOf(el.value)>-1;});
+          shippingChosen=!!val("shipState");$("surgDetailsWrap").hidden=S.surgery!=="Yes";
+          syncProductCopy();syncDemoOptionButtons();updateEmailReview();
+        }
+        function restoreMedical(m){
+          if(!m || typeof m!=="object" || Array.isArray(m))return;
+          Object.assign(S,{gastro:m.gastroparesis || "",kidney:m.kidney_disease || "",eye:m.diabetic_retinopathy || "",wlsurgery:m.prior_weight_loss_surgery || "",pregplan:m.pregnancy_plans || "",care:m.care_selection==="weight-hormone"?"weight-hormone":"weight-only"});
+          var fields={allergyText:"allergies_text",wlWhich:"weight_loss_surgery_type",wlWhen:"weight_loss_surgery_when",contraText:"contraception",moreText:"optional_notes",sigName:"signature_typed_name"};
+          Object.keys(fields).forEach(function(id){$(id).value=typeof m[fields[id]]==="string"?m[fields[id]]:"";});
+          var boxes={medNone:"medications_none",allergyNone:"allergies_none",consentTele:"consent_telehealth",consentComp:"consent_compounded",consentTerms:"consent_terms_privacy",pinkContactAgreement:"contact_information_agreement",pinkSmsOptIn:"sms_opt_in",pinkSigningAgreement:"electronic_signature_agreement"};
+          Object.keys(boxes).forEach(function(id){$(id).checked=m[boxes[id]]===true;});
+          medRows.replaceChildren();(Array.isArray(m.current_medications)?m.current_medications.slice(0,6):[]).forEach(function(med){addMedRow();var row=medRows.lastElementChild;row.querySelector(".med-name").value=med.name || "";row.querySelector(".med-dose").value=med.dosage || "";});if(!medRows.children.length)addMedRow();
+          medRows.classList.toggle("fn-disabled",$("medNone").checked);$("medAdd").classList.toggle("fn-disabled",$("medNone").checked);$("allergyText").classList.toggle("fn-disabled",$("allergyNone").checked);
+          $("draftCare").value=S.care;document.querySelectorAll('input[name="draftHormoneCondition"]').forEach(function(el){el.checked=S.care==="weight-hormone" && Array.isArray(m.hormone_conditions) && m.hormone_conditions.indexOf(el.value)>-1;});syncCare();$("draftHormoneAcknowledgment").checked=!$("draftHormoneAck").hidden && m.hrt_acknowledged===true;
+          $("wlWrap").hidden=S.wlsurgery!=="Yes";demoDetailValues=Object.assign({},m.flagged_details || {});buildDetails();syncDemoOptionButtons();
+        }
+        function recoverPayment(initial){
+          if(demoRequested)return Promise.resolve();
+          if(recoveryPromise)return recoveryPromise;
+          recoveryPending=true;renderRecovery();syncDemoControls();
+          recoveryPromise=Promise.resolve().then(function(){if(!api || typeof api.recover!=="function")throw new Error("Recovery unavailable");return api.recover();}).then(function(result){
+            if(!result || ["none","ready","paid","completed","pending","declined","unavailable"].indexOf(result.status)<0)throw new Error("Recovery unavailable");
+            if(result.status!=="none" && result.phase1)restorePhase1(result.phase1);
+            if(["ready","paid","completed","declined"].indexOf(result.status)>-1 && !result.phase1)throw new Error("Saved review unavailable");
+            recoveryBlocked=result.status==="pending" || result.status==="unavailable";
+            recoveryLineage=result.status==="ready" || result.status==="declined";
+            lastPaymentError=result.status==="pending"?PAYMENT_PENDING:result.status==="unavailable"?(result.message===PAYMENT_STORAGE?PAYMENT_STORAGE:PAYMENT_UNCONFIRMED):result.status==="declined"?PAYMENT_DECLINED:"";
+            recoveryPending=false;demoPending=false;paymentBusy=false;renderRecovery();syncDemoControls();
+            if(result.status==="paid" || result.status==="completed"){
+              paidScreen();restoreMedical(result.medical);
+              if(result.status==="completed"){completed=true;goTo(flow.indexOf("v-confirm"));}
+            }else if(result.phase1){goTo(flow.indexOf("v-checkout"));if(result.status==="declined")paymentError(PAYMENT_DECLINED);}
+            else if(initial)openFunnel();
+            else if(flow[idx]==="v-checkout"){renderSummary();initializePayment();}
+          }).catch(function(){
+            recoveryPending=false;demoPending=false;paymentBusy=false;recoveryBlocked=true;lastPaymentError=PAYMENT_UNCONFIRMED;renderRecovery();syncDemoControls();if(initial)forceOpen();
+          }).finally(function(){recoveryPromise=null;});
+          return recoveryPromise;
+        }
         function paidScreen(){
           if(!demoAccessAllowed()) return;
           if (!orderVerified) emitNeutral("payment_success");
@@ -1877,10 +1980,10 @@
           if(!phase2Added){ flow=flow.concat(P2,["v-confirm"]);phase2Added=true;buildDetails(); }
           goTo(flow.indexOf("p2-intro"));
         }
-        function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||orderVerified) return; if(!api||typeof api.init!=="function")return showError("Draft secure checkout is unavailable. No payment or clinical information was sent."); paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen,getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){try{quotes[S.plan]=context.validateQuote(updated,S.plan,shippingState());renderQuote();}catch(issue){quotes={};quote=null;renderQuote();showError(issue.message);}},onPaymentAttempt:function(status){
+        function initializePayment(){ if(!demoAccessAllowed()||recoveryPending||recoveryBlocked||paymentReady||paymentInitializing||orderVerified) return; if(!api||typeof api.init!=="function")return showError("Draft secure checkout is unavailable. No payment or clinical information was sent."); paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:paymentError,onVerified:paidScreen,getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){try{quotes[S.plan]=context.validateQuote(updated,S.plan,shippingState());renderQuote();}catch(issue){quotes={};quote=null;renderQuote();showError("The order total could not be verified. Please check payment status before paying again.");}},onPaymentAttempt:function(status){
           if(status==="started") emitNeutral("payment_started");
           else if(status==="failed") emitNeutral("payment_failed");
-        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r && r.status==="ready";if(!paymentReady && !demoRequested)showError(r && r.message || "Draft secure checkout is disabled pending catalog verification.");if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
+        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r && r.status==="ready";if(!paymentReady && !demoRequested)showError("Draft secure checkout is disabled pending catalog verification.");if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
 
         /* ---------------- Progress / chrome ---------------- */
         function segInfo(id) {
@@ -1939,7 +2042,7 @@
           contBtn.hidden = isPhase1 && phase1AutoChoice(id);
           contBtn.innerHTML = (CONTINUE_TEXT[id] || "Continue") + (id === "v-confirm" ? "" : ' <span class="arr">&rarr;</span>');
           noteEl.textContent = defaultNote(id);
-          hideError();
+          hideError();renderRecovery();
           bodyEl.scrollTop = 0;
           if (id === "q-state") {
             stateSearch.value = ""; renderStateChoices();
@@ -1952,7 +2055,8 @@
           if (id === "p2-intro") { fillCarryover(); if (netvalveSandboxReceipt()) { $("p2PaymentStatus").textContent = "Sandbox payment verified — no real charge"; $("p2PaymentStatus").parentElement.nextElementSibling.textContent = "Test medical file only — not sent for clinical review."; } }
           if (id === "p2-details") buildDetails();
           if (id === "p2-sign") $("sigDate").textContent = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-          if (id === "v-confirm") fillConfirm();
+          if (id === "v-confirm") { screens[id].setAttribute("data-review-completed",completed ? "true" : "false"); fillConfirm(); }
+          refreshInline(id);
           syncPaymentButton();
           if (!overlay.hidden && neutralEvents) neutralEvents.screen(id);
           var h = screens[id].querySelector(".fn-q");
@@ -1970,8 +2074,9 @@
         }
         function goBack() {
           if(!demoAccessAllowed()) return;
-          if(paymentBusy || (orderVerified && idx<=flow.indexOf("p2-intro"))) return;
+          if(paymentBusy || recoveryPending || (recoveryLineage && idx<=flow.indexOf("v-checkout")) || (orderVerified && idx<=flow.indexOf("p2-intro"))) return;
           if (phase1NavigationLocked()) return;
+          if(editReturn && flow[idx]===editReturn.field){var destination=editReturn.screen;editReturn=null;goTo(flow.indexOf(destination));return;}
           var fromPhase1 = QUIZ.indexOf(flow[idx]) > -1 || flow[idx] === "q-projection";
           cancelPhase1Transition();
           if (idx === 0) { emitNeutral("form_back"); closeFunnel(); return; }
@@ -1989,11 +2094,19 @@
 
         /* ---------------- Error ---------------- */
         function showError(msg) {
-          errEl.textContent = msg;
+          // Only local copy and explicitly allowlisted transport messages reach patients.
+          errEl.textContent = trustedLocalMessage(msg);
           errEl.hidden = false;
           errEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
         }
-        function hideError() { if(!context || !context.valid){errEl.textContent=context ? context.error : "Medication context unavailable. Checkout is disabled.";errEl.hidden=false;return;} if(demoFailed){errEl.textContent=DEMO_UNAVAILABLE;errEl.hidden=false;return;} errEl.hidden = true; errEl.textContent = ""; }
+        function hideError() { if(!context || !context.valid){errEl.textContent="Medication context unavailable. Checkout is disabled.";errEl.hidden=false;return;} if(demoFailed){errEl.textContent=DEMO_UNAVAILABLE;errEl.hidden=false;return;} errEl.hidden = true; errEl.textContent = ""; }
+        function trustedLocalMessage(message){
+          if(message===PAYMENT_QUOTE_CHANGED)return PAYMENT_QUOTE_CHANGED;
+          var messages=[DEMO_UNAVAILABLE,PAYMENT_STORAGE,PAYMENT_DECLINED,PAYMENT_UNCONFIRMED,PAYMENT_PENDING,"Medication context unavailable. Checkout is disabled.","Draft checkout transport is unavailable. No payment or clinical information was sent.","Shipping could not be calculated. Checkout is disabled; please try again.","Draft secure checkout is unavailable. No payment or clinical information was sent.","The order total could not be verified. Please check payment status before paying again.","Draft secure checkout is disabled pending catalog verification.","Secure card payment is unavailable. Please try again later.","Please check your card details and try again.","Please complete the draft checkout before finishing the review.","Draft completion is unavailable. No medical file or messages were sent.","Draft completion was not confirmed. No medical file or messages were sent.","Draft completion unavailable. No medical file or messages were sent.","Medication selection could not be verified. Checkout is disabled."];
+          if(messages.indexOf(message)>-1)return message;
+          if(demoEnabled && message==="MOCKED walkthrough requires the fixed dummy identity and a matching MOCKED quote. No payment occurred.")return message;
+          return "This step is unavailable right now. Please try again later or call us at (888) 362-7011.";
+        }
 
         /* ---------------- Collect + validate ---------------- */
         function collect(id) {
@@ -2014,94 +2127,130 @@
             case "q-dob": S.dob = val("fDob"); break;
           }
         }
-        function validate(id) {
-          switch (id) {
-            case "q-goal": return S.goal ? "" : "Please choose your primary goal to continue.";
-            case "q-sex": return S.sex ? "" : "Please select your biological sex to continue.";
-            case "q-preg": return S.preg ? "" : "Please answer Yes or No to continue.";
-            case "q-bmi": {
-              var ft = num("fFt"), inch = num("fIn"), w = num("fWt");
-              if (ft === null || ft < 3 || ft > 8) return "Please enter your height in feet (for example, 5).";
-              if (inch === null || inch < 0 || inch > 11) return "Please enter the inches part of your height (0 to 11).";
-              if (w === null || w < 50 || w > 900) return "Please enter your current weight in pounds.";
-              return "";
-            }
-            case "q-goalweight": {
-              var g = num("fGoalWt");
-              if (g === null || g < 50 || g > 900) return "Please enter your goal weight in pounds.";
-              return "";
-            }
-            case "q-conditions": {
-              var any = document.querySelectorAll('input[name="cond"]:checked').length;
-              return any ? "" : "Please select at least one option — or choose \u201CNone of these.\u201D";
-            }
-            case "q-surgery":
-              if (!S.surgery) return "Please answer Yes or No to continue.";
-              if (S.surgery === "Yes" && !val("fSurgDetails")) return "Please add a few details about the surgery or procedure — what it was and when.";
-              return "";
-            case "q-glp1": return S.glp1 ? "" : "Please choose the option that fits your GLP-1 history.";
-            case "q-state": return val("fState") ? "" : "Please select the state you live in.";
-            case "q-name":
-              if (!val("fFirst")) return "Please enter your first name.";
-              if (!val("fLast")) return "Please enter your last name.";
-              return "";
-            case "q-email":
-              return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val("fEmail")) ? "" : "That email doesn\u2019t look complete — please check it and try again (for example, you@example.com).";
-            case "q-phone": {
-              var d = val("fPhone").replace(/\D/g, "");
-              if (d.length === 11 && d.charAt(0) === "1") d = d.slice(1);
-              return d.length === 10 ? "" : "Please enter a 10-digit mobile number so your doctor can text you.";
-            }
-            case "q-dob": {
-              var v = val("fDob");
-              if (!v) return "Please enter your date of birth.";
-              var dt = new Date(v + "T00:00:00");
-              if (isNaN(dt.getTime()) || dt > new Date()) return "That date doesn\u2019t look right — please check your date of birth.";
-              return "";
-            }
-            case "q-medchoice": return context.ids.indexOf(S.med) > -1 ? "" : "Please select one of the five available medications.";
-            case "v-checkout": {
-              if (!val("shipStreet")) return "Please enter your street address.";
-              if (!val("shipCity")) return "Please enter your city.";
-              if (!val("shipState")) return "Please select your shipping state.";
-              if (!/^\d{5}$/.test(val("shipZip"))) return "Please enter a 5-digit ZIP code.";
-              if (!quote || !quote.served) return quote && quote.message || "Please select a served shipping state.";
-              if (!paymentReady) return "Secure card payment is still loading. Please wait a moment.";
-              return "";
-            }
-            case "p2-meds": {
-              if ($("medNone").checked) return "";
-              var ok = false;
-              document.querySelectorAll(".med-name").forEach(function (i) { if (i.value.trim()) ok = true; });
-              return ok ? "" : "Please add at least one medication with its name — or check \u201CI don\u2019t take any medications.\u201D";
-            }
-            case "p2-allergies":
-              return (val("allergyText") || $("allergyNone").checked) ? "" : "Please list your allergies — or check \u201CNo known allergies.\u201D";
-            case "p2-gastro": return S.gastro ? "" : "Please answer Yes or No to continue.";
-            case "p2-kidney": return S.kidney ? "" : "Please answer Yes or No to continue.";
-            case "p2-eye": return S.eye ? "" : "Please answer Yes or No to continue.";
-            case "p2-wlsurgery":
-              if (!S.wlsurgery) return "Please answer Yes or No to continue.";
-              if (S.wlsurgery === "Yes" && (!val("wlWhich") || !val("wlWhen"))) return "Please tell us which surgery you had and when.";
-              return "";
-            case "p2-pregplan": return S.pregplan ? "" : "Please answer Yes or No to continue.";
-            case "p2-details": {
-              var bad = false;
-              document.querySelectorAll(".fn-detail-ta").forEach(function (t) { if (!t.value.trim()) bad = true; });
-              return bad ? "Please add a sentence or two in each box — these details go straight to your doctor." : "";
-            }
-            case "p2-consents":
-              if(careConsentError())return careConsentError();
-              return ($("consentTele").checked && $("consentComp").checked && $("consentTerms").checked)
-                ? "" : "Please read and check all three copied consent boxes to finish this draft review.";
-            case "p2-sign": {
-              var consentError=validate("p2-consents");if(consentError)return consentError;
-              var parts = val("sigName").split(/\s+/).filter(Boolean);
-              return parts.length >= 2 ? "" : "Please type your first and last name — both are needed for your electronic signature.";
-            }
-          }
-          return "";
+        function dobError(value){
+          if(!value)return "Please enter your date of birth.";
+          var match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+          if(!match)return "That date doesn’t look right — please check your date of birth.";
+          var year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+          var dt=new Date(0);dt.setUTCFullYear(year,month-1,day);dt.setUTCHours(0,0,0,0);
+          var today=new Date();today.setUTCHours(0,0,0,0);
+          if(year<1 || dt.getUTCFullYear()!==year || dt.getUTCMonth()!==month-1 || dt.getUTCDate()!==day || dt>today)return "That date doesn’t look right — please check your date of birth.";
+          var age=today.getUTCFullYear()-year;if(today.getUTCMonth()<month-1 || (today.getUTCMonth()===month-1 && today.getUTCDate()<day))age--;
+          return age<18 ? "You must be 18 or older to use MedMethod Direct." : "";
         }
+        function emailValid(value){return typeof window.MmdRedesignGlp1EmailValid==="function" && window.MmdRedesignGlp1EmailValid(value)===true;}
+        function validationIssues(id){
+          var issues=[],screen=screens[id];
+          function bad(target,message,edit){if(typeof target==="string")target=$(target);if(target)issues.push({target:target,message:message,edit:edit});}
+          function choice(field,message){if(!S[field])bad(screen.querySelector('[data-field="'+field+'"]'),message || "Please answer Yes or No to continue.");}
+          function required(id,message){if(!val(id))bad(id,message);}
+          function consents(){
+            if(S.care==="weight-hormone" && !document.querySelectorAll('input[name="draftHormoneCondition"]:checked').length)bad($("draftHormoneHistory").querySelector(".fn-checks"),"Please select at least one hormone medical-history option, or None.");
+            if(!$("draftHormoneAck").hidden && !$("draftHormoneAcknowledgment").checked)bad("draftHormoneAcknowledgment","Please read and acknowledge the displayed breast-cancer information.");
+            [["pinkContactAgreement","Please confirm your information and the contact agreement."],["pinkSigningAgreement","Please read all five copied documents and agree to the electronic signature acknowledgment."],["consentTele","Please read and accept the telehealth consent."],["consentComp","Please read and accept the compounded medication acknowledgment."],["consentTerms","Please read and accept the Terms and Privacy agreement."]].forEach(function(item){if(!$(item[0]).checked)bad(item[0],item[1]);});
+          }
+          switch(id){
+            case "q-goal":choice("goal","Please choose your primary goal to continue.");break;
+            case "q-sex":choice("sex","Please select your biological sex to continue.");break;
+            case "q-preg":choice("preg");break;
+            case "q-bmi":
+              var ft=num("fFt"),inch=num("fIn"),weight=num("fWt");
+              if(!Number.isInteger(ft) || ft<3 || ft>8)bad("fFt","Please enter a height between 3 and 8 feet.");
+              if(!Number.isInteger(inch) || inch<0 || inch>11)bad("fIn","Please enter the inches part of your height as a whole number (0 to 11).");
+              if(weight===null || weight<50 || weight>900)bad("fWt","Please enter a weight between 50 and 900 lbs.");break;
+            case "q-goalweight":var goal=num("fGoalWt");if(goal===null || goal<50 || goal>900)bad("fGoalWt","Please enter a weight between 50 and 900 lbs.");break;
+            case "q-conditions":if(!document.querySelectorAll('input[name="cond"]:checked').length)bad("condList","Please select at least one option — or choose “None of these.”");break;
+            case "q-surgery":choice("surgery");if(S.surgery==="Yes")required("fSurgDetails","Please add a few details about the surgery or procedure — what it was and when.");break;
+            case "q-glp1":choice("glp1","Please choose the option that fits your GLP-1 history.");break;
+            case "q-state":if(!val("fState"))bad(stateChoices,"Please select the state you live in.");break;
+            case "q-name":required("fFirst","Please enter your first name.");required("fLast","Please enter your last name.");break;
+            case "q-email":if(!emailValid(val("fEmail")))bad("fEmail",EMAIL_INVALID);break;
+            case "q-phone":var digits=val("fPhone").replace(/\D/g,"");if(digits.length===11 && digits.charAt(0)==="1")digits=digits.slice(1);if(digits.length!==10)bad("fPhone","Please enter a 10-digit mobile number so your doctor can text you.");break;
+            case "q-dob":var birth=dobError(val("fDob"));if(birth)bad("fDob",birth);break;
+            case "q-medchoice":if(context.ids.indexOf(S.med)<0)bad(screen.querySelector('[data-field="med"]'),"Please select one of the five available medications.");break;
+            case "v-plan":if(!PLANS[S.plan])bad(screen.querySelector('[role="radiogroup"]'),"Please choose an available plan.");break;
+            case "v-checkout":
+              required("shipStreet","Please enter your street address.");required("shipCity","Please enter your city.");
+              if(!val("shipState"))bad("shipState","Please select your shipping state.");
+              else if(!S.state || val("shipState")!==S.state)bad("shipState","Your shipping address must be in " + (S.state || "the state where you'll be treated") + ", where you'll be treated. If you've moved, go back and update your state.","q-state");
+              if(!/^\d{5}$/.test(val("shipZip")))bad("shipZip","Please enter a 5-digit ZIP code.");
+              var eligibility=dobError(val("fDob"));if(eligibility)bad("checkoutEligibility",eligibility,"q-dob");
+              // Preserve blank-intake DOB focus; any recorded malformed email is actionable here.
+              if((S.email || !eligibility) && !emailValid(S.email))bad($("checkoutEmail").closest(".fn-review-email"),EMAIL_INVALID,"q-email");
+              if(recoveryPending || recoveryBlocked)bad("cardNum",lastPaymentError || PAYMENT_UNCONFIRMED);
+              else if(!quote || !quote.served)bad("shipState","Please select a served shipping state.");
+              if(!paymentReady && !recoveryBlocked && !recoveryPending)bad("cardNum","Secure card payment is still loading. Please wait a moment.");break;
+            case "p2-meds":
+              if(!$("medNone").checked){
+                var rows=Array.prototype.slice.call(document.querySelectorAll(".fn-med-row")),any=rows.some(function(row){return row.querySelector(".med-name").value.trim();});
+                rows.forEach(function(row){var name=row.querySelector(".med-name"),dose=row.querySelector(".med-dose");if(!name.value.trim() && (dose.value.trim() || !any))bad(name,dose.value.trim()?"Please enter the medication name for this dosage.":"Please add a medication name — or check “I don’t take any medications.”");});
+              }break;
+            case "p2-allergies":if(!$("allergyNone").checked)required("allergyText","Please list your allergies — or check “No known allergies.”");break;
+            case "p2-gastro":choice("gastro");break;
+            case "p2-kidney":choice("kidney");break;
+            case "p2-eye":choice("eye");break;
+            case "p2-wlsurgery":choice("wlsurgery");if(S.wlsurgery==="Yes"){required("wlWhich","Please tell us which weight-loss surgery you had.");required("wlWhen","Please tell us when you had the weight-loss surgery.");}break;
+            case "p2-pregplan":choice("pregplan");break;
+            case "p2-details":document.querySelectorAll(".fn-detail-ta").forEach(function(el){if(!el.value.trim())bad(el,"Please add a sentence or two — these details go straight to your doctor.");});break;
+            case "p2-consents":consents();break;
+            case "p2-sign":consents();if(val("sigName").split(/\s+/).filter(Boolean).length<2)bad("sigName","Please type your first and last name — both are needed for your electronic signature.");break;
+          }
+          var limits={"q-name":[["fFirst",100,"first name"],["fLast",100,"last name"]],"q-email":[["fEmail",254,"email address"]],"q-surgery":[["fSurgDetails",3000,"surgery details"]],"v-checkout":[["shipStreet",300,"street address"],["shipCity",100,"city"]],"p2-allergies":$("allergyNone").checked?[]:[["allergyText",3000,"allergy details"]],"p2-wlsurgery":[["wlWhich",500,"surgery type"],["wlWhen",500,"surgery date"]],"p2-pregplan":[["contraText",1000,"contraception details"]],"p2-more":[["moreText",5000,"additional notes"]],"p2-sign":[["sigName",100,"signature"]]};
+          (limits[id] || []).forEach(function(item){if(val(item[0]).length>item[1])bad(item[0],"Please keep your " + item[2] + " to " + item[1] + " characters or fewer.");});
+          if(id==="p2-meds" && !$("medNone").checked)document.querySelectorAll(".fn-med-row input").forEach(function(el){if(el.value.trim().length>300)bad(el,"Please keep each medication name or dosage to 300 characters or fewer.");});
+          if(id==="p2-details")document.querySelectorAll(".fn-detail-ta").forEach(function(el){if(el.value.trim().length>3000)bad(el,"Please keep each detail to 3000 characters or fewer.");});
+          // Keep one directly-associated message per invalid field; retain every invalid field.
+          return issues.filter(function(issue,index){return !issues.slice(0,index).some(function(other){return other.target===issue.target;});}).sort(function(a,b){return a.target.compareDocumentPosition(b.target)&Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;});
+        }
+        function clearTargetError(target){
+          var described=(target.getAttribute("aria-describedby") || "").split(/\s+/);
+          described.forEach(function(id){var error=$(id);if(error && error.classList.contains("fn-inline-error"))error.remove();});
+          var keep=described.filter(function(id){return id && $(id);});if(keep.length)target.setAttribute("aria-describedby",keep.join(" "));else target.removeAttribute("aria-describedby");target.removeAttribute("aria-invalid");
+        }
+        function clearInline(screen){
+          if(!screen)return;
+          screen.querySelectorAll(".fn-inline-error").forEach(function(error){
+            screen.querySelectorAll('[aria-describedby]').forEach(function(el){var ids=el.getAttribute("aria-describedby").split(/\s+/).filter(function(id){return id!==error.id;});if(ids.length)el.setAttribute("aria-describedby",ids.join(" "));else el.removeAttribute("aria-describedby");});error.remove();
+          });
+          screen.querySelectorAll('[aria-invalid="true"]').forEach(function(el){el.removeAttribute("aria-invalid");});
+          if(screen===screens["v-checkout"])$("checkoutEligibility").hidden=true;
+        }
+        function renderValidation(issues,focus){
+          issues.forEach(function(issue){
+            var target=issue.target,screen=target.closest(".fn-screen");
+            if(target.id==="checkoutEligibility")target.hidden=false;
+            var node=document.createElement("p");node.className="fn-inline-error";node.id="fnInlineError"+(++inlineSequence);node.setAttribute("role","alert");node.setAttribute("data-hj-suppress","");node.setAttribute("data-cs-mask","");node.textContent=issue.message;
+            if(issue.edit){var button=document.createElement("button");button.type="button";button.className="fn-text-link";button.textContent=issue.edit==="q-state"?"Update your treatment state":issue.edit==="q-email"?"Edit email":"Edit date of birth";button.setAttribute("data-hj-suppress","");button.setAttribute("data-cs-mask","");button.addEventListener("click",function(){startEdit(issue.edit,"v-checkout");});node.appendChild(document.createTextNode(" "));node.appendChild(button);}
+            var anchor=target.matches('input[type="checkbox"]')?target.closest("label"):target;
+            // The exact state warning must not wrap into a narrow mobile select column.
+            if(target.id==="shipState"){anchor=target.closest(".fn-row3") || target;node.setAttribute("data-validation-for","shipState");}
+            anchor.insertAdjacentElement("afterend",node);
+            var controls=target.matches("input,select,textarea,button")?[target]:[target].concat(Array.prototype.slice.call(target.querySelectorAll("input,select,textarea,button")));
+            controls.forEach(function(el){el.setAttribute("aria-invalid","true");var described=el.getAttribute("aria-describedby");el.setAttribute("aria-describedby",(described?described+" ":"")+node.id);});
+          });
+          if(focus && issues.length){
+            var target=issues[0].target,firstScreen=target.closest(".fn-screen"),id=firstScreen && firstScreen.getAttribute("data-screen");
+            if(id && flow[idx]!==id)goTo(flow.indexOf(id));
+            var first=target.matches("input,select,textarea,button")?target:target.querySelector("input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])");
+            if(!first){first=target;first.setAttribute("tabindex","-1");}first.focus({preventScroll:true});target.scrollIntoView({block:"nearest",behavior:"smooth"});
+          }
+        }
+        function validate(id){
+          validationAttempted[id]=true;clearInline(screens[id]);if(id==="p2-sign")clearInline(screens["p2-consents"]);
+          var issues=validationIssues(id);renderValidation(issues,false);return issues.length?issues[0].message:"";
+        }
+        function refreshInline(id){
+          if(!validationAttempted[id])return;
+          clearInline(screens[id]);if(id==="p2-sign")clearInline(screens["p2-consents"]);renderValidation(validationIssues(id),false);
+        }
+        function startEdit(field,screen){if(paymentBusy || recoveryPending || recoveryLineage || orderVerified)return;editReturn={field:field,screen:screen};cancelPhase1Transition();goTo(flow.indexOf(field));var input=field==="q-email"?$("fEmail"):field==="q-state"?stateSearch:$("fDob");input.focus({preventScroll:true});}
+        function updateEmailSuggestion(){
+          var email=val("fEmail"),parts=email.split("@"),domains={"gmial.com":"gmail.com","gmal.com":"gmail.com","gamil.com":"gmail.com","gmai.com":"gmail.com","gmail.co":"gmail.com","gmail.con":"gmail.com","gmial":"gmail.com","gmal":"gmail.com","yaho.com":"yahoo.com","yahoo.co":"yahoo.com","yaho":"yahoo.com","hotmial.com":"hotmail.com","hotmal.com":"hotmail.com","hotmail.co":"hotmail.com","hotmial":"hotmail.com","outlok.com":"outlook.com","outook.com":"outlook.com","outlook.co":"outlook.com","outlok":"outlook.com","icloud.co":"icloud.com","icloud.con":"icloud.com"};
+          var corrected=parts.length===2 && parts[0] && !/\s/.test(email) && domains[parts[1].toLowerCase()];
+          $("emailSuggestion").hidden=!corrected;$("emailSuggestionText").textContent=corrected?"Did you mean " + parts[0] + "@" + corrected + "?":"";
+          $("emailSuggestionFix").setAttribute("data-suggested-email",corrected?parts[0]+"@"+corrected:"");
+        }
+        function updateEmailReview(){$("planEmail").textContent=S.email;$("checkoutEmail").textContent=S.email;}
 
         /* ---------------- Renderers ---------------- */
         function renderProj() {
@@ -2113,6 +2262,7 @@
           $("projChart").innerHTML = chartHTML(cur, goal);
         }
         function renderPlan() {
+          updateEmailReview();
           var cur = num("fWt"), goal = num("fGoalWt");
           $("selectedMedicationReview").textContent = context.describe();
           if (S.firstName) {
@@ -2125,6 +2275,7 @@
           refreshQuote();
         }
         function renderSummary() {
+          updateEmailReview();
           var p = PLANS[S.plan];
           $("sumPlanName").textContent = p ? "Medication · " + p.name : "Medication unavailable";
           $("sumPlanPrice").textContent = p ? money(p.price) : "Price unavailable";
@@ -2221,7 +2372,7 @@
           group.querySelectorAll(".fn-opt").forEach(function (btn) {
             btn.addEventListener("click", function () {
               var isPhase1 = QUIZ.indexOf(flow[idx]) > -1;
-              if (!demoAccessAllowed() || paymentBusy || (isPhase1 && phase1TransitionRunning())) return;
+              if (!demoAccessAllowed() || paymentBusy || (field === "med" && productLocked()) || (isPhase1 && phase1TransitionRunning())) return;
               group.querySelectorAll(".fn-opt").forEach(function (b) { b.classList.remove("selected"); if (isPhase1) b.setAttribute("aria-pressed", "false"); });
               btn.classList.add("selected");
               if (isPhase1) btn.setAttribute("aria-pressed", "true");
@@ -2238,6 +2389,7 @@
                 syncDemoOptionButtons(); fillDemoDetails();
                 if (phase2Added && (field === "surgery" || field === "glp1")) buildDetails();
               }
+              refreshInline(flow[idx]);
               if (isPhase1) contBtn.hidden = phase1AutoChoice(flow[idx]);
               if (AUTO[field] || (field === "surgery" && S.surgery === "No")) {
                 schedulePhase1Advance();
@@ -2326,10 +2478,10 @@
             p.setAttribute("aria-checked", on ? "true" : "false");
           });
         }
-        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy||orderVerified||p.hidden)return; switchProduct({plan:p.getAttribute("data-fnplan")}); }); });
+        fnPlans.forEach(function (p) { p.addEventListener("click", function () { if(!demoAccessAllowed()||paymentBusy||productLocked()||p.hidden)return; switchProduct({plan:p.getAttribute("data-fnplan")}); }); });
         $("fState").addEventListener("change", function () {
           if (!demoAccessAllowed() || paymentBusy || phase1TransitionRunning()) { this.value = S.state; return; }
-          S.state = val("fState"); refreshQuote();
+          S.state = val("fState"); refreshInline("q-state"); refreshQuote();
           if (flow[idx] === "q-state" && S.state) schedulePhase1Advance();
         });
         $("shipState").addEventListener("change", function(){shippingChosen=true;refreshQuote();});
@@ -2341,12 +2493,13 @@
           var row = document.createElement("div");
           row.className = "fn-med-row";
           row.setAttribute("data-hj-suppress", ""); row.setAttribute("data-cs-mask", "");
-          row.innerHTML = '<input class="fn-input med-name" type="text" placeholder="Medication name" data-hj-suppress data-cs-mask />' +
-            '<input class="fn-input med-dose" type="text" placeholder="Dosage" data-hj-suppress data-cs-mask />' +
+          row.innerHTML = '<div class="fn-field" data-hj-suppress data-cs-mask><input class="fn-input med-name" type="text" aria-label="Medication name" placeholder="Medication name" data-hj-suppress data-cs-mask /></div>' +
+            '<div class="fn-field" data-hj-suppress data-cs-mask><input class="fn-input med-dose" type="text" aria-label="Medication dosage (optional)" placeholder="Dosage" data-hj-suppress data-cs-mask /></div>' +
             '<button class="fn-med-remove" type="button" aria-label="Remove this medication">&times;</button>';
           row.querySelector(".fn-med-remove").addEventListener("click", function () {
             if (medRows.querySelectorAll(".fn-med-row").length > 1) row.remove();
             else row.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+            refreshInline("p2-meds");
           });
           medRows.appendChild(row);
         }
@@ -2370,16 +2523,27 @@
           var id = flow[idx];
           collect(id);
           var msg = validate(id);
-          if (msg) { emitNeutral("form_validation_error"); showError(msg); return; }
+          if (msg) { emitNeutral("form_validation_error");
+            var issues=validationIssues(id),target=issues[0].target,screen=target.closest(".fn-screen");
+            if(screen && screen.hidden)goTo(flow.indexOf(screen.getAttribute("data-screen")));
+            var first=target.matches("input,select,textarea,button")?target:target.querySelector("input:not([disabled]),button:not([disabled]),select:not([disabled]),textarea:not([disabled])");
+            if(!first){first=target;first.setAttribute("tabindex","-1");}first.focus({preventScroll:true});target.scrollIntoView({block:"nearest",behavior:"smooth"});return;
+          }
           hideError();
+          if(editReturn && id===editReturn.field){var destination=editReturn.screen;editReturn=null;updateEmailReview();goTo(flow.indexOf(destination));return;}
           if (id === "v-confirm") { closeFunnel(); return; }
           if (id === "v-checkout") {
             setBusy(true);
-            api.submit(phase1()).then(function(result){
+            lastPaymentError="";clearInline(screens["v-checkout"]);
+            Promise.resolve().then(function(){if(!api || typeof api.submit!=="function")throw new Error("Payment unavailable");return api.submit(phase1());}).then(function(result){
+              if(result && result.status==="verified" && !orderVerified)paidScreen();
+              else if(!orderVerified){
+                if(result && result.status==="declined")paymentError(PAYMENT_DECLINED);
+                else if(result && (result.status==="uncertain" || result.status==="pending" || result.status==="unavailable" || result.reason==="uncertain"))paymentError(PAYMENT_UNCONFIRMED);
+                else paymentError(lastPaymentError || result && result.message);
+              }
               setBusy(false);
-              if(result && result.status==="verified" && !orderVerified) paidScreen();
-              else if(!orderVerified) showError(result && result.message || "Payment was not verified. Please check your payment details or try again. No clinical information was sent.");
-            }).catch(function(issue){setBusy(false);showError(issue && issue.message || "Payment was not verified. Please review the checkout error; no clinical information was sent.");});
+            }).catch(function(){setBusy(false);if(!orderVerified)paymentError(PAYMENT_UNCONFIRMED);});
             return;
           }
           if (id === "p2-sign") {
@@ -2390,7 +2554,7 @@
             setBusy(true); api.complete(medical()).then(function(result){setBusy(false);if(!demoAccessAllowed())return;
               if(!result || result.status!=="completed") return showError("Draft completion was not confirmed. No medical file or messages were sent.");
               completed=true;goTo(idx+1);
-            }).catch(function(issue){setBusy(false);showError(issue && issue.message || "Draft completion unavailable. No medical file or messages were sent.");}); return;
+            }).catch(function(issue){setBusy(false);showError("Draft completion unavailable. No medical file or messages were sent.");}); return;
           }
           goTo(idx + 1);
           // Input / multi-select navigation also needs a lock when motion is reduced or the next screen is the plan.
@@ -2484,7 +2648,7 @@
           $("selectedMedicationReview").textContent=context.describe();
           fnPlans.forEach(function(card){
             var plan=card.getAttribute("data-fnplan"), configured=PLANS[plan];
-            card.hidden=!configured;card.disabled=!configured || paymentBusy || orderVerified;
+            card.hidden=!configured;card.disabled=!configured || paymentBusy || productLocked();
             if(configured){
               card.querySelector(".plan-title").textContent=item.name;
               card.querySelector(".plan-eyebrow").textContent=item.variants.find(function(v){return v.plan===plan&&v.size===S.size;}).label;
@@ -2502,7 +2666,7 @@
           if(api && typeof api.setSelection==="function") api.setSelection({drug:S.drug,plan:S.plan,size:S.size});
         }
         function switchProduct(next){
-          if(!demoAccessAllowed() || paymentBusy || orderVerified) return false;
+          if(!demoAccessAllowed() || paymentBusy || orderVerified || (typeof recoveryPending !== "undefined" && (recoveryPending || recoveryBlocked || recoveryLineage))) return false;
           var before=S.drug;
           try{
             context.setSelection(next);cancelPhase1Transition();++quoteSequence;quotes={};quote=null;
@@ -2519,7 +2683,7 @@
             if(flow[idx]==="v-plan")renderPlan();
             if(flow[idx]==="v-checkout")renderSummary();
             return true;
-          }catch(issue){showError(issue && issue.message || "Medication selection could not be verified. Checkout is disabled.");return false;}
+          }catch(issue){showError("Medication selection could not be verified. Checkout is disabled.");return false;}
         }
         $("draftDrug").addEventListener("change",function(){if(!switchProduct({drug:this.value}))this.value=S.drug;});
         $("draftSize").addEventListener("change",function(){if(!switchProduct({size:this.value}))this.value=S.size;});
@@ -2538,6 +2702,14 @@
         ["fFt","fIn","fWt"].forEach(function(id){$(id).addEventListener("input",function(){if(flow[idx]==="q-bmi")renderDraftGraphics("q-bmi");});});
         // Original masked DOM remains intact; add a deterministic display mask for phone entry.
         $("fPhone").addEventListener("input",function(){var digits=this.value.replace(/\D/g,"");if(digits.length===11&&digits[0]==="1")digits=digits.slice(1);digits=digits.slice(0,10);this.value=digits.length>6 ? "("+digits.slice(0,3)+") "+digits.slice(3,6)+"-"+digits.slice(6) : digits.length>3 ? "("+digits.slice(0,3)+") "+digits.slice(3) : digits;});
+        $("fEmail").addEventListener("input",updateEmailSuggestion);
+        $("fEmail").addEventListener("blur",updateEmailSuggestion);
+        $("emailSuggestionFix").addEventListener("click",function(){var suggestion=this.getAttribute("data-suggested-email");if(!suggestion || paymentBusy)return;$("fEmail").value=suggestion;$("fEmail").dispatchEvent(new Event("input",{bubbles:true}));$("fEmail").focus();});
+        document.querySelectorAll("[data-edit-email]").forEach(function(el){el.addEventListener("click",function(){startEdit("q-email",el.getAttribute("data-edit-email"));updateEmailSuggestion();});});
+        $("checkoutDobEdit").addEventListener("click",function(){startEdit("q-dob","v-checkout");});
+        $("checkPaymentStatus").addEventListener("click",function(){if(!paymentBusy && !recoveryPending)recoverPayment(false);});
+        overlay.addEventListener("input",function(e){var screen=e.target.closest(".fn-screen");if(screen)refreshInline(screen.getAttribute("data-screen"));});
+        overlay.addEventListener("change",function(e){var screen=e.target.closest(".fn-screen");if(screen)refreshInline(screen.getAttribute("data-screen"));});
         if(demoRequested){
           // No hook is exposed on ordinary visits, and this flag alone never verifies payment.
           function reviewAllowed(){if(!demoEnabled || !demoAccessAllowed() || !demoInfo || demoInfo.checkout!=="simulated")throw new Error("Verified mock review is unavailable.");}

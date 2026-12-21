@@ -8,6 +8,55 @@
   var demo = !!(context && context.valid && context.demoRequested === true);
   var initialized, callbacks, normal, fakeReceipt = null, mockBusy = false, mockComplete = false;
   var submittedSnapshot = null;
+  var POINTER_KEY = "mmd:redesign:glp1:checkout:v1";
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  var CAPABILITY = /^[A-Za-z0-9_-]{43}$/;
+  var DECLINED = "Your card was declined. You were not charged. Please try another card or call us at (888) 362-7011.";
+  var UNCERTAIN = "We could not confirm your payment yet. Do not pay again. Check payment status or call (888) 362-7011.";
+  var STORAGE_ERROR = "Secure checkout recovery is unavailable in this browser. Please enable browser storage or call (888) 362-7011 before paying.";
+  var recoveryPromise = null, recoveredPaid = false;
+  function readPointer() {
+    var raw;
+    try { raw = window.localStorage.getItem(POINTER_KEY); } catch (_) { throw new Error(STORAGE_ERROR); }
+    if (raw === null) return null;
+    try {
+      var value = JSON.parse(raw);
+      if (!value || value.version !== 1 || !UUID.test(value.checkout_uuid) || !CAPABILITY.test(value.recovery_token) ||
+          Object.keys(value).length !== 3) throw new Error();
+      return value;
+    } catch (_) { throw new Error(UNCERTAIN); }
+  }
+  function savePointer(value) {
+    // No answers, contact details, card/session token, or order price are stored in the browser.
+    try {
+      window.localStorage.setItem(POINTER_KEY, JSON.stringify(value));
+      var checked = readPointer();
+      if (!checked || checked.checkout_uuid !== value.checkout_uuid || checked.recovery_token !== value.recovery_token) throw new Error();
+    } catch (_) { throw new Error(STORAGE_ERROR); }
+    return value;
+  }
+  function newPointer(uuid) {
+    var bytes = new Uint8Array(32); window.crypto.getRandomValues(bytes);
+    var binary = Array.prototype.map.call(bytes, function (b) { return String.fromCharCode(b); }).join("");
+    return savePointer({ version: 1, checkout_uuid: uuid || window.crypto.randomUUID(),
+      recovery_token: window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") });
+  }
+  function checkoutPointer(uuid) {
+    var saved = readPointer() || newPointer(uuid);
+    if (uuid && saved.checkout_uuid !== uuid) throw new Error(UNCERTAIN);
+    return saved;
+  }
+  function sameCheckout(uuid) {
+    var saved = readPointer();
+    if (!saved || saved.checkout_uuid !== uuid) throw new Error(UNCERTAIN);
+    return saved;
+  }
+  function abandonUnchargedOrder() {
+    // Invoked only by the adapter's explicit PRE-tokenization quote-change branch.
+    var saved = readPointer();
+    if (!saved || recoveredPaid) throw new Error(UNCERTAIN);
+    try { window.localStorage.removeItem(POINTER_KEY); } catch (_) { throw new Error(STORAGE_ERROR); }
+  }
   function offPayload(receipt, medical) {
     var p = submittedSnapshot || phase(), height = p.height_feet * 12 + p.height_inches;
     var payload = Object.assign(copy(p), {
@@ -103,23 +152,32 @@
   async function request(action, body) {
     if (demo || !context || !context.valid) throw fail();
     // Caller-controlled action/body cannot redirect or choose the live API.
-    var response;
-    try {
-      response = await window.fetch("/redesign/_intake-api/" + action, {
-        method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
-        headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body)
-      });
-    } catch (_) { throw fail(); }
-    var data;
-    try { data = await response.json(); } catch (_) { throw fail(); }
-    if (!response.ok) {
-      // The exact existing safe decline text is the only browser retry discriminator.
-      if (data && (data.message === "Your card was declined. Please check the details or try a different card." ||
-          data.error === "Your card was declined. Please check the details or try a different card."))
-        throw new Error("Your card was declined. Please check the details or try a different card.");
-      throw fail();
+    var controller = action === "recover" && typeof window.AbortController === "function" ? new window.AbortController() : null;
+    var deadline = null;
+    async function perform() {
+      var response, data;
+      try {
+        response = await window.fetch("/redesign/_intake-api/" + action, {
+          method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+          headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body),
+          ...(controller ? { signal: controller.signal } : {})
+        });
+        data = await response.json();
+      } catch (_) { throw fail(); }
+      if (!response.ok) {
+        // The exact existing safe decline text is the only browser retry discriminator.
+        if (data && data.code === "declined") throw new Error(DECLINED);
+        if (data && (data.code === "pending" || data.code === "uncertain")) throw new Error(UNCERTAIN);
+        throw fail();
+      }
+      return data;
     }
-    return data;
+    try {
+      if (action !== "recover") return await perform();
+      return await Promise.race([perform(), new Promise(function (_, reject) {
+        deadline = window.setTimeout(function () { if (controller) controller.abort(); reject(fail()); }, 60000);
+      })]);
+    } finally { if (deadline !== null) window.clearTimeout(deadline); }
   }
   function transport() {
     if (normal) return normal;
@@ -128,16 +186,54 @@
       config: { query: function (body) { return request("config", body); } },
       netvalveFields: { query: function () { return request("fields", {}); } },
       quote: { query: function (body) { return request("quote", cleanQuote(body)); } },
-      createOrder: { mutate: function (body) { return request("create", body); } },
-      capture: { mutate: function (body) { return request("capture", body); } },
+      createOrder: { mutate: function (body) {
+        var saved = checkoutPointer(body.checkout_uuid);
+        return request("create", Object.assign({}, body, { recovery_token: saved.recovery_token }));
+      } },
+      capture: { mutate: function (body) { sameCheckout(body.clientCheckoutUUID); return request("capture", body); } },
       status: { mutate: function (body) { return request("status", body); } },
-      retryDeclined: { mutate: function (body) { return request("retryDeclined", body); } },
+      retryDeclined: { mutate: async function (body) {
+        sameCheckout(body.clientCheckoutUUID);
+        var next = await request("retryDeclined", body);
+        if (!next || !UUID.test(next.checkout_uuid) || next.checkout_uuid === body.clientCheckoutUUID) throw new Error(UNCERTAIN);
+        // Only an authoritative server decline can create a retry lineage. Never on timeout.
+        var saved = readPointer();
+        if (!saved || saved.checkout_uuid !== body.clientCheckoutUUID) {
+          if (!saved || saved.checkout_uuid !== next.checkout_uuid) throw new Error(UNCERTAIN);
+        } else newPointer(next.checkout_uuid);
+        return next;
+      } },
       complete: { mutate: function (body) { return request("complete", body); } },
       restore: { mutate: function () { return Promise.reject(fail()); } },
       resume: { mutate: function () { return Promise.reject(fail()); } }
     };
-    normal = window.MmdRedesignNetvalveTransport({ rpc: rpc, browser: window });
+    normal = window.MmdRedesignNetvalveTransport({ rpc: rpc, browser: window,
+      getCheckoutUUID: function () { return checkoutPointer().checkout_uuid; }, onAbandonUnchargedOrder: abandonUnchargedOrder });
     return normal;
+  }
+  async function recover() {
+    if (demo) return { status: "none" };
+    if (recoveryPromise) return recoveryPromise;
+    recoveryPromise = (async function () {
+      try {
+        var saved = readPointer();
+        if (!saved) return { status: "none" };
+        var result = await request("recover", { checkout_uuid: saved.checkout_uuid, recovery_token: saved.recovery_token });
+        // Retain even a prepared pointer with no server row: a lost create must reuse its UUID.
+        if (result && result.status === "none") return result;
+        if (!result || ["ready", "paid", "completed", "pending", "declined"].indexOf(result.status) < 0 ||
+            !result.auth || result.auth.clientCheckoutUUID !== saved.checkout_uuid) throw new Error(UNCERTAIN);
+        sameCheckout(saved.checkout_uuid);
+        context.setSelection({ drug: result.phase1.drug, plan: result.phase1.plan, size: result.phase1.size });
+        transport().adoptRecovery(result);
+        submittedSnapshot = copy(result.phase1);
+        recoveredPaid = result.status === "paid" || result.status === "completed";
+        return result;
+      } catch (issue) {
+        return { status: "unavailable", message: issue && issue.message === STORAGE_ERROR ? STORAGE_ERROR : UNCERTAIN };
+      }
+    })();
+    try { return await recoveryPromise; } finally { recoveryPromise = null; }
   }
   async function quote(input) {
     var body = cleanQuote(input), result;
@@ -176,7 +272,14 @@
     return initialized;
   }
   async function submit(raw) {
-    if (!demo) { try { submittedSnapshot = phase(raw); return await transport().submit(submittedSnapshot); } catch (_) { return { status: "blocked", reason: "not-ready" }; } }
+    if (!demo) {
+      try { submittedSnapshot = phase(raw); return await transport().submit(submittedSnapshot); }
+      catch (issue) {
+        var message = issue && (issue.message === STORAGE_ERROR || issue.message === UNCERTAIN) ? issue.message : fail().message;
+        notify(function () { if (callbacks && callbacks.onError) callbacks.onError(message); });
+        return { status: "blocked", reason: "not-ready", message: message };
+      }
+    }
     if (mockBusy) return { status: "blocked", reason: "busy" };
     if (fakeReceipt) return { status: "blocked", reason: "verified" };
     if (!initialized || !callbacks) return { status: "blocked", reason: "not-ready" };
@@ -223,6 +326,7 @@
   }
   Object.defineProperty(window, "MmdRedesignGlp1Api", { value: Object.freeze({
     init: init, initialize: init, quote: quote, submit: submit, complete: complete, demoInfo: demoInfo, getDemoInfo: demoInfo,
+    recover: recover,
     getReceipt: function () { return demo ? fakeReceipt : normal ? normal.getReceipt() : null; },
     restore: function () { return Promise.reject(fail()); }, resume: function () { return Promise.reject(fail()); }
   }), writable: false, configurable: false });

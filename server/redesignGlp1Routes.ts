@@ -74,7 +74,12 @@ export function registerRedesignGlp1Routes(app: Express, root: string, enabled: 
       // Never log request bodies, contact/health fields, credentials or provider responses.
       const candidate = error && typeof error === "object" && "code" in error ? String(error.code) : "";
       const code = error instanceof Error && error.name === "ZodError" ? "invalid_input" : ["invalid_input", "invalid_token", "declined", "pending", "uncertain"].includes(candidate) ? candidate : "unavailable";
-      res.status(code === "invalid_input" ? 400 : code === "invalid_token" ? 403 : code === "declined" ? 402 : 503).json({ error: code === "declined" ? "Your card was declined. Please check the details or try a different card." : "The request could not be completed. No clinical information was sent.", code });
+      const message = code === "declined"
+        ? "Your card was declined. You were not charged. Please try another card or call us at (888) 362-7011."
+        : code === "pending" || code === "uncertain"
+          ? "We could not confirm your payment yet. Do not pay again. Check payment status or call (888) 362-7011."
+          : "The request could not be completed. Please review your information or call (888) 362-7011 for help.";
+      res.status(code === "invalid_input" ? 400 : code === "invalid_token" ? 403 : code === "declined" ? 402 : 503).json({ error: message, code });
     }
   });
   app.use("/redesign/_intake-api", (error: unknown, _req: Request, res: Response, _next: express.NextFunction) => {
