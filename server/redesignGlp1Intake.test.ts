@@ -90,7 +90,7 @@ describe("Copied clinical forms and isolated frontend contracts",()=>{
   });
   it("uses only isolated local loaders, no live transport, recorder, analytics or external scripts",()=>{
     const scripts=[...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m=>m[1]);
-    expect(scripts).toEqual(["/redesign/_intake-assets/glp1-intake-context.js","/redesign/_intake-assets/glp1-intake-netvalve.js","/redesign/_intake-assets/glp1-intake-api.js"]);
+    expect(scripts).toEqual(["/redesign/_intake-assets/glp1-intake-context.js","/redesign/_intake-assets/glp1-intake-netvalve.js","/redesign/_intake-assets/glp1-intake-api.js","/redesign/_intake-assets/glp1-intake-session.js"]);
     expect(html).not.toContain('src="/assets/tirzepatide-lp-transport.js');
     expect(html).not.toContain('src="https://');
   });
@@ -109,7 +109,7 @@ describe("Selected-drug history must be re-answered after a medication switch",(
     const scope:any={flow:[...flow],idx:flow.indexOf(step),S:{drug:"tirzepatide",glp1:"Currently taking"},demoDetailValues:{glp1:"Old details"},quoteSequence:0,quotes:{},quote:null,phase2Added:false,paymentBusy:blocked,orderVerified:false,
       context:{setSelection(value:typeof next){selected={...selected,...value};},getSelection(){return selected;}},
       demoAccessAllowed:()=>true,cancelPhase1Transition(){},$:()=>({querySelector:()=>priorHistory}),buildDetails(){},
-      syncProductCopy(){scope.S.drug=selected.drug;},renderQuote(){},refreshQuote(){},renderPlan(){},renderSummary(){},showError(message:string){throw Error(message);},goTo(index:number){scope.idx=index;}};
+      syncProductCopy(){scope.S.drug=selected.drug;},writeSession(){},renderQuote(){},refreshQuote(){},renderPlan(){},renderSummary(){},showError(message:string){throw Error(message);},goTo(index:number){scope.idx=index;}};
     vm.runInNewContext(switchCode+";result=switchProduct(next)",Object.assign(scope,{next}));
     return {scope,priorHistory,step:flow[scope.idx]};
   }

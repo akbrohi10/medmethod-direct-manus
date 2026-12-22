@@ -8,6 +8,9 @@ import { createRedesignGlp1NetvalvePaymentService, redesignGlp1MedicationCents }
 import type { TirzepatideLpLockedRecord, TirzepatideLpPaymentRecord, TirzepatideLpPaymentStore, TirzepatideLpSnapshot, TirzepatideLpCaptureInput } from "./tirzepatideLpPayment";
 import catalog from "../client/src/redesign/components/glp1-catalog.json";
 import localShippingConfig from "../config/glp1-shipping.json";
+import { authenticateRedesignMedicalResume, finalizeRedesignMedical, initializeRedesignMedical, medicalSessionFields, medicalUnavailable,
+  parseRedesignMedicalDraft, RedesignMedicalError, redesignMedicalScreenSchema, sweepRedesignMedical, validateRedesignMedicalMetadata,
+  type RedesignMedicalRecord, type RedesignMedicalStore, type RedesignMedicalEventPayload } from "./redesignGlp1Medical";
 
 /** This module never imports the live runtime, delivery, database settings or any clinical sender.
  * Production requires a separately preprovisioned redesign_glp1_orders table matching the isolated
@@ -63,18 +66,25 @@ const createRequest = z.object({checkout_uuid:z.string().uuid(),phase1:z.unknown
 const recoveryRequest = z.object({checkout_uuid:z.string().uuid(),recovery_token:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict();
 const recoveryHash = (token:string) => createHash("sha256").update(token,"utf8").digest("hex");
 type Snapshot = z.infer<typeof redesignGlp1Phase1Schema>;
-type Record = TirzepatideLpPaymentRecord<Snapshot> & {recoveryTokenHash?:string;retryCheckoutUUID?:string;medical?:TirzepatideLpSnapshot;completedAt?:number};
+type Record = TirzepatideLpPaymentRecord<Snapshot> & RedesignMedicalRecord & {recoveryTokenHash?:string;retryCheckoutUUID?:string};
 export type RedesignGlp1RecoveryResult = {
   status:"ready"|"paid"|"completed"|"pending"|"declined"|"unavailable"|"none";
   phase1?:Snapshot;medical?:TirzepatideLpSnapshot;
   auth?:z.infer<typeof auth>;receipt?:import("./tirzepatideLpPayment").TirzepatideLpReceipt;
   order?:import("./tirzepatideLpPayment").TirzepatideLpCreateResult;
+  resume_token?:string|null;resume_expires_at?:number|null;
+  medical_draft?:import("./redesignGlp1Medical").RedesignMedicalDraft;
+  medical_screen?:z.infer<typeof redesignMedicalScreenSchema>;draft_version?:number;
 };
 export type RedesignGlp1Dependencies = {
   store?:TirzepatideLpPaymentStore<TirzepatideLpPaymentRecord<Snapshot>>;
   fetch?:typeof globalThis.fetch;
   config?:typeof getTirzepatideLpNetvalveConfig;
   shippingConfig?:ReturnType<typeof loadGlp1ShippingConfig>;
+  now?:()=>number;
+  findByResumeToken?:(token:string)=>Promise<string|null>;
+  /** Detached mock observer only; never called for ordinary production records. */
+  medicalReporter?:(payload:RedesignMedicalEventPayload)=>void;
   /** Only dependency-injected tests may bypass the development storage gate. */
   allowMockRuntime?:boolean;
 };
@@ -109,8 +119,56 @@ function shipping(input:{state:string;plan:"monthly"|"quarter";drug:string;size:
   const config = Glp1ShippingConfigSchema.parse(supplied ?? localShippingConfig);
   return quoteTirzepatideLpShipping({state:input.state,plan:input.plan,config});
 }
+/** Direct encrypted-record binding check. No provider reads or Sale, including
+ * when used with an anonymous resume capability or scheduled sweep. */
+function validateRedesignMedicalPaid(r:RedesignMedicalRecord) {
+  const p=validateSnapshot(r.snapshot), v=r.verifiedPayment;
+  if(r.state!=="verified" || r.provider!=="netvalve" || r.mode!=="sandbox" || r.is_test!==true || r.demo_mode!==false
+    || !z.string().uuid().safeParse(r.internalOrderUUID).success || !z.string().uuid().safeParse(r.clientCheckoutUUID).success
+    || !/^[A-Za-z0-9_-]{43}$/.test(r.paymentToken) || r.paypalOrderId!==`NV${r.internalOrderUUID.replace(/-/g,"").toUpperCase()}`
+    || p.plan!==r.plan || !Number.isSafeInteger(r.shippingCents) || r.shippingCents<0
+    || r.medicationCents!==redesignGlp1MedicationCents(p.drug,p.plan,p.size) || r.totalCents!==r.medicationCents+r.shippingCents
+    || !Number.isSafeInteger(r.totalCents) || r.totalCents>999_999_999 || r.captureAttempts!==1
+    || !r.netvalve || !/^[A-Za-z0-9_-]{1,100}$/.test(r.netvalve.siteId) || !/^[a-f0-9]{64}$/.test(r.netvalve.clientIdHash)
+    || !v || v.provider!=="netvalve" || v.status!=="COMPLETED" || v.mode!=="sandbox" || v.is_test!==true || v.currency!=="USD"
+    || v.internalOrderUUID!==r.internalOrderUUID || v.paypalOrderId!==r.paypalOrderId || v.amount!==dollars(r.totalCents)
+    || v.shipping_fee!==dollars(r.shippingCents) || v.captureId!==r.netvalveTransactionId || !/^[1-9][0-9]{0,18}$/.test(v.captureId)
+    || BigInt(v.captureId)>BigInt("9223372036854775807") || !Number.isSafeInteger(v.verifiedAt) || v.verifiedAt<0) return medicalUnavailable();
+  if(r.completedAt!==undefined && (!Number.isSafeInteger(r.completedAt) || r.completedAt<v.verifiedAt || !redesignGlp1MedicalSchema.safeParse(r.medical).success)) medicalUnavailable();
+  if(r.completedAt===undefined && r.medical!==undefined) medicalUnavailable();
+  if(r.completedAt!==undefined) {
+    const m=redesignGlp1MedicalSchema.parse(r.medical);
+    if(p.biological_sex!=="Male" && !m.pregnancy_plans) medicalUnavailable();
+    for(const key of ["conditions","surgery","glp1"] as const) {
+      const required=key==="conditions" ? p.medical_conditions.length>0 : key==="surgery" ? p.recent_upcoming_surgery==="Yes" : p.prior_glp1_use!=="Never Taken";
+      if(required && !m.flagged_details[key]) medicalUnavailable();
+    }
+  }
+}
+function medicalEnvelope(r:Record, now:number) {
+  const order={internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,paymentToken:r.paymentToken,
+    amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:"sandbox" as const,is_test:true};
+  return {status:r.completedAt===undefined ? "paid" as const : "completed" as const,phase1:r.snapshot,
+    auth:auth.parse({clientCheckoutUUID:r.clientCheckoutUUID,paymentToken:r.paymentToken,paypalOrderId:r.paypalOrderId}),order,
+    receipt:{provider:"netvalve" as const,internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,
+      amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:"sandbox" as const,is_test:true,
+      status:"COMPLETED" as const,captureId:r.verifiedPayment!.captureId},
+    ...(r.medical ? {medical:r.medical}:{}),...medicalSessionFields(r,now)};
+}
+export async function runRedesignMedicalReminderSweep(options:{
+  store?:RedesignMedicalStore;now?:number;limit?:number;allowMockRuntime?:boolean;
+  reporter?:(payload:RedesignMedicalEventPayload)=>void;
+}={}) {
+  if(process.env.NODE_ENV!=="production" && !(options.allowMockRuntime && options.store)) medicalUnavailable();
+  return sweepRedesignMedical({store:options.store ?? createRedesignGlp1Store(),now:options.now ?? Date.now(),limit:options.limit,
+    validatePaid:validateRedesignMedicalPaid,...(options.allowMockRuntime && options.store && options.reporter ? {reporter:options.reporter}:{})});
+}
 export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
   const store = deps.store ?? createRedesignGlp1Store<Record>();
+  const medicalStore=store as RedesignMedicalStore, clock=deps.now ?? Date.now;
+  const report=(payload:RedesignMedicalEventPayload|null)=>{ if(payload && deps.allowMockRuntime && deps.store) {
+    try { deps.medicalReporter?.(structuredClone(payload)); } catch { /* Detached observer only. */ }
+  }};
   const permitted = () => {
     if (process.env.NODE_ENV !== "production" && !(deps.allowMockRuntime && deps.store && deps.fetch && deps.config))
       throw new Error("Provider-backed redesign payments are disabled in development. Use the explicit MOCKED walkthrough.");
@@ -129,8 +187,26 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
       return {shippingCents,shipping:reference};
     },
     ...(deps.fetch ? {fetch:deps.fetch}:{}), ...(deps.config ? {config:deps.config}:{}),
+    now:clock,
     // No onVerified, clinical outbox hooks, delivery worker, or raw-health logging.
   });
+  function medicalAuthorized(r:Record|null,value:z.infer<typeof auth>):asserts r is Record {
+    if(!r || r.clientCheckoutUUID!==value.clientCheckoutUUID.toLowerCase() || typeof r.paymentToken!=="string"
+      || !/^[A-Za-z0-9_-]{43}$/.test(r.paymentToken) || !timingSafeEqual(Buffer.from(r.paymentToken),Buffer.from(value.paymentToken))
+      || r.paypalOrderId!==value.paypalOrderId) return medicalUnavailable();
+    validateRedesignMedicalPaid(r);validateRedesignMedicalMetadata(r,medicalStore);
+  }
+  async function bootMedical(value:z.infer<typeof auth>) {
+    return store.withRecord(value.clientCheckoutUUID.toLowerCase(),async locked=>{
+      const r=await locked.read() as Record|null;medicalAuthorized(r,value);
+      const now=clock();if(initializeRedesignMedical(r,medicalStore,now)) await locked.save(r);
+      return medicalEnvelope(r,now);
+    });
+  }
+  async function initializeAfterPayment(value:z.infer<typeof auth>,receipt:import("./tirzepatideLpPayment").TirzepatideLpReceipt) {
+    if(receipt.status==="COMPLETED") await bootMedical(value);
+    return receipt;
+  }
   async function readAuthorized(value:TirzepatideLpCaptureInput) {
     return store.withRecord(value.clientCheckoutUUID.toLowerCase(),async locked => {
       const r=await locked.read() as Record|null;
@@ -152,10 +228,11 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
     if(r.completedAt!==undefined && (!Number.isSafeInteger(r.completedAt) || r.completedAt<0 || !r.verifiedPayment || !redesignGlp1MedicalSchema.safeParse(r.medical).success))
       throw new Error("Saved redesign order unavailable.");
     if(!redesignGlp1Phase1Schema.safeParse(r.snapshot).success) throw new Error("Saved redesign order unavailable.");
+    if(r.verifiedPayment) return bootMedical(value);
     // The shared receipt has only verified COMPLETED/unverified PENDING, not DECLINED.
     // The top-level recovery status is authoritative for decline; never synthesize paid.
     receipt ??= {provider:"netvalve",internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,
-      captureId:r.verifiedPayment?.captureId ?? null,amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),
+      captureId:null,amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),
       mode:"sandbox",is_test:true,status:r.verifiedPayment ? "COMPLETED" : "PENDING"};
     return {status:declined ? "declined" : r.verifiedPayment ? r.completedAt!==undefined ? "completed" : "paid"
         : r.state==="ready" && r.captureAttempts===0 && r.firstCaptureAttemptAt===undefined ? "ready" : "pending",
@@ -196,8 +273,41 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
         const input=createRequest.parse(body);validateSnapshot(input.phase1);
         return payment.create(body);
       }
-      case "capture": return payment.capture(capture.parse(body));
-      case "status": return payment.status(auth.parse(body)); // Existing secure-field adapter receipt contract.
+      case "capture": {
+        const input=capture.parse(body);return initializeAfterPayment(auth.parse({clientCheckoutUUID:input.clientCheckoutUUID,paymentToken:input.paymentToken,paypalOrderId:input.paypalOrderId}),await payment.capture(input));
+      }
+      case "status": {
+        const input=auth.parse(body);return initializeAfterPayment(input,await payment.status(input)); // Retain adapter receipt contract.
+      }
+      case "medicalSession": return bootMedical(z.object({auth}).strict().parse(body).auth);
+      case "medicalSave": {
+        const input=z.object({auth,draft:z.unknown(),screen:redesignMedicalScreenSchema,base_version:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER-1)}).strict().parse(body);
+        const draft=parseRedesignMedicalDraft(input.draft);
+        return store.withRecord(input.auth.clientCheckoutUUID.toLowerCase(),async locked=>{
+          const r=await locked.read() as Record|null;medicalAuthorized(r,input.auth);
+          if(r.completedAt!==undefined) medicalUnavailable();
+          if((r.draftVersion ?? 0)!==input.base_version) throw new RedesignMedicalError("draft_conflict");
+          const now=clock();initializeRedesignMedical(r,medicalStore,now);
+          r.medicalDraft=draft;r.medicalScreen=input.screen;r.draftVersion=input.base_version+1;r.medicalUpdatedAt=now;
+          await locked.save(r);return {status:"saved",draft_version:r.draftVersion,updated_at:now};
+        });
+      }
+      case "medicalResume": {
+        const input=z.object({resume_token:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict().parse(body);
+        try {
+          const lookup=deps.findByResumeToken ?? medicalStore.findByResumeToken?.bind(medicalStore);
+          if(!lookup) return medicalUnavailable();
+          const key=await lookup(input.resume_token);
+          if(typeof key!=="string" || !z.string().uuid().safeParse(key).success) return medicalUnavailable();
+          return await store.withRecord(key,async locked=>{
+            const r=await locked.read() as Record|null;
+            if(!r || r.clientCheckoutUUID!==key) return medicalUnavailable();
+            validateRedesignMedicalPaid(r);
+            const now=clock();authenticateRedesignMedicalResume(r,input.resume_token,now,medicalStore);
+            return medicalEnvelope(r,now);
+          });
+        } catch { return {status:"unavailable"}; }
+      }
       case "recover": {
         const input=recoveryRequest.parse(body);
         try {
@@ -238,12 +348,13 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
         return store.withRecord(input.auth.clientCheckoutUUID.toLowerCase(),async locked => {
           const r=await locked.read() as Record|null;
           if(!r || !r.verifiedPayment || r.snapshot.source!=="redesign" || r.paymentToken!==input.auth.paymentToken || r.paypalOrderId!==input.auth.paypalOrderId) throw new Error("Review file unavailable.");
+          medicalAuthorized(r,input.auth);
           if(r.snapshot.biological_sex!=="Male" && !m.pregnancy_plans) throw new Error("Incomplete review file.");
           for(const key of ["conditions","surgery","glp1"] as const) {
             const required=key==="conditions" ? r.snapshot.medical_conditions.length>0 : key==="surgery" ? r.snapshot.recent_upcoming_surgery==="Yes" : r.snapshot.prior_glp1_use!=="Never Taken";
             if(required && !m.flagged_details[key]) throw new Error("Incomplete review file.");
           }
-          if(!r.completedAt) {r.medical=m as unknown as TirzepatideLpSnapshot;r.completedAt=Date.now();await locked.save(r);}
+          if(r.completedAt===undefined) {const event=finalizeRedesignMedical(r,m,clock());await locked.save(r);report(event);}
           return {status:"completed",clinical_dispatch:"disabled",message:"Sandbox review saved; no clinical submission or patient messages."};
         });
       }
@@ -310,6 +421,8 @@ export type RedesignGlp1Store<R extends RedesignGlp1StorageRecord = TirzepatideL
   findByResumeToken(token: string): Promise<string | null>;
   findByOrderUUID(orderUUID: string): Promise<string | null>;
   candidates(now: number, limit: number): Promise<string[]>;
+  /** Verified-only medical candidates prevent starvation by legacy ready rows. */
+  medicalCandidates(now:number,limit:number):Promise<string[]>;
   /** Full decrypted records. Only an authenticated admin caller may expose this operation. */
   list(limit: number): Promise<R[]>;
 };
@@ -531,6 +644,16 @@ export function createRedesignGlp1Store<R extends RedesignGlp1StorageRecord = Ti
       // State/nextSweepAt policy belongs to the parent. No TTL, terminal-state purge, or cleanup.
       const rows = await query(`SELECT keyHash, encryptedRecord FROM ${REDESIGN_GLP1_ORDERS_TABLE} WHERE rowType = 'record' AND nextSweepAt <= ? ORDER BY nextSweepAt ASC, keyHash ASC LIMIT ${bounded}`, [now]) as RowDataPacket[];
       return rows.map(row => normalizeUUID(decrypt(row.keyHash, row.encryptedRecord).clientCheckoutUUID));
+    },
+    async medicalCandidates(now,limit) {
+      if(!validDate(now)) throw new RedesignGlp1StoreError();
+      const bounded=boundedLimit(limit,5);
+      const rows=await query(`SELECT keyHash, encryptedRecord FROM ${REDESIGN_GLP1_ORDERS_TABLE} WHERE rowType = 'record' AND state = 'verified' AND nextSweepAt <= ? ORDER BY nextSweepAt ASC, keyHash ASC LIMIT ${bounded}`,[now]) as RowDataPacket[];
+      return rows.map(row=>{
+        const r=decrypt(row.keyHash,row.encryptedRecord);
+        if(r.state!=="verified") throw new RedesignGlp1StoreError("storage_corrupt");
+        return normalizeUUID(r.clientCheckoutUUID);
+      });
     },
     async list(limit) {
       const bounded = boundedLimit(limit, 100);

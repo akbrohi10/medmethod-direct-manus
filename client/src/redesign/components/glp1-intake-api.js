@@ -15,6 +15,33 @@
   var UNCERTAIN = "We could not confirm your payment yet. Do not pay again. Check payment status or call (888) 362-7011.";
   var STORAGE_ERROR = "Secure checkout recovery is unavailable in this browser. Please enable browser storage or call (888) 362-7011 before paying.";
   var recoveryPromise = null, recoveredPaid = false;
+  var medicalAuth = null, medicalState = null, medicalSessionPromise = null;
+  var medicalQueue = Promise.resolve(), medicalClosed = false;
+  var resumeRequested = !!(context && context.resumeToken);
+  var RESUME_KEY = "mmd:redesign:glp1:medical-resume:v1";
+  function clearMedicalResumeSession() {
+    try { if (window.sessionStorage) window.sessionStorage.removeItem(RESUME_KEY); } catch (_) {}
+  }
+  function sessionResumeToken() {
+    if (context && context.resumeToken) return context.resumeToken;
+    if (!window.sessionStorage) return null;
+    var raw = window.sessionStorage.getItem(RESUME_KEY);
+    if (!raw) return null;
+    var value = JSON.parse(raw);
+    if (!value || value.version !== 1 || Object.keys(value).length !== 2 || !CAPABILITY.test(value.resume_token)) throw fail();
+    return value.resume_token;
+  }
+  function saveMedicalResumeSession(token) {
+    try {
+      if (window.sessionStorage && CAPABILITY.test(token)) window.sessionStorage.setItem(RESUME_KEY, JSON.stringify({ version: 1, resume_token: token }));
+    } catch (_) { /* Server resume remains available even when tab storage is denied. */ }
+  }
+  function rememberMedical(result) {
+    if (!result || ["paid", "completed"].indexOf(result.status) < 0) throw fail();
+    if (result.auth) medicalAuth = copy(result.auth);
+    medicalState = copy(result); medicalClosed = result.status === "completed";
+    return copy(medicalState);
+  }
   function readPointer() {
     var raw;
     try { raw = window.localStorage.getItem(POINTER_KEY); } catch (_) { throw new Error(STORAGE_ERROR); }
@@ -149,10 +176,11 @@
         (input.size !== undefined && input.size !== selected.size)) throw fail();
     return { state: input.state, plan: input.plan, drug: selected.drug, size: selected.size };
   }
-  async function request(action, body) {
+  async function request(action, body, options) {
     if (demo || !context || !context.valid) throw fail();
     // Caller-controlled action/body cannot redirect or choose the live API.
-    var controller = action === "recover" && typeof window.AbortController === "function" ? new window.AbortController() : null;
+    var bounded = action === "recover" || /^medical/.test(action);
+    var controller = bounded && typeof window.AbortController === "function" ? new window.AbortController() : null;
     var deadline = null;
     async function perform() {
       var response, data;
@@ -160,6 +188,7 @@
         response = await window.fetch("/redesign/_intake-api/" + action, {
           method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
           headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body),
+          ...(options && options.keepalive ? { keepalive: true } : {}),
           ...(controller ? { signal: controller.signal } : {})
         });
         data = await response.json();
@@ -168,12 +197,13 @@
         // The exact existing safe decline text is the only browser retry discriminator.
         if (data && data.code === "declined") throw new Error(DECLINED);
         if (data && (data.code === "pending" || data.code === "uncertain")) throw new Error(UNCERTAIN);
+        if (data && data.code === "draft_conflict") throw new Error("Your medical file changed in another tab. Refresh to restore the latest saved answers before continuing.");
         throw fail();
       }
       return data;
     }
     try {
-      if (action !== "recover") return await perform();
+      if (!bounded) return await perform();
       return await Promise.race([perform(), new Promise(function (_, reject) {
         deadline = window.setTimeout(function () { if (controller) controller.abort(); reject(fail()); }, 60000);
       })]);
@@ -188,7 +218,10 @@
       quote: { query: function (body) { return request("quote", cleanQuote(body)); } },
       createOrder: { mutate: function (body) {
         var saved = checkoutPointer(body.checkout_uuid);
-        return request("create", Object.assign({}, body, { recovery_token: saved.recovery_token }));
+        return request("create", Object.assign({}, body, { recovery_token: saved.recovery_token })).then(function (order) {
+          medicalAuth = { clientCheckoutUUID: body.checkout_uuid, paymentToken: order.paymentToken, paypalOrderId: order.paypalOrderId };
+          return order;
+        });
       } },
       capture: { mutate: function (body) { sameCheckout(body.clientCheckoutUUID); return request("capture", body); } },
       status: { mutate: function (body) { return request("status", body); } },
@@ -216,20 +249,30 @@
     if (recoveryPromise) return recoveryPromise;
     recoveryPromise = (async function () {
       try {
-        var saved = readPointer();
-        if (!saved) return { status: "none" };
-        var result = await request("recover", { checkout_uuid: saved.checkout_uuid, recovery_token: saved.recovery_token });
+        var resumeCapability = sessionResumeToken();
+        resumeRequested = !!resumeCapability;
+        var saved = resumeRequested ? null : readPointer();
+        if (!saved && !resumeRequested) return { status: "none" };
+        var result = resumeRequested
+          ? await request("medicalResume", { resume_token: resumeCapability })
+          : await request("recover", { checkout_uuid: saved.checkout_uuid, recovery_token: saved.recovery_token });
         // Retain even a prepared pointer with no server row: a lost create must reuse its UUID.
         if (result && result.status === "none") return result;
         if (!result || ["ready", "paid", "completed", "pending", "declined"].indexOf(result.status) < 0 ||
-            !result.auth || result.auth.clientCheckoutUUID !== saved.checkout_uuid) throw new Error(UNCERTAIN);
-        sameCheckout(saved.checkout_uuid);
+            !result.auth || (saved && result.auth.clientCheckoutUUID !== saved.checkout_uuid) ||
+            (resumeRequested && ["paid", "completed"].indexOf(result.status) < 0)) throw new Error(UNCERTAIN);
+        if (saved) sameCheckout(saved.checkout_uuid);
         context.setSelection({ drug: result.phase1.drug, plan: result.phase1.plan, size: result.phase1.size });
         transport().adoptRecovery(result);
         submittedSnapshot = copy(result.phase1);
         recoveredPaid = result.status === "paid" || result.status === "completed";
+        medicalAuth = copy(result.auth);
+        if (recoveredPaid) rememberMedical(result);
+        if (resumeRequested && result.status === "paid") saveMedicalResumeSession(resumeCapability);
+        if (result.status === "completed") clearMedicalResumeSession();
         return result;
       } catch (issue) {
+        if (resumeRequested) return { status: "unavailable", message: "This medical-file resume link is invalid, expired or already submitted. Please call (888) 362-7011. Do not pay again." };
         return { status: "unavailable", message: issue && issue.message === STORAGE_ERROR ? STORAGE_ERROR : UNCERTAIN };
       }
     })();
@@ -255,7 +298,7 @@
     if (!demo) {
       try {
         initialized = transport().init(Object.assign({}, input, { getPhase1: function () { return phase(input.getPhase1()); },
-          onVerified: function (receipt) { logOff(receipt); input.onVerified(receipt); } }));
+          onVerified: function (receipt) { recoveredPaid = true; medicalClosed = false; logOff(receipt); input.onVerified(receipt); } }));
       } catch (_) { initialized = Promise.resolve({ status: "unavailable" }); }
       return initialized;
     }
@@ -306,8 +349,44 @@
       return { status: "error", mocked: true };
     } finally { mockBusy = false; notify(function () { callbacks.onBusy(false); }); }
   }
+  async function getMedicalSession() {
+    if (medicalState && typeof medicalState.draft_version === "number") return copy(medicalState);
+    if (medicalSessionPromise) return medicalSessionPromise;
+    if (demo) {
+      if (!fakeReceipt) throw fail();
+      return rememberMedical({ status: mockComplete ? "completed" : "paid", phase1: submittedSnapshot,
+        receipt: fakeReceipt, medical_draft: {}, medical_screen: "p2-intro", draft_version: 0,
+        resume_token: null, resume_expires_at: null, mocked: true });
+    }
+    if (!recoveredPaid || !medicalAuth || medicalClosed) throw fail();
+    medicalSessionPromise = request("medicalSession", { auth: copy(medicalAuth) }).then(rememberMedical);
+    try { return await medicalSessionPromise; } finally { medicalSessionPromise = null; }
+  }
+  function saveMedicalDraft(input) {
+    var snapshot;
+    try {
+      if (!input || typeof input.screen !== "string" || !input.draft || medicalClosed) throw fail();
+      snapshot = copy(input);
+    } catch (issue) { return Promise.reject(issue); }
+    var next = medicalQueue.catch(function () {}).then(async function () {
+      if (medicalClosed) throw new Error("Your medical file is already submitted.");
+      var state = await getMedicalSession();
+      if (medicalClosed || state.status !== "paid") throw fail();
+      var result = demo
+        ? { status: "saved", draft_version: state.draft_version + 1, updated_at: Date.now(), mocked: true }
+        : await request("medicalSave", { auth: copy(medicalAuth), draft: snapshot.draft, screen: snapshot.screen,
+            base_version: state.draft_version }, { keepalive: !!snapshot.keepalive });
+      if (!result || result.status !== "saved" || result.draft_version !== state.draft_version + 1) throw fail();
+      medicalState.medical_draft = snapshot.draft; medicalState.medical_screen = snapshot.screen;
+      medicalState.draft_version = result.draft_version;
+      return copy(result);
+    });
+    medicalQueue = next;
+    return next;
+  }
   async function complete(medical) {
-    if (!demo) { var result = await transport().complete(medical); logOff(transport().getReceipt(), medical); return result; }
+    await medicalQueue;
+    if (!demo) { var result = await transport().complete(medical); medicalClosed = true; medicalState = null; clearMedicalResumeSession(); logOff(transport().getReceipt(), medical); return result; }
     if (!fakeReceipt || mockBusy) throw fail();
     if (!medical || medical.signature_typed_name !== "Demo Patient" || medical.consent_telehealth !== true ||
         medical.consent_compounded !== true || medical.consent_terms_privacy !== true) throw fail();
@@ -318,7 +397,7 @@
         ["glp1", "general", "telehealth", "privacy", "medication"].some(function (id) { return ids.indexOf(id) < 0; })) throw fail();
     var needsAck = medical.care_selection === "weight-hormone" && Array.isArray(medical.hormone_conditions) && medical.hormone_conditions.indexOf("breast") >= 0;
     if (medical.hrt_acknowledged !== needsAck) throw fail();
-    mockComplete = true; logOff(fakeReceipt, medical);
+    mockComplete = true; medicalClosed = true; medicalState = null; clearMedicalResumeSession(); logOff(fakeReceipt, medical);
     return Object.freeze({ status: "completed", mocked: true, payment_verified: false, clinical_dispatch: "disabled" });
   }
   function demoInfo() {
@@ -326,7 +405,9 @@
   }
   Object.defineProperty(window, "MmdRedesignGlp1Api", { value: Object.freeze({
     init: init, initialize: init, quote: quote, submit: submit, complete: complete, demoInfo: demoInfo, getDemoInfo: demoInfo,
-    recover: recover,
+    recover: recover, getMedicalSession: getMedicalSession, saveMedicalDraft: saveMedicalDraft,
+    flushMedicalDraft: function () { return medicalQueue; },
+    clearMedicalResumeSession: clearMedicalResumeSession,
     getReceipt: function () { return demo ? fakeReceipt : normal ? normal.getReceipt() : null; },
     restore: function () { return Promise.reject(fail()); }, resume: function () { return Promise.reject(fail()); }
   }), writable: false, configurable: false });

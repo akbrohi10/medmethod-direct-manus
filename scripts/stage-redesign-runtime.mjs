@@ -34,9 +34,17 @@ writeFileSync(path.join(components, "hormone-deposit-bridge.js"), readFileSync(p
 writeFileSync(path.join(components, "hormone-deposit-form.html"), child);
 writeFileSync(path.join(runtime, "standalone/glp1-intake.html"), readFileSync(path.join(source, "standalone/glp1-intake.html")));
 await import("./build-redesign-intake.mjs");
-for (const file of ["glp1-catalog.json", "glp1-intake-context.js", "glp1-intake-api.js", "glp1-intake-netvalve.js", "glp1-landing-cta.js"]) {
+for (const file of ["glp1-catalog.json", "glp1-intake-context.js", "glp1-intake-api.js", "glp1-intake-netvalve.js", "glp1-intake-session.js", "glp1-landing-cta.js"]) {
   writeFileSync(path.join(components, file), readFileSync(path.join(source, "components", file)));
 }
+// Ship an inert, opt-in native runner; building never starts a sweep or schedule.
+const { build } = await import("esbuild");
+await build({ entryPoints: [path.join(projectRoot, "scripts/sweep-redesign-medical.ts")],
+  outfile: path.join(projectRoot, "dist/sweep-redesign-medical.js"), platform: "node",
+  packages: "external", bundle: true, format: "esm" });
+await build({ entryPoints: [path.join(projectRoot, "scripts/bind-redesign-medical-schedule.ts")],
+  outfile: path.join(projectRoot, "dist/bind-redesign-medical-schedule.js"), platform: "node",
+  packages: "external", bundle: true, format: "esm" });
 // Only the guarded /redesign/_deposit handler serves this document. Its compiled
 // JS/CSS chunks remain in /assets for the unchanged existing payment form.
 rmSync(compiledChild);

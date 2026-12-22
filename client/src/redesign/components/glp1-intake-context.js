@@ -14,7 +14,7 @@
     "semaglutide-drops": { ingredient: "semaglutide", variants: { "monthly|15ml": 11900 } },
     "liraglutide": { ingredient: "liraglutide", variants: { "monthly|5ml": 11500, "quarter|5ml": 34500, "monthly|10ml": 17000, "quarter|10ml": 51000 } }
   };
-  var catalog = null, selection = null, error = "", demoRequested = false;
+  var catalog = null, selection = null, error = "", demoRequested = false, resumeToken = null;
   function fail(message) { throw new Error(message); }
   function text(value) { return typeof value === "string" && value.trim().length > 0; }
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -61,9 +61,13 @@
   try {
     var params = new URLSearchParams(window.location.search), seen = {};
     params.forEach(function (_, key) {
-      if (seen[key] || ["drug", "plan", "size", "prefill"].indexOf(key) < 0) fail("This intake link contains invalid or duplicate metadata. Checkout is disabled.");
+      if (seen[key] || ["drug", "plan", "size", "prefill", "resume"].indexOf(key) < 0) fail("This intake link contains invalid or duplicate metadata. Checkout is disabled.");
       seen[key] = true;
     });
+    if (params.has("resume")) {
+      if (Object.keys(seen).length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(params.get("resume"))) fail("This medical-file resume link is invalid. Please contact the Care Team.");
+      resumeToken = params.get("resume");
+    }
     if (params.has("prefill") && params.get("prefill") !== "demo") fail("This review link is not supported. Checkout is disabled.");
     demoRequested = params.get("prefill") === "demo";
     catalog = validateCatalog(window.MmdRedesignGlp1Catalog);
@@ -116,7 +120,7 @@
     return quote;
   }
   Object.defineProperty(window, "MmdRedesignGlp1Context", { value: Object.freeze({
-    valid: !error, error: error, demoRequested: demoRequested, ids: Object.freeze(IDS.slice()),
+    valid: !error, error: error, demoRequested: demoRequested, resumeToken: resumeToken, ids: Object.freeze(IDS.slice()),
     getSelection: getSelection, setSelection: setSelection, getProduct: product, getVariant: variant,
     getPlans: plans, describe: description, formatSize: formatSize, validateQuote: validateQuote,
     getProducts: function () { return catalog ? IDS.map(function (id) { return clone(catalog[id]); }) : []; }
