@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
@@ -12,6 +12,7 @@ const root = path.join(workspace, "standalone/website");
 let server: Server;
 let origin: string;
 beforeAll(async () => {
+  vi.stubEnv("TIRZ_LP_NETVALVE_MODE", "sandbox");
   const app = express();
   registerRedesignGlp1Routes(app, root, true);
   app.use((_req, res) => res.status(404).end());
@@ -21,7 +22,7 @@ beforeAll(async () => {
   if (!address || typeof address === "string") throw new Error("Missing isolated listener");
   origin = `http://127.0.0.1:${address.port}`;
 });
-afterAll(async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); });
+afterAll(async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); vi.unstubAllEnvs(); });
 const post = (action: string, body: unknown, headers: Record<string,string> = {}) => fetch(`${origin}/redesign/_intake-api/${action}`, {
   method: "POST", headers: { Origin: origin, "Content-Type": "application/json", ...headers }, body: JSON.stringify(body)
 });

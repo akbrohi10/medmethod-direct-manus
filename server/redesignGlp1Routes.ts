@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import express, { type Express, type Request, type Response } from "express";
-import { TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy";
+import { tirzepatideLpContentSecurityPolicy } from "./tirzepatideLpPrivacy";
 import { applyRedesignSemaglutideScience } from "./redesignGlp1Science";
 import { createRedesignMedicalHeartbeatHandler, REDESIGN_MEDICAL_HEARTBEAT_PATH } from "./redesignGlp1MedicalHeartbeat";
 
@@ -12,7 +12,7 @@ function headers(res: Response): void {
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Content-Security-Policy", TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY);
+  res.setHeader("Content-Security-Policy", tirzepatideLpContentSecurityPolicy(process.env.TIRZ_LP_NETVALVE_MODE));
 }
 function sameOrigin(req: Request): boolean {
   try {
@@ -30,6 +30,10 @@ export function registerRedesignGlp1Routes(app: Express, root: string, enabled: 
   const components = path.resolve(root, "../../components");
   app.all([intake, intake + "/"], (req, res) => {
     headers(res);
+    // Any demo selector is provider-free, including malformed/duplicate attempts.
+    if (new URLSearchParams(req.originalUrl.split("?")[1] ?? "").has("prefill")) {
+      res.setHeader("Content-Security-Policy", tirzepatideLpContentSecurityPolicy("demo-provider-free"));
+    }
     if (!["GET", "HEAD"].includes(req.method)) { res.setHeader("Allow", "GET, HEAD"); res.status(405).type("text").send("This intake page supports GET and HEAD only."); return; }
     if (req.path.endsWith("/")) { const query = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : ""; res.redirect(302, intake + query); return; }
     try {

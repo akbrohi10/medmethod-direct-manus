@@ -96,7 +96,7 @@
       medical_conditions: (p.medical_conditions || []).join(", ") || "None of these",
       status: medical ? "ready_for_review" : "paid_medical_file_pending",
       drug: p.drug, size: p.size, source: "redesign", selected_plan: p.plan,
-      is_test: true, payment_environment: "sandbox", payment_verified: receipt.payment_verified !== false,
+      is_test: receipt.mode === "sandbox" || receipt.is_test === true || receipt.simulated === true, payment_environment: receipt.mode, payment_verified: receipt.payment_verified !== false,
       clinical_dispatch: "disabled", sent: false
     });
     // The unchanged browser receipt does not expose the server's fulfillment reference.
@@ -409,6 +409,7 @@
     flushMedicalDraft: function () { return medicalQueue; },
     clearMedicalResumeSession: clearMedicalResumeSession,
     getReceipt: function () { return demo ? fakeReceipt : normal ? normal.getReceipt() : null; },
+    getPaymentMode: function () { return demo ? "sandbox" : normal && typeof normal.getPaymentMode === "function" ? normal.getPaymentMode() : null; },
     restore: function () { return Promise.reject(fail()); }, resume: function () { return Promise.reject(fail()); }
   }), writable: false, configurable: false });
 })(window, document);

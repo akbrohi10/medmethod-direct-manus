@@ -3,8 +3,8 @@ import { z } from "zod";
 import { tirzepatidePhase1Schema } from "./tirzepatideLpModel";
 import { tirzepatideMedicalSchema } from "./tirzepatideLpMedical";
 import { Glp1ShippingConfigSchema, loadGlp1ShippingConfig, quoteTirzepatideLpShipping, normalizeGlp1ShippingState, Glp1ShippingUnservedError } from "./tirzepatideLpShipping";
-import { getTirzepatideLpNetvalveConfig, initializeTirzepatideLpNetvalveFields } from "./redesignGlp1Netvalve";
-import { createRedesignGlp1NetvalvePaymentService, redesignGlp1MedicationCents } from "./redesignGlp1Netvalve";
+import { getRedesignGlp1NetvalvePublicConfig, initializeTirzepatideLpNetvalveFields, type TirzepatideLpNetvalveConfig } from "./redesignGlp1Netvalve";
+import { createRedesignGlp1NetvalvePaymentService, redesignGlp1MedicationCents, redesignGlp1IsSyntheticSnapshot } from "./redesignGlp1Netvalve";
 import type { TirzepatideLpLockedRecord, TirzepatideLpPaymentRecord, TirzepatideLpPaymentStore, TirzepatideLpSnapshot, TirzepatideLpCaptureInput } from "./tirzepatideLpPayment";
 import catalog from "../client/src/redesign/components/glp1-catalog.json";
 import localShippingConfig from "../config/glp1-shipping.json";
@@ -79,7 +79,7 @@ export type RedesignGlp1RecoveryResult = {
 export type RedesignGlp1Dependencies = {
   store?:TirzepatideLpPaymentStore<TirzepatideLpPaymentRecord<Snapshot>>;
   fetch?:typeof globalThis.fetch;
-  config?:typeof getTirzepatideLpNetvalveConfig;
+  config?:(savedOrderMode?:TirzepatideLpNetvalveConfig["mode"])=>TirzepatideLpNetvalveConfig|Promise<TirzepatideLpNetvalveConfig>;
   shippingConfig?:ReturnType<typeof loadGlp1ShippingConfig>;
   now?:()=>number;
   findByResumeToken?:(token:string)=>Promise<string|null>;
@@ -123,14 +123,15 @@ function shipping(input:{state:string;plan:"monthly"|"quarter";drug:string;size:
  * when used with an anonymous resume capability or scheduled sweep. */
 function validateRedesignMedicalPaid(r:RedesignMedicalRecord) {
   const p=validateSnapshot(r.snapshot), v=r.verifiedPayment;
-  if(r.state!=="verified" || r.provider!=="netvalve" || r.mode!=="sandbox" || r.is_test!==true || r.demo_mode!==false
+  if(r.state!=="verified" || r.provider!=="netvalve" || (r.mode!=="sandbox" && r.mode!=="live") || r.is_test!==(r.mode==="sandbox") || r.demo_mode!==false
+    || (r.mode==="live" && redesignGlp1IsSyntheticSnapshot(p))
     || !z.string().uuid().safeParse(r.internalOrderUUID).success || !z.string().uuid().safeParse(r.clientCheckoutUUID).success
     || !/^[A-Za-z0-9_-]{43}$/.test(r.paymentToken) || r.paypalOrderId!==`NV${r.internalOrderUUID.replace(/-/g,"").toUpperCase()}`
     || p.plan!==r.plan || !Number.isSafeInteger(r.shippingCents) || r.shippingCents<0
     || r.medicationCents!==redesignGlp1MedicationCents(p.drug,p.plan,p.size) || r.totalCents!==r.medicationCents+r.shippingCents
     || !Number.isSafeInteger(r.totalCents) || r.totalCents>999_999_999 || r.captureAttempts!==1
     || !r.netvalve || !/^[A-Za-z0-9_-]{1,100}$/.test(r.netvalve.siteId) || !/^[a-f0-9]{64}$/.test(r.netvalve.clientIdHash)
-    || !v || v.provider!=="netvalve" || v.status!=="COMPLETED" || v.mode!=="sandbox" || v.is_test!==true || v.currency!=="USD"
+    || !v || v.provider!=="netvalve" || v.status!=="COMPLETED" || v.mode!==r.mode || v.is_test!==r.is_test || v.currency!=="USD"
     || v.internalOrderUUID!==r.internalOrderUUID || v.paypalOrderId!==r.paypalOrderId || v.amount!==dollars(r.totalCents)
     || v.shipping_fee!==dollars(r.shippingCents) || v.captureId!==r.netvalveTransactionId || !/^[1-9][0-9]{0,18}$/.test(v.captureId)
     || BigInt(v.captureId)>BigInt("9223372036854775807") || !Number.isSafeInteger(v.verifiedAt) || v.verifiedAt<0) return medicalUnavailable();
@@ -147,11 +148,11 @@ function validateRedesignMedicalPaid(r:RedesignMedicalRecord) {
 }
 function medicalEnvelope(r:Record, now:number) {
   const order={internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,paymentToken:r.paymentToken,
-    amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:"sandbox" as const,is_test:true};
+    amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:r.mode,is_test:r.is_test};
   return {status:r.completedAt===undefined ? "paid" as const : "completed" as const,phase1:r.snapshot,
     auth:auth.parse({clientCheckoutUUID:r.clientCheckoutUUID,paymentToken:r.paymentToken,paypalOrderId:r.paypalOrderId}),order,
     receipt:{provider:"netvalve" as const,internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,
-      amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:"sandbox" as const,is_test:true,
+      amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:r.mode,is_test:r.is_test,
       status:"COMPLETED" as const,captureId:r.verifiedPayment!.captureId},
     ...(r.medical ? {medical:r.medical}:{}),...medicalSessionFields(r,now)};
 }
@@ -178,7 +179,8 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
     validate:async raw => {
       const input=createRequest.parse(raw);
       const snapshot=validateSnapshot(input.phase1);
-      return {clientCheckoutUUID:input.checkout_uuid,plan:snapshot.plan,snapshot,is_test:true,demo_mode:false,
+      // Classification is server-owned, never a browser flag; saved mode derives the final is_test bit.
+      return {clientCheckoutUUID:input.checkout_uuid,plan:snapshot.plan,snapshot,is_test:redesignGlp1IsSyntheticSnapshot(snapshot),demo_mode:false,
         ...(input.recovery_token ? {recoveryTokenHash:recoveryHash(input.recovery_token)} : {})};
     },
     quoteShipping:async ctx => {
@@ -233,12 +235,12 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
     // The top-level recovery status is authoritative for decline; never synthesize paid.
     receipt ??= {provider:"netvalve",internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,
       captureId:null,amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),
-      mode:"sandbox",is_test:true,status:r.verifiedPayment ? "COMPLETED" : "PENDING"};
+      mode:r.mode,is_test:r.is_test,status:r.verifiedPayment ? "COMPLETED" : "PENDING"};
     return {status:declined ? "declined" : r.verifiedPayment ? r.completedAt!==undefined ? "completed" : "paid"
         : r.state==="ready" && r.captureAttempts===0 && r.firstCaptureAttemptAt===undefined ? "ready" : "pending",
       phase1:r.snapshot,...(r.medical ? {medical:r.medical} : {}),auth:value,...(receipt ? {receipt} : {}),
       order:{internalOrderUUID:r.internalOrderUUID,paypalOrderId:r.paypalOrderId!,paymentToken:r.paymentToken,
-        amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:"sandbox",is_test:true}};
+        amount:dollars(r.totalCents),shipping_fee:dollars(r.shippingCents),mode:r.mode,is_test:r.is_test}};
   }
   return async (action:string,body:unknown):Promise<unknown> => {
     if (action === "quote") {
@@ -258,9 +260,7 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
     switch(action) {
       case "config": {
         z.object({demo_mode:z.literal(false)}).strict().parse(body);
-        const c=await (deps.config ?? getTirzepatideLpNetvalveConfig)();
-        if (c.mode!=="sandbox") throw new Error("Redesign only supports the existing NetValve Sandbox.");
-        return {provider:"netvalve",mode:"sandbox"};
+        return getRedesignGlp1NetvalvePublicConfig({...deps.config?{config:deps.config}:{}});
       }
       case "fields":
       case "netvalveFields":
@@ -342,7 +342,7 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
       case "complete": {
         const input=z.object({auth,medical:z.unknown()}).strict().parse(body);
         const receipt=await payment.status(input.auth);
-        if(receipt.status!=="COMPLETED" || receipt.mode!=="sandbox" || receipt.is_test!==true) throw new Error("Payment is not verified.");
+        if(receipt.status!=="COMPLETED" || (receipt.mode!=="sandbox" && receipt.mode!=="live") || receipt.is_test!==(receipt.mode==="sandbox")) throw new Error("Payment is not verified.");
         await readAuthorized(input.auth);
         const m=redesignGlp1MedicalSchema.parse(input.medical);
         return store.withRecord(input.auth.clientCheckoutUUID.toLowerCase(),async locked => {
@@ -355,7 +355,9 @@ export function createRedesignGlp1Api(deps:RedesignGlp1Dependencies = {}) {
             if(required && !m.flagged_details[key]) throw new Error("Incomplete review file.");
           }
           if(r.completedAt===undefined) {const event=finalizeRedesignMedical(r,m,clock());await locked.save(r);report(event);}
-          return {status:"completed",clinical_dispatch:"disabled",message:"Sandbox review saved; no clinical submission or patient messages."};
+          return {status:"completed",clinical_dispatch:"disabled",message:r.mode==="sandbox"
+            ? "Sandbox review saved; no clinical submission or patient messages."
+            : "Review saved; no clinical submission or patient messages."};
         });
       }
       default: throw new Error("Unknown redesign action.");

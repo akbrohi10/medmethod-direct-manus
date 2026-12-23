@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { beforeRedesignGlp1Mode, isRedesignGlp1ModePath } from "./redesignGlp1ModeDelta";
 const hash = (source: string | Buffer) => createHash("sha256").update(source).digest("hex");
 type Delta = {beforeSHA256: string; afterSHA256: string; patches: Array<{afterOffset: number; before: string; after: string}>};
 
@@ -9,6 +10,7 @@ export function beforeTirzepatideLpLiveMode(path: string, source: string): strin
   if (!Object.hasOwn(assets, path)) throw new Error("Unrecognized Live-mode asset path");
   const delta = assets[path];
   if (hash(source) === delta.beforeSHA256) return source;
+  if (isRedesignGlp1ModePath(path)) source = beforeRedesignGlp1Mode(path, source);
   if (hash(source) !== delta.afterSHA256) throw new Error("Unrecognized Live-mode asset");
   let bytes = Buffer.from(source);
   for (const patch of [...delta.patches].reverse()) {

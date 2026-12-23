@@ -2135,7 +2135,7 @@
           if(!demoAccessAllowed()) return;
           if (!orderVerified) emitNeutral("payment_success");
           orderVerified=true; paymentReady=true;
-          $("p2PaymentStatus").textContent=demoEnabled ? "Mock checkout verified — no charge" : "Sandbox checkout verified — no real charge";
+          $("p2PaymentStatus").textContent=demoEnabled ? "Mock checkout verified — no charge" : netvalveSandboxReceipt() ? "Sandbox checkout verified — no real charge" : "Payment verified";
           syncDemoControls();
           if(!phase2Added){ flow=flow.concat(P2,["v-confirm"]);phase2Added=true;buildDetails(); }
           if(P2.indexOf(flow[idx])<0)goTo(flow.indexOf("p2-intro"));
@@ -2143,7 +2143,7 @@
         function initializePayment(){ if(!demoAccessAllowed()||recoveryPending||recoveryBlocked||paymentReady||paymentInitializing||orderVerified) return; if(!api||typeof api.init!=="function")return showError("Draft secure checkout is unavailable. No payment or clinical information was sent."); paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:paymentError,onVerified:paidScreen,getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){try{quotes[S.plan]=context.validateQuote(updated,S.plan,shippingState());renderQuote();}catch(issue){quotes={};quote=null;renderQuote();showError("The order total could not be verified. Please check payment status before paying again.");}},onPaymentAttempt:function(status){
           if(status==="started") emitNeutral("payment_started");
           else if(status==="failed") emitNeutral("payment_failed");
-        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r && r.status==="ready";if(!paymentReady && !demoRequested)showError("Draft secure checkout is disabled pending catalog verification.");if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
+        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r && r.status==="ready";if(!paymentReady && !demoRequested)showError("Draft secure checkout is disabled pending catalog verification.");if(demoRequested&&!paymentReady){demoUnavailable();return;}if(flow[idx]==="v-checkout")noteEl.textContent=defaultNote("v-checkout");renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
 
         /* ---------------- Progress / chrome ---------------- */
         function segInfo(id) {
@@ -2183,6 +2183,10 @@
           if (demoEnabled && demoInfo.checkout === "simulated" && id === "v-checkout") return "Simulated checkout — no payment transaction or charge. Dummy card display only.";
           if (demoEnabled && (P2.indexOf(id) > -1 || id === "v-confirm")) return "Demo data only — no clinical submission.";
           if (netvalveSandboxReceipt() && (P2.indexOf(id) > -1 || id === "v-confirm")) return "SANDBOX TEST — no real charge, clinical submission or patient messages.";
+          if (id === "v-checkout") {
+            var mode = api && typeof api.getPaymentMode === "function" ? api.getPaymentMode() : null;
+            return mode === "sandbox" ? FOOT_NOTES[id] : mode === "live" ? "Corepay / NetValve · Secure card fields. Your card will be charged when you complete your order." : "Corepay / NetValve · Secure card fields.";
+          }
           if (FOOT_NOTES[id]) return FOOT_NOTES[id];
           if (P2.indexOf(id) > -1) return "Phase 2 · " + PHASE2_TIME + " · Draft review only. No clinical submission or patient messages.";
           if (id === "v-confirm") return "MedMethod Direct · Doctor-led care, from home";

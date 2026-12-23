@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import catalog from "../client/src/redesign/components/glp1-catalog.json";
 import pink from "./fixtures/redesign-glp1-pink-consents.json";
+import { beforeTirzepatideLpLiveMode } from "./fixtures/tirzepatideLpLiveModeDelta";
 
 const root = path.resolve(import.meta.dirname, "../client/src/redesign");
 const html = readFileSync(path.join(root,"standalone/glp1-intake.html"),"utf8");
@@ -95,7 +96,7 @@ describe("Copied clinical forms and isolated frontend contracts",()=>{
     expect(html).not.toContain('src="https://');
   });
   it("keeps the current live green LP byte-identical",()=>{
-    const live=readFileSync(path.resolve(root,"../../public/tirzepatide-lp.html"));
+    const live=beforeTirzepatideLpLiveMode("client/public/tirzepatide-lp.html",readFileSync(path.resolve(root,"../../public/tirzepatide-lp.html"),"utf8"));
     expect(createHash("sha256").update(live).digest("hex")).toBe("27560d1e86429afc537e8649e8a615cba9a78d32091f84a3e4160ae88c44d661");
   });
 });

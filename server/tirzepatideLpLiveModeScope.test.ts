@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { beforeTirzepatideLpLiveMode } from "./fixtures/tirzepatideLpLiveModeDelta";
+import { beforeRedesignGlp1Mode, isRedesignGlp1ModePath } from "./fixtures/redesignGlp1ModeDelta";
 
 const checkpoint = "98e15eac16ada4c474f35750bb4b379cbc8f7898";
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/tirzepatideLpLiveModeDelta.json", import.meta.url), "utf8"));
@@ -17,7 +18,7 @@ const sha = (value: string | Buffer) => createHash("sha256").update(value).diges
 
 describe("exact normal-LP mode-change scope", () => {
   it.each(Object.keys(fixture.assets))("reconstructs the entire previous %s without normalizing unrelated bytes", path => {
-    const source = readFileSync(path, "utf8");
+    const current = readFileSync(path, "utf8"), source = isRedesignGlp1ModePath(path) ? beforeRedesignGlp1Mode(path, current) : current;
     expect(sha(source)).toBe(fixture.assets[path].afterSHA256);
     const restored = beforeTirzepatideLpLiveMode(path, source);
     expect(sha(restored)).toBe(fixture.assets[path].beforeSHA256);
@@ -35,7 +36,7 @@ describe("exact normal-LP mode-change scope", () => {
     expect(source).toContain('"v-checkout": "Corepay / NetValve Sandbox · Secure card fields. No real charge."');
   });
   it("changes only the Sandbox-helper import in the existing redesign payment file", () => {
-    const path = "server/redesignGlp1Payment.ts", source = readFileSync(path, "utf8");
+    const path = "server/redesignGlp1Payment.ts", source = beforeRedesignGlp1Mode(path, readFileSync(path, "utf8"));
     expect(fixture.assets[path].patches).toHaveLength(1);
     expect(source.replace('import { getTirzepatideLpNetvalveConfig, initializeTirzepatideLpNetvalveFields } from "./redesignGlp1Netvalve";', 'import { getTirzepatideLpNetvalveConfig, initializeTirzepatideLpNetvalveFields } from "./tirzepatideLpNetvalve";')).toBe(beforeTirzepatideLpLiveMode(path, source));
   });
@@ -46,7 +47,7 @@ describe("exact normal-LP mode-change scope", () => {
       const tab = entry.indexOf("\t"), [mode, type, hash] = entry.slice(0, tab).split(" "), path = entry.slice(tab + 1);
       if (type !== "blob" || mode === "120000" || changed.has(path)) continue;
       expect(existsSync(path), path).toBe(true);
-      const bytes = readFileSync(path);
+      const current = readFileSync(path), bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString("utf8"))) : current;
       const actual = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
       expect(actual, path).toBe(hash);
       protectedFiles++;

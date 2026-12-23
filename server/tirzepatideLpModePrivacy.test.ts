@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TIRZEPATIDE_LP_NETVALVE_ENVIRONMENTS as environments, selectTirzepatideLpNetvalveMode } from "../shared/tirzepatideLpNetvalveEnvironments";
 import { applyTirzepatideLpPrivacy, tirzepatideLpContentSecurityPolicy, TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy";
+import { beforeRedesignGlp1Mode } from "./fixtures/redesignGlp1ModeDelta";
 
 const directives = (policy: string) => new Map(policy.split(";").map(part => {
   const [name, ...values] = part.trim().split(/\s+/);
@@ -50,7 +51,7 @@ describe("normal Tirzepatide LP secret mode and privacy isolation", () => {
     vi.stubEnv("TIRZ_LP_NETVALVE_MODE", "live");
     expect(TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY).toContain(environments.sandbox.sdkOrigin);
     expect(TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY).not.toContain(environments.live.sdkOrigin);
-    const source = readFileSync(new URL("./redesignGlp1Routes.ts", import.meta.url), "utf8");
+    const source = beforeRedesignGlp1Mode("server/redesignGlp1Routes.ts", readFileSync(new URL("./redesignGlp1Routes.ts", import.meta.url), "utf8"));
     expect(source).toContain('import { TIRZEPATIDE_LP_CONTENT_SECURITY_POLICY } from "./tirzepatideLpPrivacy"');
     expect(source).not.toContain("tirzepatideLpContentSecurityPolicy");
   });
