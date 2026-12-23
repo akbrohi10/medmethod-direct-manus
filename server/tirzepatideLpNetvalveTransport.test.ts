@@ -259,9 +259,21 @@ function domHarness() {
 function harness(
   onConfirmedPayment?: Parameters<
     typeof createTirzepatideLpNetvalveTransport
-  >[0]["onConfirmedPayment"]
+  >[0]["onConfirmedPayment"],
+  mode: TirzepatideLpNetvalveFields["mode"] = "sandbox"
 ) {
   const dom = domHarness();
+  const config = { ...CONFIG, mode };
+  const fields = {
+    ...FIELDS,
+    mode,
+    scriptSrc: mode === "sandbox" ? FIELDS.scriptSrc : FIELDS.scriptSrc.replace(
+      "https://tokenfield.uat.sandbox-netvalve.com",
+      "https://tokenfield.netvalve.com"
+    ),
+  };
+  const order = { ...ORDER, mode, is_test: mode === "sandbox" };
+  const receipt = { ...RECEIPT, mode, is_test: mode === "sandbox" };
   let callbacks!: TirzepatideLpNetvalveOptions;
   const methods = {
     validateFields: vi.fn(async () => true),
@@ -284,8 +296,8 @@ function harness(
     }),
   };
   const rpc = {
-    config: { query: vi.fn(async () => CONFIG) },
-    netvalveFields: { query: vi.fn(async () => FIELDS) },
+    config: { query: vi.fn(async () => config) },
+    netvalveFields: { query: vi.fn(async () => fields) },
     quote: {
       query: vi.fn(async () => ({
         served: true,
@@ -296,9 +308,9 @@ function harness(
         total: "164.73",
       })),
     },
-    createOrder: { mutate: vi.fn(async () => ORDER) },
-    capture: { mutate: vi.fn(async () => RECEIPT) },
-    status: { mutate: vi.fn(async () => RECEIPT) },
+    createOrder: { mutate: vi.fn(async () => order) },
+    capture: { mutate: vi.fn(async () => receipt) },
+    status: { mutate: vi.fn(async () => receipt) },
     retryDeclined: { mutate: vi.fn(async () => ({ checkout_uuid: NEXT })) },
     complete: { mutate: vi.fn(async () => ({ status: "completed" as const })) },
     restore: {
@@ -340,6 +352,10 @@ function harness(
   return {
     ...dom,
     api,
+    config,
+    fields,
+    order,
+    receipt,
     rpc,
     sdk,
     methods,
@@ -433,9 +449,9 @@ describe("isolated NetValve Sandbox checkout transport", () => {
     expect(errorLabel.hasAttribute("data-cs-mask")).toBe(true);
   });
 
-  it("rejects live/key-bearing config without minting or loading fields", async () => {
+  it("rejects unknown-mode/key-bearing config without minting or loading fields", async () => {
     for (const config of [
-      { ...CONFIG, mode: "live" },
+      { ...CONFIG, mode: "production" },
       { ...CONFIG, clientId: "not-public" },
       { ...CONFIG, apiKey: "never-browser" },
     ]) {
@@ -1663,5 +1679,417 @@ describe("NetValve factory-only confirmed-payment hook", () => {
     expect(h.api.getReceipt()?.status).toBe("COMPLETED");
     expect(await h.api.complete({})).toEqual({ status: "completed" });
     pending.resolve();
+  });
+});
+
+/** Every case uses the actual adapter with injected RPC/FakeDOM; no provider code runs. */
+describe("normal NetValve server-selected Live and Sandbox mode binding", () => {
+  const modes = ["sandbox", "live"] as const;
+  const otherMode = (mode: (typeof modes)[number]) => mode === "live" ? "sandbox" : "live";
+  const liveFields: TirzepatideLpNetvalveFields = {
+    ...FIELDS,
+    mode: "live",
+    scriptSrc: FIELDS.scriptSrc.replace(
+      "https://tokenfield.uat.sandbox-netvalve.com",
+      "https://tokenfield.netvalve.com"
+    ),
+  };
+
+  it.each(modes)("creates and captures only exact %s mode/is_test and confirms once", async mode => {
+    const confirmed = vi.fn();
+    const h = harness(confirmed, mode);
+    expect(h.api.getPaymentMode()).toBeNull();
+    expect(h.rpc.config.query).not.toHaveBeenCalled();
+    await h.initialize();
+    expect(h.api.getPaymentMode()).toBe(mode);
+    expect(h.scripts[0].src).toBe(h.fields.scriptSrc);
+    expect(h.scripts[0].integrity).toBe(FIELDS.integrity);
+    expect(h.scripts[0].crossOrigin).toBe("anonymous");
+    expect(h.scripts[0].referrerPolicy).toBe("no-referrer");
+    expect(h.rpc.config.query.mock.calls).toEqual([[{ demo_mode: false }]]);
+    expect(h.rpc.netvalveFields.query.mock.calls).toEqual([[]]);
+    const note = h.root.querySelector("form")!.querySelector("p")!.textContent;
+    if (mode === "sandbox") expect(note).toBe("NetValve Sandbox — test cards only. No real charge.");
+    else {
+      expect(note).toBe("Secure card payment processed by Corepay / NetValve.");
+      expect(note).not.toMatch(/Sandbox|test cards|No real charge/i);
+    }
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "verified", orderID: ORDER.paypalOrderId });
+    expect(h.rpc.createOrder.mutate.mock.calls).toEqual([[{
+      checkout_uuid: CHECKOUT, phase1: PHASE1, demo_mode: false,
+    }]]);
+    expect(h.rpc.capture.mutate.mock.calls).toEqual([[{ ...AUTH, netvalvePaymentToken: SESSION }]]);
+    expect(h.api.getReceipt()).toMatchObject({ provider: "netvalve", mode, is_test: mode === "sandbox", status: "COMPLETED" });
+    expect(h.api.getReceipt()).not.toHaveProperty("paymentToken");
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect(h.dependencies.onVerified).toHaveBeenCalledOnce();
+    h.callbacks.onSubmitPayment(SESSION);
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "verified" });
+    await h.api.complete({});
+    await h.api.complete({});
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.complete.mutate).toHaveBeenCalledOnce();
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect(h.appendChild).toHaveBeenCalledOnce();
+  });
+
+  it.each(modes)("rejects %s config with the opposite fields mode before any DOM or SDK work", async mode => {
+    const h = harness(undefined, mode);
+    h.rpc.netvalveFields.query.mockResolvedValue(mode === "live" ? FIELDS : liveFields);
+    expect(await h.api.initialize(h.dependencies)).toEqual({ status: "error" });
+    expect(h.rpc.config.query).toHaveBeenCalledOnce();
+    expect(h.rpc.netvalveFields.query).toHaveBeenCalledOnce();
+    expect(h.appendChild).not.toHaveBeenCalled();
+    expect(h.sdk.initTokenFields).not.toHaveBeenCalled();
+    expect(h.number.children).toHaveLength(0);
+    expect(h.root.querySelector("form")).toBeNull();
+    expect(h.rpc.createOrder.mutate).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "not-ready" });
+  });
+
+  it.each(modes)("ignores URL, global and extra client flags rather than selecting %s authority", async mode => {
+    const h = harness(undefined, mode);
+    const readLocation = vi.fn(() => { throw new Error("unsigned URL must not be read"); });
+    Object.defineProperty(h.browser, "location", { get: readLocation });
+    const readMode = vi.fn(() => { throw new Error("client mode must not be read"); });
+    Object.defineProperty(h.browser, "NETVALVE_MODE", { get: readMode });
+    const api = createTirzepatideLpNetvalveTransport({
+      rpc: h.rpc as TirzepatideLpNetvalveRpc,
+      browser: h.browser,
+      ...{ mode: otherMode(mode), demoMode: true, is_test: mode !== "sandbox" },
+    });
+    const initialized = api.initialize(h.dependencies);
+    await vi.waitFor(() => expect(h.scripts).toHaveLength(1));
+    h.browser.Netvalve = h.sdk;
+    h.scripts[0].dispatchEvent(new Event("load"));
+    expect(await initialized).toEqual({ status: "ready" });
+    expect((await api.submit(PHASE1)).status).toBe("verified");
+    expect(api.getReceipt()).toMatchObject({ mode, is_test: mode === "sandbox" });
+    expect(readLocation).not.toHaveBeenCalled();
+    expect(readMode).not.toHaveBeenCalled();
+    expect(h.rpc.config.query).toHaveBeenCalledWith({ demo_mode: false });
+  });
+
+  it.each(modes)("freezes the validated %s config rather than rebinding a mutated response", async mode => {
+    const h = harness(undefined, mode);
+    await h.initialize();
+    h.config.mode = otherMode(mode);
+    h.fields.mode = otherMode(mode);
+    h.rpc.config.query.mockResolvedValue({ ...CONFIG, mode: otherMode(mode) });
+    expect(h.api.getPaymentMode()).toBe(mode);
+    expect((await h.api.submit(PHASE1)).status).toBe("verified");
+    expect(h.api.getReceipt()).toMatchObject({ mode, is_test: mode === "sandbox" });
+    expect(h.rpc.config.query).toHaveBeenCalledOnce();
+    expect(h.sdk.initTokenFields).toHaveBeenCalledOnce();
+    expect(h.rpc.netvalveFields.query).toHaveBeenCalledOnce();
+  });
+
+  for (const mode of modes) {
+    it.each([
+      { mode: otherMode(mode), is_test: otherMode(mode) === "sandbox" },
+      { mode, is_test: mode !== "sandbox" },
+      { mode, is_test: "false" },
+      { mode, is_test: undefined },
+    ])(`rejects unbound ${mode} order %# before SDK tokenization or capture`, async invalid => {
+      const h = harness(undefined, mode);
+      await h.initialize();
+      h.rpc.createOrder.mutate.mockResolvedValue({ ...h.order, ...invalid } as typeof h.order);
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "uncertain" });
+      expect(h.tokenize).not.toHaveBeenCalled();
+      expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+      expect(h.api.getReceipt()).toBeNull();
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "uncertain" });
+      expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+      expect(h.rpc.retryDeclined.mutate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { mode: otherMode(mode), is_test: otherMode(mode) === "sandbox" },
+      { mode, is_test: mode !== "sandbox" },
+      { mode, is_test: "false" },
+      { simulated: true },
+      { payment_verified: false },
+      { provider: "paypal" },
+    ])(`never promotes cross-mode or synthetic ${mode} receipt %#`, async invalid => {
+      const confirmed = vi.fn();
+      const h = harness(confirmed, mode);
+      await h.initialize();
+      h.rpc.capture.mutate.mockResolvedValue({ ...h.receipt, ...invalid } as typeof h.receipt);
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "uncertain" });
+      expect(h.api.getReceipt()).toBeNull();
+      expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+      expect(confirmed).not.toHaveBeenCalled();
+      expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "uncertain" });
+      await expect(h.api.complete({})).rejects.toThrow(UNCERTAIN);
+      expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+      expect(h.rpc.complete.mutate).not.toHaveBeenCalled();
+    });
+  }
+
+  it("retains one Live order/capture through rapid clicks and duplicate SDK callbacks", async () => {
+    const confirmed = vi.fn();
+    const h = harness(confirmed, "live");
+    await h.initialize();
+    h.tokenize.mockImplementation(() => {
+      h.callbacks.onSubmitPayment(SESSION);
+      h.callbacks.onSubmitPayment(SESSION);
+    });
+    const captured = deferred<typeof h.receipt>();
+    h.rpc.capture.mutate.mockReturnValue(captured.promise);
+    const first = h.api.submit(PHASE1);
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "busy" });
+    await vi.waitFor(() => expect(h.rpc.capture.mutate).toHaveBeenCalledOnce());
+    h.callbacks.onSubmitPayment(SESSION);
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "busy" });
+    captured.resolve(h.receipt);
+    expect((await first).status).toBe("verified");
+    h.callbacks.onSubmitPayment(SESSION);
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "verified" });
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+    expect(h.tokenize).toHaveBeenCalledOnce();
+    expect(confirmed).toHaveBeenCalledOnce();
+  });
+
+  it("stops Live capture before tokenization until the displayed order quote is reviewed", async () => {
+    const h = harness(undefined, "live");
+    let displayed: TirzepatideLpQuote = {
+      served: true, state: "Texas", plan: "monthly", medication_cents: 14900,
+      shipping_fee: "10.00", total: "159.00",
+    };
+    Object.assign(h.dependencies, {
+      getDisplayedQuote: () => displayed,
+      onOrderQuoteChanged: (quote: TirzepatideLpQuote) => { displayed = quote; },
+    });
+    await h.initialize();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "error" });
+    expect(h.tokenize).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.dependencies.onError).toHaveBeenLastCalledWith(QUOTE_CHANGED);
+    expect(displayed).toMatchObject({ shipping_fee: ORDER.shipping_fee, total: ORDER.amount });
+    expect((await h.api.submit(PHASE1)).status).toBe("verified");
+    expect(h.rpc.createOrder.mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+    expect(h.api.getReceipt()).toMatchObject({ mode: "live", is_test: false });
+  });
+
+  it("allows only an exact Live decline to reconcile once without a second field session", async () => {
+    const h = harness(undefined, "live");
+    await h.initialize();
+    h.rpc.capture.mutate.mockRejectedValueOnce(new Error(DECLINED));
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "declined" });
+    expect((await h.api.submit(PHASE1)).status).toBe("verified");
+    expect(h.rpc.retryDeclined.mutate).toHaveBeenCalledWith(AUTH);
+    expect(h.rpc.createOrder.mutate).toHaveBeenLastCalledWith({
+      checkout_uuid: NEXT, phase1: PHASE1, demo_mode: false,
+    });
+    expect(h.api.getReceipt()).toMatchObject({ mode: "live", is_test: false });
+    expect(h.sdk.initTokenFields).toHaveBeenCalledOnce();
+    expect(h.rpc.netvalveFields.query).toHaveBeenCalledOnce();
+  });
+
+  it.each(["createOrder", "capture"] as const)("never replays a lost Live %s response", async operation => {
+    const h = harness(undefined, "live");
+    await h.initialize();
+    h.rpc[operation].mutate.mockRejectedValue(new Error("Lost response"));
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "uncertain" });
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "uncertain" });
+    expect(h.rpc[operation].mutate).toHaveBeenCalledOnce();
+    expect(h.rpc.retryDeclined.mutate).not.toHaveBeenCalled();
+    expect(h.api.getReceipt()).toBeNull();
+  });
+
+  it("does not promote a Live capture arriving after the acknowledgement deadline", async () => {
+    const confirmed = vi.fn();
+    const h = harness(confirmed, "live");
+    await h.initialize();
+    vi.useFakeTimers();
+    const captured = deferred<typeof h.receipt>();
+    h.rpc.capture.mutate.mockReturnValue(captured.promise);
+    const submitted = h.api.submit(PHASE1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await submitted).toEqual({ status: "uncertain" });
+    captured.resolve(h.receipt);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.api.getReceipt()).toBeNull();
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "uncertain" });
+    expect(h.rpc.capture.mutate).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    { scriptSrc: liveFields.scriptSrc.replace("https:", "http:") },
+    { scriptSrc: liveFields.scriptSrc.replace("tokenfield.netvalve.com", "tokenfield.netvalve.com.evil.test") },
+    { scriptSrc: liveFields.scriptSrc.replace("tokenfield.netvalve.com", "sub.tokenfield.netvalve.com") },
+    { scriptSrc: liveFields.scriptSrc.replace("tokenfield.netvalve.com", "tokenfield.netvalve.com:444") },
+    { scriptSrc: liveFields.scriptSrc.replace("tokenfield.netvalve.com", "tokenfield.netvalve.com.") },
+    { scriptSrc: liveFields.scriptSrc.replace("tokenfield.netvalve.com", "arbitrary.example.test") },
+    { scriptSrc: FIELDS.scriptSrc },
+    { scriptSrc: liveFields.scriptSrc.replace("https://", "https://user:password@") },
+    { scriptSrc: liveFields.scriptSrc.replace("/sdk/index.", "/assets/index-") },
+    { scriptSrc: `${liveFields.scriptSrc}#fragment` },
+    { scriptSrc: `${liveFields.scriptSrc}&mode=live` },
+    { scriptSrc: `${liveFields.scriptSrc}&paymentToken=${SESSION}` },
+    { scriptSrc: `${liveFields.scriptSrc}&jwtToken=duplicate` },
+    { scriptSrc: liveFields.scriptSrc.replace(SESSION, NEXT) },
+    { integrity: SESSION },
+    { integrity: "sha384-invalid" },
+    { integrity: `sha384-${"A".repeat(64)} sha384-${"B".repeat(64)}` },
+    { integrity: "" },
+    { paymentToken: AUTH_TOKEN },
+    { apiKey: "not-public" },
+    { provider: "paypal" },
+  ])("rejects unsafe Live SDK URL/SRI/fields %# with zero SDK work", async invalid => {
+    const h = harness(undefined, "live");
+    h.rpc.netvalveFields.query.mockResolvedValue({ ...liveFields, ...invalid } as typeof h.fields);
+    expect(await h.api.initialize(h.dependencies)).toEqual({ status: "error" });
+    expect(h.appendChild).not.toHaveBeenCalled();
+    expect(h.sdk.initTokenFields).not.toHaveBeenCalled();
+    expect(h.rpc.createOrder.mutate).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.number.children).toHaveLength(0);
+  });
+
+  it.each(["scriptSrc", "integrity", "paymentToken", "mode"] as const)("rejects a fields %s getter without invoking it", async key => {
+    const h = harness(undefined, "live");
+    const getter = vi.fn(() => liveFields[key]);
+    const invalid = Object.defineProperty({ ...liveFields }, key, { get: getter });
+    h.rpc.netvalveFields.query.mockResolvedValue(invalid);
+    expect(await h.api.initialize(h.dependencies)).toEqual({ status: "error" });
+    expect(getter).not.toHaveBeenCalled();
+    expect(h.appendChild).not.toHaveBeenCalled();
+  });
+
+  for (const mode of modes) {
+    it.each([
+      FIELDS.scriptSrc,
+      liveFields.scriptSrc,
+      "http://tokenfield.netvalve.com/already-present.js",
+    ])(`rejects either known preloaded SDK host for ${mode} initialization: %s`, async src => {
+      const h = harness(undefined, mode);
+      const existing = new ElementMock("SCRIPT");
+      existing.src = src;
+      h.scripts.push(existing);
+      expect(await h.api.initialize(h.dependencies)).toEqual({ status: "error" });
+      expect(h.appendChild).not.toHaveBeenCalled();
+      expect(h.sdk.initTokenFields).not.toHaveBeenCalled();
+      expect(existing.remove).not.toHaveBeenCalled();
+    });
+  }
+
+  it("does not adopt preexisting Live global SDK methods", async () => {
+    const h = harness(undefined, "live");
+    h.browser.Netvalve = h.sdk;
+    expect(await h.api.initialize(h.dependencies)).toEqual({ status: "error" });
+    expect(h.appendChild).not.toHaveBeenCalled();
+    expect(h.sdk.initTokenFields).not.toHaveBeenCalled();
+  });
+
+  it("single-flights one Live document and refuses a second mode/session or transport", async () => {
+    const h = harness(undefined, "live");
+    const first = loadTirzepatideLpNetvalveSdk(h.browser, liveFields);
+    expect(loadTirzepatideLpNetvalveSdk(h.browser, { ...liveFields })).toBe(first);
+    await expect(loadTirzepatideLpNetvalveSdk(h.browser, FIELDS)).rejects.toThrow();
+    await expect(loadTirzepatideLpNetvalveSdk(h.browser, {
+      ...liveFields, paymentToken: NEXT, scriptSrc: liveFields.scriptSrc.replace(SESSION, NEXT),
+    })).rejects.toThrow();
+    await vi.waitFor(() => expect(h.scripts).toHaveLength(1));
+    h.browser.Netvalve = h.sdk;
+    h.scripts[0].dispatchEvent(new Event("load"));
+    expect(await first).toBe(h.sdk);
+    expect(h.appendChild).toHaveBeenCalledOnce();
+
+    // A fresh adapter cannot claim an already-initialized card document.
+    const mounted = harness(undefined, "live");
+    await mounted.initialize();
+    const other = createTirzepatideLpNetvalveTransport({ rpc: mounted.rpc as TirzepatideLpNetvalveRpc, browser: mounted.browser });
+    expect(await other.initialize(mounted.dependencies)).toEqual({ status: "error" });
+    expect(mounted.appendChild).toHaveBeenCalledOnce();
+    expect(mounted.sdk.initTokenFields).toHaveBeenCalledOnce();
+    expect(mounted.rpc.config.query).toHaveBeenCalledOnce();
+  });
+});
+
+describe("verified historical restore is independent of the current checkout mode", () => {
+  for (const mode of ["sandbox", "live"] as const) {
+    for (const provider of ["netvalve", "paypal"] as const) {
+      it.each(["restore", "resume"] as const)(`%s original paid ${provider} ${mode} record without reading current config or loading fields`, async method => {
+        const confirmed = vi.fn();
+        const h = harness(confirmed, mode === "sandbox" ? "live" : "sandbox");
+        const legacy = provider === "paypal";
+        const auth = { ...AUTH, paypalOrderId: legacy ? "OLDPAYPALORDER123" : ORDER.paypalOrderId };
+        const checked = {
+          internalOrderUUID: INTERNAL, paypalOrderId: auth.paypalOrderId,
+          captureId: legacy ? "OLDCAPTURE123" : "12345", amount: ORDER.amount,
+          shipping_fee: ORDER.shipping_fee, provider, mode, is_test: mode === "sandbox", status: "COMPLETED" as const,
+        };
+        h.rpc.config.query.mockRejectedValue(new Error("Current credentials unavailable"));
+        h.rpc[method].mutate.mockResolvedValue({ phase1: PHASE1, auth, status: "paid" });
+        h.rpc.status.mutate.mockResolvedValue(checked as unknown as typeof h.receipt);
+        expect((await h.api[method](AUTH_TOKEN)).status).toBe("paid");
+        expect(h.rpc.status.mutate).toHaveBeenCalledWith(auth);
+        expect(h.api.getReceipt()).toEqual(checked);
+        expect(h.api.getPaymentMode()).toBeNull();
+        expect(await h.api.initialize(h.dependencies)).toEqual({ status: "unavailable" });
+        expect(await h.api.submit(PHASE1)).toEqual({ status: "blocked", reason: "verified" });
+        expect(await h.api.complete({ notes: "synthetic medical details" })).toEqual({ status: "completed" });
+        expect(h.rpc.complete.mutate).toHaveBeenCalledWith({ auth, medical: { notes: "synthetic medical details" } });
+        expect(h.rpc.config.query).not.toHaveBeenCalled();
+        expect(h.rpc.netvalveFields.query).not.toHaveBeenCalled();
+        expect(h.appendChild).not.toHaveBeenCalled();
+        expect(h.rpc.createOrder.mutate).not.toHaveBeenCalled();
+        expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+        expect(confirmed).not.toHaveBeenCalled();
+        expect(h.dependencies.onVerified).not.toHaveBeenCalled();
+      });
+    }
+  }
+
+  it.each(["sandbox", "live"] as const)("returns original completed %s record without re-completing or starting a checkout", async mode => {
+    const h = harness(undefined, mode === "sandbox" ? "live" : "sandbox");
+    h.rpc.resume.mutate.mockResolvedValue({ phase1: PHASE1, auth: AUTH, status: "completed" } as unknown as Awaited<ReturnType<typeof h.rpc.resume.mutate>>);
+    h.rpc.status.mutate.mockResolvedValue({ ...RECEIPT, mode, is_test: mode === "sandbox" });
+    expect((await h.api.resume(AUTH_TOKEN)).status).toBe("completed");
+    expect(await h.api.complete({})).toEqual({ status: "completed" });
+    expect(h.rpc.complete.mutate).not.toHaveBeenCalled();
+    expect(h.rpc.config.query).not.toHaveBeenCalled();
+    expect(h.appendChild).not.toHaveBeenCalled();
+    expect(h.rpc.createOrder.mutate).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { mode: "live", is_test: true },
+    { mode: "sandbox", is_test: false },
+    { mode: "live", is_test: false, simulated: true },
+    { mode: "sandbox", is_test: true, simulated: true },
+    { mode: "live", is_test: false, payment_verified: false },
+    { mode: "live", is_test: false, paypalOrderId: "NVFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" },
+  ])("rejects unverified or synthetic original NetValve records %#", async invalid => {
+    const h = harness(undefined, "live");
+    h.rpc.status.mutate.mockResolvedValue({ ...RECEIPT, ...invalid } as typeof h.receipt);
+    await expect(h.api.restore(AUTH_TOKEN)).rejects.toThrow(UNCERTAIN);
+    expect(h.api.getReceipt()).toBeNull();
+    expect(h.rpc.config.query).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
+    expect(h.appendChild).not.toHaveBeenCalled();
+    await expect(h.api.complete({})).rejects.toThrow(UNCERTAIN);
+  });
+
+  it("rejects a legacy Live test receipt rather than promoting it under new Live configuration", async () => {
+    const h = harness(undefined, "live");
+    const auth = { ...AUTH, paypalOrderId: "OLDPAYPALORDER123" };
+    h.rpc.restore.mutate.mockResolvedValue({ phase1: PHASE1, auth, status: "paid" });
+    h.rpc.status.mutate.mockResolvedValue({
+      ...RECEIPT, paypalOrderId: auth.paypalOrderId, captureId: "OLDCAPTURE123",
+      provider: "paypal", mode: "live", is_test: true,
+    } as unknown as typeof h.receipt);
+    await expect(h.api.restore(AUTH_TOKEN)).rejects.toThrow(UNCERTAIN);
+    expect(h.api.getReceipt()).toBeNull();
+    expect(h.rpc.config.query).not.toHaveBeenCalled();
+    expect(h.rpc.capture.mutate).not.toHaveBeenCalled();
   });
 });

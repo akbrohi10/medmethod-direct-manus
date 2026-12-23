@@ -1,5 +1,5 @@
 /**
- * Dormant, Sandbox-only NetValve Token Fields adapter. No entrypoint side effects.
+ * Dormant NetValve Token Fields adapter. No entrypoint side effects.
  * Official contract (reviewed 2026-12-08):
  * https://docs.netvalve.com/guides/integration-methods/token-fields/sdk-integration
  * https://docs.netvalve.com/guides/integration-methods/token-fields/js-sdk-conf
@@ -9,7 +9,7 @@
  * https://docs.netvalve.com/guides/integration-methods/token-fields/validation
  * https://docs.netvalve.com/guides/integration-methods/token-fields/styling
  * Initialization docs show an obsolete development host and UUID "integrity".
- * Only the parent's verified UAT host and real browser-enforced SRI are accepted.
+ * Only independently verified SDK origins and real browser-enforced SRI are accepted.
  * No documented reset/session-rotation method exists. Declined fields stay mounted;
  * a subsequent user submit revalidates/tokenizes through the same SDK. If a consumed
  * session cannot tokenize, stop safely rather than invent a reset or clear fields.
@@ -38,13 +38,17 @@ import {
   type TirzepatideLpCardReadyResult,
   type TirzepatideLpCardSubmitResult,
 } from "./tirzepatide-lp-card-fields";
+import {
+  TIRZEPATIDE_LP_NETVALVE_ENVIRONMENTS,
+  type TirzepatideLpNetvalveMode,
+} from "../shared/tirzepatideLpNetvalveEnvironments";
 
 export const TIRZEPATIDE_LP_NETVALVE_QUOTE_CHANGED_MESSAGE =
   "Your total changed. Please review the updated order summary and click Complete Order again.";
 
 export type TirzepatideLpNetvalveConfig = Readonly<{
   provider: "netvalve";
-  mode: "sandbox";
+  mode: TirzepatideLpNetvalveMode;
 }>;
 export type TirzepatideLpNetvalveFields = TirzepatideLpNetvalveConfig &
   Readonly<{
@@ -104,7 +108,8 @@ export interface TirzepatideLpNetvalveDependencies {
   onConfirmedPayment?(receipt: Readonly<TirzepatideLpReceipt>, auth: Readonly<TirzepatideLpCaptureInput>): unknown;
 }
 
-const ORIGIN = "https://tokenfield.uat.sandbox-netvalve.com";
+// Server-returned URLs are not authority to add a host. The shared map contains
+// independently verified exact origins, not browser-selected environments.
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CAPABILITY = /^[A-Za-z0-9_-]{43}$/;
@@ -174,16 +179,22 @@ function publicConfig(value: unknown): TirzepatideLpNetvalveConfig {
     !value ||
     typeof value !== "object" ||
     own(value, "provider") !== "netvalve" ||
-    own(value, "mode") !== "sandbox" ||
+    !["sandbox", "live"].includes(own(value, "mode") as string) ||
     Object.keys(value).some(key => !["provider", "mode"].includes(key))
   )
     throw failure(UNAVAILABLE);
-  return Object.freeze({ provider: "netvalve", mode: "sandbox" });
+  return Object.freeze({
+    provider: "netvalve",
+    mode: own(value, "mode") as TirzepatideLpNetvalveConfig["mode"],
+  });
 }
 function fieldsConfig(
   value: TirzepatideLpNetvalveFields
 ): TirzepatideLpNetvalveFields {
-  publicConfig({ provider: own(value, "provider"), mode: own(value, "mode") });
+  const config = publicConfig({ provider: own(value, "provider"), mode: own(value, "mode") });
+  const scriptSrc = own(value, "scriptSrc");
+  const paymentToken = own(value, "paymentToken");
+  const integrity = own(value, "integrity");
   if (
     !value ||
     Object.keys(value).some(
@@ -196,44 +207,44 @@ function fieldsConfig(
           "paymentToken",
         ].includes(key)
     ) ||
-    typeof value.scriptSrc !== "string" ||
-    value.scriptSrc.length > 8192 ||
-    typeof value.paymentToken !== "string" ||
-    !UUID.test(value.paymentToken) ||
-    typeof value.integrity !== "string" ||
+    typeof scriptSrc !== "string" ||
+    scriptSrc.length > 8192 ||
+    typeof paymentToken !== "string" ||
+    !UUID.test(paymentToken) ||
+    typeof integrity !== "string" ||
     !/^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$/.test(
-      value.integrity
+      integrity
     )
   )
     throw failure(UNAVAILABLE);
   let url: URL;
   try {
-    url = new URL(value.scriptSrc);
+    url = new URL(scriptSrc);
   } catch {
     throw failure(UNAVAILABLE);
   }
   if (
-    url.origin !== ORIGIN ||
+    url.origin !== TIRZEPATIDE_LP_NETVALVE_ENVIRONMENTS[config.mode].sdkOrigin ||
     url.username ||
     url.password ||
     url.hash ||
     !/^\/sdk\/index\.[A-Za-z0-9_-]+\.js$/.test(url.pathname) ||
-    url.searchParams.get("paymentToken") !== value.paymentToken ||
-    [...url.searchParams.keys()].some(
+    url.searchParams.get("paymentToken") !== paymentToken ||
+    Array.from(url.searchParams.keys()).some(
       key =>
         !["version", "paymentToken", "jwtToken", "correlationId"].includes(key)
     ) ||
-    [...url.searchParams.keys()].some(
+    Array.from(url.searchParams.keys()).some(
       key => url.searchParams.getAll(key).length !== 1
     )
   )
     throw failure(UNAVAILABLE);
   return Object.freeze({
     provider: "netvalve",
-    mode: "sandbox",
-    scriptSrc: value.scriptSrc,
-    integrity: value.integrity,
-    paymentToken: value.paymentToken,
+    mode: config.mode,
+    scriptSrc,
+    integrity,
+    paymentToken,
   });
 }
 
@@ -250,7 +261,9 @@ export function loadTirzepatideLpNetvalveSdk(
   }
   const previous = loads.get(browser.document);
   if (previous)
-    return previous.fields.scriptSrc === fields.scriptSrc &&
+    return previous.fields.mode === fields.mode &&
+      previous.fields.provider === fields.provider &&
+      previous.fields.scriptSrc === fields.scriptSrc &&
       previous.fields.integrity === fields.integrity &&
       previous.fields.paymentToken === fields.paymentToken
       ? previous.promise
@@ -260,9 +273,11 @@ export function loadTirzepatideLpNetvalveSdk(
     browser.Netvalve ||
     Array.from(browser.document.scripts).some(script => {
       try {
-        return /(^|\.)sandbox-netvalve\.com$/.test(
-          new URL(script.src).hostname
-        );
+        const url = new URL(script.src);
+        return /(^|\.)sandbox-netvalve\.com$/.test(url.hostname) ||
+          Object.values(TIRZEPATIDE_LP_NETVALVE_ENVIRONMENTS).some(
+            environment => new URL(environment.sdkOrigin).hostname === url.hostname
+          );
       } catch {
         return false;
       }
@@ -338,7 +353,7 @@ function validRestoredAuth(value: TirzepatideLpCaptureInput): boolean {
     LEGACY_PROVIDER_ID.test(value.paypalOrderId)
   );
 }
-function validOrder(value: TirzepatideLpCreateResult): boolean {
+function validOrder(value: TirzepatideLpCreateResult, mode: TirzepatideLpNetvalveConfig["mode"]): boolean {
   return (
     !!value &&
     UUID.test(value.internalOrderUUID) &&
@@ -346,11 +361,11 @@ function validOrder(value: TirzepatideLpCreateResult): boolean {
     CAPABILITY.test(value.paymentToken) &&
     MONEY.test(value.amount) &&
     MONEY.test(value.shipping_fee) &&
-    value.mode === "sandbox" &&
-    value.is_test === true
+    value.mode === mode &&
+    value.is_test === (mode === "sandbox")
   );
 }
-function validReceipt(value: TirzepatideLpReceipt): boolean {
+function validReceipt(value: TirzepatideLpReceipt, mode: TirzepatideLpNetvalveConfig["mode"]): boolean {
   const provider = own(value, "provider");
   return (
     !!value &&
@@ -361,8 +376,8 @@ function validReceipt(value: TirzepatideLpReceipt): boolean {
     DECIMAL_ID.test(value.captureId) &&
     MONEY.test(value.amount) &&
     MONEY.test(value.shipping_fee) &&
-    value.mode === "sandbox" &&
-    value.is_test === true &&
+    value.mode === mode &&
+    value.is_test === (mode === "sandbox") &&
     (provider === undefined || provider === "netvalve") &&
     own(value, "simulated") !== true &&
     own(value, "payment_verified") !== false
@@ -383,10 +398,17 @@ function validLegacyRestoredReceipt(value: TirzepatideLpReceipt): boolean {
     MONEY.test(value.shipping_fee) &&
     ["live", "sandbox"].includes(value.mode) &&
     typeof value.is_test === "boolean" &&
-    (value.mode !== "sandbox" || value.is_test === true) &&
+    value.is_test === (value.mode === "sandbox") &&
     (provider === undefined || provider === "paypal") &&
     own(value, "simulated") !== true &&
     own(value, "payment_verified") !== false
+  );
+}
+/** Original verified paid records may outlive the current mode or credentials. */
+function validRestoredReceipt(value: TirzepatideLpReceipt): boolean {
+  return !!value && (
+    (["sandbox", "live"].includes(value.mode) && validReceipt(value, value.mode)) ||
+    validLegacyRestoredReceipt(value)
   );
 }
 function receiptCopy(
@@ -409,14 +431,17 @@ function receiptCopy(
   });
 }
 
-/** Parent selects this factory only for its authorized NetValve Sandbox route. */
+/** Normal checkout mode comes only from validated server public configuration. */
 export function createTirzepatideLpNetvalveTransport({
   rpc,
   browser,
   onConfirmedPayment,
-}: TirzepatideLpNetvalveDependencies): Readonly<TirzepatideLpApi> {
+}: TirzepatideLpNetvalveDependencies): Readonly<TirzepatideLpApi & {
+  getPaymentMode(): TirzepatideLpNetvalveMode | null;
+}> {
   let dependencies: Readonly<TirzepatideLpInitializeDependencies> | undefined;
   let initialization: Promise<TirzepatideLpCardReadyResult> | undefined;
+  let config: TirzepatideLpNetvalveConfig | undefined;
   let sdk: TirzepatideLpNetvalveMethods | undefined;
   let cardForm: HTMLFormElement | undefined;
   let ready = false;
@@ -429,7 +454,7 @@ export function createTirzepatideLpNetvalveTransport({
   let order: Readonly<TirzepatideLpCreateResult> | undefined;
   let auth: Readonly<TirzepatideLpCaptureInput> | undefined;
   let receipt: Readonly<TirzepatideLpReceipt> | null = null;
-  let restoredLegacy = false;
+  let restoredPayment = false;
   let completionStatus: "paid" | "completed" | undefined;
   let sessionToken: string | undefined;
   let active:
@@ -563,7 +588,9 @@ export function createTirzepatideLpNetvalveTransport({
     const notice = document.createElement("p");
     notice.className = "payment-sandbox-note";
     notice.setAttribute("role", "note");
-    notice.textContent = "NetValve Sandbox — test cards only. No real charge.";
+    notice.textContent = config?.mode === "sandbox"
+      ? "NetValve Sandbox — test cards only. No real charge."
+      : "Secure card payment processed by Corepay / NetValve.";
     mask(notice);
     const button = document.createElement("button");
     button.id = BUTTON_ID;
@@ -617,8 +644,10 @@ export function createTirzepatideLpNetvalveTransport({
           claims.has(browser.document)
         )
           throw failure(UNAVAILABLE);
-        publicConfig(await bounded(rpc.config.query({ demo_mode: false })));
+        config = publicConfig(await bounded(rpc.config.query({ demo_mode: false })));
         const fields = fieldsConfig(await bounded(rpc.netvalveFields.query()));
+        if (fields.mode !== config.mode || fields.provider !== config.provider)
+          throw failure(UNAVAILABLE);
         sessionToken = fields.paymentToken;
         claims.add(browser.document);
         cardForm = prepareDom();
@@ -727,7 +756,7 @@ export function createTirzepatideLpNetvalveTransport({
       return Object.freeze({ status: "blocked", reason: "uncertain" });
     if (completionStatus)
       return Object.freeze({ status: "blocked", reason: "verified" });
-    if (!ready || !sdk || !cardForm)
+    if (!ready || !config || !sdk || !cardForm)
       return Object.freeze({ status: "blocked", reason: "not-ready" });
     setBusy(true); // Synchronous, before validation, reconciliation, or any await.
     let sensitiveWorkStarted = false;
@@ -786,15 +815,15 @@ export function createTirzepatideLpNetvalveTransport({
           }),
           SERVER_TIMEOUT_MS
         );
-        if (!validOrder(created)) throw failure();
+        if (!validOrder(created, config.mode)) throw failure();
         order = Object.freeze({
           internalOrderUUID: created.internalOrderUUID,
           paypalOrderId: created.paypalOrderId,
           paymentToken: created.paymentToken,
           amount: created.amount,
           shipping_fee: created.shipping_fee,
-          mode: "sandbox",
-          is_test: true,
+          mode: created.mode,
+          is_test: created.is_test,
         });
         auth = Object.freeze({
           clientCheckoutUUID: checkoutUUID,
@@ -854,7 +883,9 @@ export function createTirzepatideLpNetvalveTransport({
         throw failure();
       }
       if (
-        !validReceipt(checked) ||
+        !validReceipt(checked, config.mode) ||
+        checked.mode !== order.mode ||
+        checked.is_test !== order.is_test ||
         checked.internalOrderUUID !== order.internalOrderUUID ||
         checked.paypalOrderId !== order.paypalOrderId ||
         checked.amount !== order.amount ||
@@ -890,7 +921,6 @@ export function createTirzepatideLpNetvalveTransport({
       throw failure(UNCERTAIN);
     setBusy(true);
     try {
-      publicConfig(await bounded(rpc.config.query({ demo_mode: false })));
       const restored = await bounded(work(), SERVER_TIMEOUT_MS);
       if (
         !restored ||
@@ -901,7 +931,7 @@ export function createTirzepatideLpNetvalveTransport({
       const restoredPhase1 = freeze(validateTirzepatidePhase1(restored.phase1));
       const checked = await bounded(rpc.status.mutate(restored.auth), SERVER_TIMEOUT_MS);
       if (
-        (!validReceipt(checked) && !validLegacyRestoredReceipt(checked)) ||
+        !validRestoredReceipt(checked) ||
         checked.paypalOrderId !== restored.auth.paypalOrderId
       )
         throw failure();
@@ -913,7 +943,7 @@ export function createTirzepatideLpNetvalveTransport({
       checkoutUUID = auth.clientCheckoutUUID;
       snapshot = restoredPhase1;
       receipt = receiptCopy(checked);
-      restoredLegacy = validLegacyRestoredReceipt(checked);
+      restoredPayment = true;
       completionStatus = restored.status;
       return freeze({
         phase1: restoredPhase1,
@@ -932,6 +962,7 @@ export function createTirzepatideLpNetvalveTransport({
   }
   return Object.freeze({
     getDemoInfo: async () => null,
+    getPaymentMode: () => config?.mode ?? null,
     initialize,
     init: initialize,
     submit,
@@ -979,9 +1010,9 @@ export function createTirzepatideLpNetvalveTransport({
         uncertain ||
         !auth ||
         !receipt ||
-        !(restoredLegacy
-          ? validLegacyRestoredReceipt(receipt)
-          : validReceipt(receipt))
+        !(restoredPayment
+          ? validRestoredReceipt(receipt)
+          : config && validReceipt(receipt, config.mode))
       )
         throw failure(UNCERTAIN);
       if (completionStatus === "completed")
@@ -1013,5 +1044,5 @@ export function createTirzepatideLpNetvalveTransport({
         return rpc.resume.mutate({ token });
       }),
     getReceipt: () => receipt,
-  } satisfies TirzepatideLpApi);
+  } satisfies TirzepatideLpApi & { getPaymentMode(): TirzepatideLpNetvalveMode | null });
 }

@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createNetvalveFieldsDiagnostic, type NetvalveFieldsDiagnostic } from "./tirzepatideLpNetvalveDiagnostics";
+import { TIRZEPATIDE_LP_NETVALVE_ENVIRONMENTS, selectTirzepatideLpNetvalveMode,
+  type TirzepatideLpNetvalveMode } from "../shared/tirzepatideLpNetvalveEnvironments";
 import {
   TirzepatideLpPaymentError, TIRZEPATIDE_LP_MEDICATION_CENTS,
   type TirzepatideLpPaymentDependencies, type TirzepatideLpPaymentRecord,
@@ -18,8 +20,6 @@ import {
  * https://docs.netvalve.com/guides/reference/errorcodes defines definitive decline code ranges.
  * No documented replay/idempotency guarantee is assumed. One durable Sale attempt, ever.
  */
-const BASE = "https://payment-api.uat.sandbox-netvalve.com";
-const SDK_ORIGIN = "https://tokenfield.uat.sandbox-netvalve.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CAPABILITY = /^[A-Za-z0-9_-]{43}$/;
 const ORDER = /^NV[A-F0-9]{32}$/;
@@ -35,24 +35,30 @@ const recordObject = (v: unknown): Record<string, unknown> => {
 };
 
 export type TirzepatideLpNetvalveConfig = {
-  mode: "sandbox"; apiKey: string; clientId: string; siteId: string;
+  mode: TirzepatideLpNetvalveMode; apiKey: string; clientId: string; siteId: string;
 };
-/** Only these three dedicated variables are read, lazily; never shared payment configuration. */
-export function getTirzepatideLpNetvalveConfig(): TirzepatideLpNetvalveConfig {
-  return checkedConfig({ mode: "sandbox", apiKey: process.env.TIRZ_LP_NETVALVE_SANDBOX_API_KEY ?? "",
-    clientId: process.env.TIRZ_LP_NETVALVE_SANDBOX_CLIENT_ID ?? "",
-    siteId: process.env.TIRZ_LP_NETVALVE_SANDBOX_SITE_ID ?? "" });
+/** Read only the selected dedicated triplet, lazily; never shared payment configuration or fallback.
+ * An explicit saved-order mode is for read-only reconciliation, never selection of a Sale mode. */
+export function getTirzepatideLpNetvalveConfig(savedOrderMode?: TirzepatideLpNetvalveConfig["mode"]): TirzepatideLpNetvalveConfig {
+  let mode: TirzepatideLpNetvalveMode;
+  try { mode = selectTirzepatideLpNetvalveMode(savedOrderMode === undefined ? process.env.TIRZ_LP_NETVALVE_MODE : savedOrderMode); }
+  catch { return fail("not_configured"); }
+  return checkedConfig(mode === "live"
+    ? { mode, apiKey: process.env.TIRZ_LP_NETVALVE_LIVE_API_KEY ?? "",
+      clientId: process.env.TIRZ_LP_NETVALVE_LIVE_CLIENT_ID ?? "", siteId: process.env.TIRZ_LP_NETVALVE_LIVE_SITE_ID ?? "" }
+    : { mode, apiKey: process.env.TIRZ_LP_NETVALVE_SANDBOX_API_KEY ?? "",
+      clientId: process.env.TIRZ_LP_NETVALVE_SANDBOX_CLIENT_ID ?? "", siteId: process.env.TIRZ_LP_NETVALVE_SANDBOX_SITE_ID ?? "" });
 }
 function checkedConfig(c: TirzepatideLpNetvalveConfig): TirzepatideLpNetvalveConfig {
-  if (!c || c.mode !== "sandbox" || ![c.apiKey, c.clientId].every(v => typeof v === "string" && v.length > 0
+  if (!c || (c.mode !== "sandbox" && c.mode !== "live") || ![c.apiKey, c.clientId].every(v => typeof v === "string" && v.length > 0
     && v.length <= 8192 && v.trim() === v && !/[\r\n]/.test(v)) || typeof c.siteId !== "string" || !SITE.test(c.siteId)) fail("not_configured");
-  return Object.freeze({ mode: "sandbox", apiKey: c.apiKey, clientId: c.clientId, siteId: c.siteId });
+  return Object.freeze({ mode: c.mode, apiKey: c.apiKey, clientId: c.clientId, siteId: c.siteId });
 }
 export type TirzepatideLpNetvalveFields = {
-  provider: "netvalve"; mode: "sandbox"; scriptSrc: string; integrity: string; paymentToken: string;
+  provider: "netvalve"; mode: TirzepatideLpNetvalveConfig["mode"]; scriptSrc: string; integrity: string; paymentToken: string;
 };
 type TransportDependencies = {
-  config?: () => TirzepatideLpNetvalveConfig | Promise<TirzepatideLpNetvalveConfig>;
+  config?: (savedOrderMode?: TirzepatideLpNetvalveConfig["mode"]) => TirzepatideLpNetvalveConfig | Promise<TirzepatideLpNetvalveConfig>;
   fetch?: typeof globalThis.fetch;
   providerTimeoutMs?: number;
 };
@@ -85,15 +91,19 @@ function transport(deps: TransportDependencies, diagnostic?: NetvalveFieldsDiagn
       })]);
     } finally { if (timer) clearTimeout(timer); }
   };
-  const config = async () => {
-    try { return checkedConfig(await bounded(async () => (deps.config ?? getTirzepatideLpNetvalveConfig)(), "not_configured")); }
+  const config = async (savedOrderMode?: TirzepatideLpNetvalveConfig["mode"]) => {
+    try {
+      const c = checkedConfig(await bounded(async () => (deps.config ?? getTirzepatideLpNetvalveConfig)(savedOrderMode), "not_configured"));
+      if (savedOrderMode !== undefined && c.mode !== savedOrderMode) fail("not_configured");
+      return c;
+    }
     catch { return fail("not_configured"); }
   };
   const request = async (c: TirzepatideLpNetvalveConfig, path: string, body?: object): Promise<unknown> => {
     try {
       return await bounded(async signal => {
         if (diagnostic) diagnostic.phase = "fetch";
-        const response = await (deps.fetch ?? globalThis.fetch)(`${BASE}${path}`, {
+        const response = await (deps.fetch ?? globalThis.fetch)(`${TIRZEPATIDE_LP_NETVALVE_ENVIRONMENTS[c.mode].apiOrigin}${path}`, {
           method: body ? "POST" : "GET", redirect: "error", signal,
           headers: { "netvalve-api-key": c.apiKey, "netvalve-client-id": c.clientId,
             Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -132,6 +142,7 @@ export async function initializeTirzepatideLpNetvalveFields(deps: TransportDepen
   const diagnostic = createNetvalveFieldsDiagnostic(deps.providerTimeoutMs ?? TIMEOUT_MS);
   try {
     const api = transport(deps, diagnostic), c = await api.config();
+    const sdkOrigin = TIRZEPATIDE_LP_NETVALVE_ENVIRONMENTS[c.mode].sdkOrigin;
     const response = await api.request(c, "/hpf/initializeSession");
     diagnostic.phase = "validate";
     const raw = recordObject(response);
@@ -139,13 +150,13 @@ export async function initializeTirzepatideLpNetvalveFields(deps: TransportDepen
       || typeof raw.paymentToken !== "string" || !UUID.test(raw.paymentToken) || !validIntegrity(raw.integrity)) fail("payment_binding_rejected");
     let src: URL;
     try { src = new URL(raw.netvalveScriptSrc); } catch { return fail("payment_binding_rejected"); }
-    if (src.origin !== SDK_ORIGIN || src.username || src.password || src.hash
+    if (src.origin !== sdkOrigin || src.username || src.password || src.hash
       || !/^\/sdk\/index\.[A-Za-z0-9_-]+\.js$/.test(src.pathname)
       || src.searchParams.get("paymentToken") !== raw.paymentToken
       || Array.from(src.searchParams.keys()).some(key => !["version", "correlationId", "paymentToken", "jwtToken"].includes(key))
       || Array.from(src.searchParams.keys()).some(key => src.searchParams.getAll(key).length !== 1)) fail("payment_binding_rejected");
     diagnostic.finish(true);
-    return { provider: "netvalve", mode: "sandbox", scriptSrc: src.href, integrity: raw.integrity, paymentToken: raw.paymentToken };
+    return { provider: "netvalve", mode: c.mode, scriptSrc: src.href, integrity: raw.integrity, paymentToken: raw.paymentToken };
   } catch (e) { diagnostic.finish(); throw e; }
 }
 
@@ -214,7 +225,7 @@ function contact(snapshot: TirzepatideLpSnapshot): Record<string, string> {
   return result;
 }
 
-/** No singleton, routes, real store, delivery, shared configuration, or live code path. */
+/** No singleton, routes, real store, delivery, or shared configuration. */
 export function createTirzepatideLpNetvalvePaymentService<T extends TirzepatideLpSnapshot>(
   deps: TirzepatideLpNetvalveDependencies<T>,
 ): TirzepatideLpPaymentService {
@@ -227,7 +238,7 @@ export function createTirzepatideLpNetvalvePaymentService<T extends TirzepatideL
   };
   const receipt = (r: PaymentRecord): TirzepatideLpReceipt => ({ provider: "netvalve", internalOrderUUID: r.internalOrderUUID,
     paypalOrderId: r.paypalOrderId!, captureId: r.verifiedPayment?.captureId ?? null, amount: money(r.totalCents), shipping_fee: money(r.shippingCents),
-    mode: "sandbox", is_test: true, status: r.verifiedPayment ? "COMPLETED" : "PENDING" });
+    mode: r.mode, is_test: r.mode === "sandbox" || r.is_test || r.demo_mode, status: r.verifiedPayment ? "COMPLETED" : "PENDING" });
   const reason = async (r: PaymentRecord, locked: Locked, why: TirzepatideLpNetvalveReconciliationReason, block = false) => {
     r.netvalve!.reconciliationReason = why;
     if (block) r.state = "blocked";
@@ -237,13 +248,15 @@ export function createTirzepatideLpNetvalvePaymentService<T extends TirzepatideL
     await reason(r, locked, why, true); return fail("payment_binding_rejected");
   };
   const recordBinding = (r: PaymentRecord) => {
-    if (r.provider !== "netvalve" || r.mode !== "sandbox" || r.is_test !== true || !r.netvalve || !SITE.test(r.netvalve.siteId)
+    if (r.provider !== "netvalve" || (r.mode !== "sandbox" && r.mode !== "live") || typeof r.is_test !== "boolean"
+      || typeof r.demo_mode !== "boolean" || ((r.mode === "sandbox" || r.demo_mode) && !r.is_test) || !r.netvalve || !SITE.test(r.netvalve.siteId)
       || !/^[0-9a-f]{64}$/.test(r.netvalve.clientIdHash) || !UUID.test(r.internalOrderUUID)
       || r.paypalOrderId !== clientOrderId(r.internalOrderUUID) || !Number.isSafeInteger(r.shippingCents) || r.shippingCents < 0
       || !["monthly", "quarter"].includes(r.plan) || r.medicationCents !== TIRZEPATIDE_LP_MEDICATION_CENTS[r.plan]
       || r.totalCents !== r.medicationCents + r.shippingCents || r.totalCents > MAX_CENTS
       || !Number.isInteger(r.captureAttempts) || r.captureAttempts < 0 || r.captureAttempts > 1) fail("payment_binding_rejected");
-    if (r.verifiedPayment && (r.verifiedPayment.provider !== "netvalve" || r.verifiedPayment.mode !== "sandbox" || !r.verifiedPayment.is_test
+    if (r.verifiedPayment && (r.verifiedPayment.provider !== "netvalve" || r.verifiedPayment.mode !== r.mode
+      || r.verifiedPayment.is_test !== (r.mode === "sandbox" || r.is_test || r.demo_mode)
       || r.verifiedPayment.internalOrderUUID !== r.internalOrderUUID || r.verifiedPayment.paypalOrderId !== r.paypalOrderId
       || r.verifiedPayment.currency !== "USD" || r.verifiedPayment.amount !== money(r.totalCents)
       || r.verifiedPayment.shipping_fee !== money(r.shippingCents) || r.verifiedPayment.status !== "COMPLETED"
@@ -290,11 +303,11 @@ export function createTirzepatideLpNetvalvePaymentService<T extends TirzepatideL
     }
     const payment: TirzepatideLpVerifiedPayment = { provider: "netvalve", status: "COMPLETED", internalOrderUUID: r.internalOrderUUID,
       paypalOrderId: r.paypalOrderId!, captureId: id, currency: "USD", amount: money(r.totalCents), shipping_fee: money(r.shippingCents),
-      mode: "sandbox", is_test: true, verifiedAt: clock(), ...(r.shipping ? { shipping: r.shipping } : {}) };
+      mode: r.mode, is_test: r.mode === "sandbox" || r.is_test || r.demo_mode, verifiedAt: clock(), ...(r.shipping ? { shipping: r.shipping } : {}) };
     r.verifiedPayment = payment; r.state = "verified"; r.outbox = undefined; r.netvalve!.reconciliationReason = undefined;
-    await locked.save(r); // Success only after atomic durable payment commit; no Sandbox clinical outbox.
+    await locked.save(r); // Success only after atomic durable payment commit; no clinical outbox in either mode.
     try { deps.log?.("payment_verified", { amount: payment.amount, shipping_fee: payment.shipping_fee,
-      mode: "sandbox", internalOrderUUID: payment.internalOrderUUID, captureId: id }); } catch { /* Never log provider bodies. */ }
+      mode: payment.mode, internalOrderUUID: payment.internalOrderUUID, captureId: id }); } catch { /* Never log provider bodies. */ }
   };
   const process = async (input: TirzepatideLpNetvalveCaptureInput, charge: boolean) => {
     if (!input || typeof input !== "object" || Array.isArray(input) || ![Object.prototype, null].includes(Object.getPrototypeOf(input))
@@ -309,14 +322,17 @@ export function createTirzepatideLpNetvalvePaymentService<T extends TirzepatideL
       if (!r || !CAPABILITY.test(r.paymentToken) || !timingSafeEqual(Buffer.from(r.paymentToken), Buffer.from(input.paymentToken))) fail("invalid_token");
       if (r.paypalOrderId !== input.paypalOrderId || r.clientCheckoutUUID !== input.clientCheckoutUUID.toLowerCase()) fail("payment_binding_rejected");
       recordBinding(r);
+      if (charge && r.mode === "live" && (r.is_test || r.demo_mode)) fail("mode_mismatch");
       if (r.verifiedPayment) return receipt(r); // Cached verified success needs neither credentials nor another network call.
       if (r.state === "blocked") fail("payment_binding_rejected");
       if (r.state === "declined") fail("declined");
       freeze(r.snapshot);
       if (!r.captureAttempts && !charge) return receipt(r); // Status is always read-only.
       if (!r.captureAttempts && !input.netvalvePaymentToken) fail("invalid_input");
-      const c = await api.config();
-      if (c.siteId !== r.netvalve!.siteId || clientHash(c) !== r.netvalve!.clientIdHash) fail("mode_mismatch");
+      // Only status may resolve saved-mode credentials. Capture must use today's selected mode,
+      // even when a previous Sale attempt would make it read-only. Reject before any mutation.
+      const c = await api.config(charge ? undefined : r.mode);
+      if (c.mode !== r.mode || c.siteId !== r.netvalve!.siteId || clientHash(c) !== r.netvalve!.clientIdHash) fail("mode_mismatch");
       // Every previously claimed attempt is read-only forever, even after restart or any elapsed time.
       if (r.captureAttempts || r.firstCaptureAttemptAt !== undefined || r.state === "capture_uncertain") {
         if (r.netvalveTransactionId) await reconcile(r, locked, c);
@@ -363,10 +379,12 @@ export function createTirzepatideLpNetvalvePaymentService<T extends TirzepatideL
         } else {
           if (!deps.quoteShipping) fail("shipping_not_configured");
           const c = await api.config(), medicationCents = TIRZEPATIDE_LP_MEDICATION_CENTS[input.plan];
+          if (c.mode === "live" && (input.is_test || input.demo_mode)) fail("mode_mismatch");
+          const isTest = c.mode === "sandbox" || input.is_test || input.demo_mode === true;
           let shippingCents: number, shipping: TirzepatideLpShippingReference | undefined;
           try {
             const q = await api.bounded(() => deps.quoteShipping!(freeze({ snapshot: input.snapshot, plan: input.plan, medicationCents,
-              mode: "sandbox", is_test: true })), "shipping_unavailable");
+              mode: c.mode, is_test: isTest })), "shipping_unavailable");
             shippingCents = q.shippingCents;
             if (!Number.isSafeInteger(shippingCents) || shippingCents < 0 || shippingCents > MAX_CENTS - medicationCents) fail("shipping_unavailable");
             if (q.shipping) {
@@ -379,14 +397,14 @@ export function createTirzepatideLpNetvalvePaymentService<T extends TirzepatideL
           const internalOrderUUID = randomUUID(), at = clock();
           r = { internalOrderUUID, clientCheckoutUUID: input.clientCheckoutUUID.toLowerCase(), fingerprint, paymentToken: randomBytes(32).toString("base64url"),
             snapshot: input.snapshot, plan: input.plan, medicationCents, shippingCents, totalCents: medicationCents + shippingCents,
-            ...(shipping ? { shipping } : {}), mode: "sandbox", is_test: true, demo_mode: input.demo_mode === true, createdAt: at,
+            ...(shipping ? { shipping } : {}), mode: c.mode, is_test: isTest, demo_mode: input.demo_mode === true, createdAt: at,
             createRequestId: randomUUID(), captureRequestId: randomUUID(), state: "ready", paypalOrderId: clientOrderId(internalOrderUUID),
             provider: "netvalve", createAttempts: 0, captureAttempts: 0, firstCreateAttemptAt: at,
             netvalve: { siteId: c.siteId, clientIdHash: clientHash(c) } };
           await locked.save(r); // Local preparation only; no provider call, card collection or charge at create.
         }
         return { internalOrderUUID: r.internalOrderUUID, paypalOrderId: r.paypalOrderId!, paymentToken: r.paymentToken,
-          amount: money(r.totalCents), shipping_fee: money(r.shippingCents), mode: "sandbox", is_test: true };
+          amount: money(r.totalCents), shipping_fee: money(r.shippingCents), mode: r.mode, is_test: r.mode === "sandbox" || r.is_test || r.demo_mode };
       });
     },
     capture: input => process(input, true),

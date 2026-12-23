@@ -2,6 +2,14 @@
 
 The existing website, routes and integrations remain in place. Earlier project requirements and completed work are recorded in `todo.md`; this change does not retire requirements for other pages or flows.
 
+## Tirzepatide checkout Sandbox/Live selection
+
+For the existing `/Tirzepatide-LP` checkout, keep the original `TIRZ_LP_NETVALVE_SANDBOX_API_KEY`, `TIRZ_LP_NETVALVE_SANDBOX_CLIENT_ID` and `TIRZ_LP_NETVALVE_SANDBOX_SITE_ID` unchanged. Add the separate matching Live trio `TIRZ_LP_NETVALVE_LIVE_API_KEY`, `TIRZ_LP_NETVALVE_LIVE_CLIENT_ID` and `TIRZ_LP_NETVALVE_LIVE_SITE_ID`. Select the environment only through the server secret `TIRZ_LP_NETVALVE_MODE`, exactly `sandbox` or `live`; an absent selector defaults to Sandbox, but invalid values or incomplete selected credentials disable checkout without falling back to another merchant/environment. Never expose credentials in the client, logs or reports.
+
+Retain the inline NetValve secure hosted fields, strict versioned SDK URL/SRI checks, server medication-plus-shipping total, immutable order and merchant binding, single durable Sale claim, independent native transaction verification and read-only recovery. An unpaid order or hosted-field session from one environment cannot be charged under the other. Already verified orders retain their original environment and recover without a new payment. Synthetic/test and demo data cannot be charged in Live. Open `?prefill=demo` remains simulated and provider-free. `/redesign/intake` stays Sandbox-only with its unchanged credentials, policies, medical continuity and delivery exclusions; unrelated pages, tracking, existing senders and real-visitor recording remain unchanged.
+
+The owner has supplied the new values through secure input. Implement and verify using detached stores and mocked provider responses only, with no provider initialization, payment, shared-database write, message, worker or publication. Save a checkpoint with automatic publishing off. The owner must publish this code before the public checkout supports the switch, and restart/redeploy the published server after subsequent secret-mode changes so it loads the chosen configuration. Real Live credential authorization, merchant routing and an actual Live transaction are not proven by mocked tests.
+
 ## Tirzepatide landing page doctor and reviews
 
 Apply these changes exclusively to the existing `/Tirzepatide-LP` page. Save a checkpoint only; do not publish. Automatic publishing must remain off.

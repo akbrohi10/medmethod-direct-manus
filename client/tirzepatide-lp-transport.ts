@@ -119,6 +119,8 @@ export interface TirzepatideLpApi {
   restore(paymentToken: string): Promise<TirzepatideLpRestored>;
   resume(token: string): Promise<TirzepatideLpRestored>;
   getReceipt(): Readonly<TirzepatideLpReceipt> | null;
+  /** Display only; the server secret remains the sole payment-mode authority. */
+  getPaymentMode?(): TirzepatideLpMode | null;
 }
 interface PaymentWindow {
   location: Pick<Location, "search">;

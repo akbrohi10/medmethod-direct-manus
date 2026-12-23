@@ -1987,7 +1987,7 @@
         function initializePayment(){ if(!demoAccessAllowed()||paymentReady||paymentInitializing||!api||orderVerified) return; paymentInitializing=true; api.init({containers:{number:"#cardNum",expiry:"#cardExp",cvc:"#cardCvc"},getPhase1:phase1,onBusy:setBusy,onError:showError,onVerified:paidScreen,getDisplayedQuote:function(){return quote;},onOrderQuoteChanged:function(updated){quotes[S.plan]=updated;renderQuote();},onPaymentAttempt:function(status){
           if(status==="started") emitNeutral("payment_started");
           else if(status==="failed") emitNeutral("payment_failed");
-        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
+        }}).then(function(r){paymentInitializing=false;if(!demoAccessAllowed())return;paymentReady=r.status==="ready";if(demoRequested&&!paymentReady){demoUnavailable();return;}renderQuote();if(flow[idx]==="v-checkout")noteEl.textContent=defaultNote("v-checkout");}).catch(function(){paymentInitializing=false;paymentReady=false;if(demoRequested)demoUnavailable();else showError("Secure card payment is unavailable. Please try again later.");}); }
 
         /* ---------------- Progress / chrome ---------------- */
         function segInfo(id) {
@@ -2027,6 +2027,12 @@
           if (demoEnabled && demoInfo.checkout === "simulated" && id === "v-checkout") return "Simulated checkout — no payment transaction or charge. Dummy card display only.";
           if (demoEnabled && (P2.indexOf(id) > -1 || id === "v-confirm")) return "Demo data only — no clinical submission.";
           if (netvalveSandboxReceipt() && (P2.indexOf(id) > -1 || id === "v-confirm")) return "SANDBOX TEST — no real charge, clinical submission or patient messages.";
+          if (id === "v-checkout" && !demoEnabled) {
+            var mode = typeof api !== "undefined" && api && typeof api.getPaymentMode === "function" ? api.getPaymentMode() : null;
+            if (mode === "sandbox") return FOOT_NOTES[id];
+            if (mode === "live") return "Corepay / NetValve · Secure card fields. Your card will be charged when you complete your order.";
+            return "Corepay / NetValve · Secure card fields.";
+          }
           if (FOOT_NOTES[id]) return FOOT_NOTES[id];
           if (P2.indexOf(id) > -1) return "Phase 2 · " + PHASE2_TIME + " · Your answers go to your care team for your medical review.";
           if (id === "v-confirm") return "MedMethod Direct · Doctor-led care, from home";

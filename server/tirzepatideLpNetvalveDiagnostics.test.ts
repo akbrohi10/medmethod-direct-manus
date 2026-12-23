@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { initializeTirzepatideLpNetvalveFields } from "./tirzepatideLpNetvalve";
 import { beforeTirzepatideLpDoctorReviews } from "./fixtures/tirzepatideLpDoctorReviewsDelta";
+import { beforeTirzepatideLpLiveMode } from "./fixtures/tirzepatideLpLiveModeDelta";
 
 const CONFIG = { mode: "sandbox" as const, apiKey: "PRIVATE-API-KEY", clientId: "PRIVATE-CLIENT-ID", siteId: "private-site-id" };
 const TOKEN = "735be51c-350a-4d91-af8a-f26300804a9b";
@@ -116,14 +117,17 @@ describe("initializer-only safe server diagnostics", () => {
     await expect(initializeTirzepatideLpNetvalveFields({ config: () => CONFIG, fetch: vi.fn(async () => new Response("private", { status: 401 })) as any })).rejects.toMatchObject({ code: "provider_unavailable" });
     expect(spy).toHaveBeenCalledOnce();
   });
-  it("keeps the Sale, reconciliation, pricing, guards and clinical implementation byte-identical", () => {
+  it("keeps the historical Sale, reconciliation, pricing, guards and clinical implementation byte-identical behind exact approved mode edits", () => {
     const file = "server/tirzepatideLpNetvalve.ts";
-    const current = readFileSync(file, "utf8"), baseline = execFileSync("git", ["show", `6642d2cc:${file}`], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+    const current = beforeTirzepatideLpLiveMode(file, readFileSync(file, "utf8")), baseline = execFileSync("git", ["show", `6642d2cc:${file}`], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
     const marker = "const forbidden = new Set([";
     expect(current.slice(current.indexOf(marker))).toBe(baseline.slice(baseline.indexOf(marker)));
     for (const path of ["server/routers/tirzepatideLp.ts", "server/tirzepatideLpPayment.ts", "client/tirzepatide-lp-netvalve.ts", "client/tirzepatide-lp-transport.ts", "client/public/tirzepatide-lp.html", "server/_core/index.ts"]) {
-      const source = readFileSync(path, "utf8");
-      expect(path === "client/public/tirzepatide-lp.html" ? beforeTirzepatideLpDoctorReviews(path, source) : source, path).toBe(execFileSync("git", ["show", `6642d2cc:${path}`], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
+      const raw = readFileSync(path, "utf8");
+      const source = ["server/tirzepatideLpPayment.ts", "server/_core/index.ts"].includes(path) ? raw : beforeTirzepatideLpLiveMode(path, raw);
+      // Startup already includes the approved redesign work in the current baseline.
+      const reference = path === "server/_core/index.ts" ? "98e15eac" : "6642d2cc";
+      expect(path === "client/public/tirzepatide-lp.html" ? beforeTirzepatideLpDoctorReviews(path, source) : source, path).toBe(execFileSync("git", ["show", `${reference}:${path}`], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
     }
   });
 });

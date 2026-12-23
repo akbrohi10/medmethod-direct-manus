@@ -149,6 +149,22 @@ describe("actual Tirzepatide LP router callers", () => {
     h.store.isConfigured.mockReturnValue(false); await expect(caller().api.config({ demo_mode: false })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
+  it("returns only selected Live identity without exposing the separate credentials", async () => {
+    h.netvalveConfig.mockReturnValue({mode: "live", apiKey: "PRIVATE_LIVE_FIXTURE", clientId: "PRIVATE_LIVE_CLIENT", siteId: "PRIVATE_LIVE_SITE"});
+    const result = await caller().api.config({demo_mode: false});
+    expect(result).toEqual({provider: "netvalve", mode: "live"});
+    expect(JSON.stringify(result)).not.toContain("PRIVATE_LIVE");
+    expect(h.config).not.toHaveBeenCalled();
+    expect(h.fields).not.toHaveBeenCalled();
+  });
+
+  it("sanitizes missing or invalid selected configuration without falling back to another processor", async () => {
+    h.netvalveConfig.mockRejectedValue(new Error("PRIVATE_CONFIGURATION_DETAILS"));
+    await expect(caller().api.config({demo_mode: false})).rejects.toMatchObject({code: "BAD_REQUEST", message: "This request could not be completed. Please check your information or contact the Care Team; do not make another payment."});
+    expect(h.config).not.toHaveBeenCalled();
+    expect(h.fields).not.toHaveBeenCalled();
+  });
+
   it("strictly gates browser envelopes, safely masks failures, and kicks delivery only for COMPLETED capture/status receipts", async () => {
     const { api } = caller(); seed();
     await expect(api.createOrder({ checkout_uuid: UUID, phase1: {}, demo_mode: false, amount: "0.01" } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });

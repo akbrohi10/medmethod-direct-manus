@@ -9,6 +9,7 @@ import {
 } from "./tirzepatideLpPrivacy";
 import { renderTirzepatideLpPriceHtml } from "./tirzepatideLpPriceHtml";
 import { injectTirzepatidePaidMetaEligibility } from "./tirzepatideLpPaidMeta";
+import { injectRedesignFlowTheme } from "./redesignFlowThemeHtml";
 
 const source = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8");
 const routes = ["/Tirzepatide-LP", "/tirzepatide-lp.html", "/resume"];
@@ -41,9 +42,10 @@ function registeredHandler() {
   new Function(
     "app", "applyTirzepatideLpPrivacy", "allowTirzepatideDemoPage", "tirzepatideLandingHtml",
     "readFileSync", "renderTirzepatideLpPriceHtml", "injectTirzepatidePaidMetaEligibility",
+    "injectRedesignFlowTheme",
     registration,
   )(app, applyTirzepatideLpPrivacy, allowTirzepatideDemoPage, "/local/tirzepatide-lp.html",
-    readLandingHtml, renderTirzepatideLpPriceHtml, injectTirzepatidePaidMetaEligibility);
+    readLandingHtml, renderTirzepatideLpPriceHtml, injectTirzepatidePaidMetaEligibility, injectRedesignFlowTheme);
   expect(app.get).toHaveBeenCalledOnce();
   expect(app.get.mock.calls[0][0]).toEqual(routes);
   return app.get.mock.calls[0][1] as (req: Pick<Request, "query">, res: Response) => void;
@@ -75,6 +77,7 @@ function permits(directive: string, target: string, policy = normalPolicy): bool
 
 beforeEach(() => {
   vi.stubEnv("JWT_SECRET", "lp-privacy-unit-tests-only");
+  vi.stubEnv("TIRZ_LP_NETVALVE_MODE", undefined);
   readLandingHtml.mockClear();
 });
 afterEach(() => vi.unstubAllEnvs());

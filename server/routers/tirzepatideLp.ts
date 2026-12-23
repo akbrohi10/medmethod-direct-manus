@@ -121,8 +121,7 @@ export const tirzepatideLpRouter = router({
     return safe(async () => {
       if (!tirzepatideLpStore.isConfigured()) throw new Error();
       const config = await getTirzepatideLpNetvalveConfig();
-      if (config.mode !== "sandbox") throw new Error();
-      return {provider: "netvalve" as const, mode: "sandbox" as const};
+      return {provider: "netvalve" as const, mode: config.mode};
     });
   }),
   netvalveFields: patient.query(() => safe(async () => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { tirzepatidePhase1Schema } from "./tirzepatideLpModel";
 import { tirzepatideMedicalSchema } from "./tirzepatideLpMedical";
 import { Glp1ShippingConfigSchema, loadGlp1ShippingConfig, quoteTirzepatideLpShipping, normalizeGlp1ShippingState, Glp1ShippingUnservedError } from "./tirzepatideLpShipping";
-import { getTirzepatideLpNetvalveConfig, initializeTirzepatideLpNetvalveFields } from "./tirzepatideLpNetvalve";
+import { getTirzepatideLpNetvalveConfig, initializeTirzepatideLpNetvalveFields } from "./redesignGlp1Netvalve";
 import { createRedesignGlp1NetvalvePaymentService, redesignGlp1MedicationCents } from "./redesignGlp1Netvalve";
 import type { TirzepatideLpLockedRecord, TirzepatideLpPaymentRecord, TirzepatideLpPaymentStore, TirzepatideLpSnapshot, TirzepatideLpCaptureInput } from "./tirzepatideLpPayment";
 import catalog from "../client/src/redesign/components/glp1-catalog.json";

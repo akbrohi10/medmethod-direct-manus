@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createTirzepatideLpNetvalvePaymentService, getTirzepatideLpNetvalveConfig, initializeTirzepatideLpNetvalveFields,
   type TirzepatideLpNetvalveConfig, type TirzepatideLpNetvalveDependencies, type TirzepatideLpNetvalvePaymentRecord,
@@ -37,6 +37,8 @@ function input(): TirzepatideLpValidatedInput<Snapshot> {
     answers: { note: "PRIVATE CLINICAL ANSWER NEVER TO GATEWAY" } } };
 }
 const CONFIG: TirzepatideLpNetvalveConfig = { mode: "sandbox", apiKey: "SYNTHETIC API KEY", clientId: "SYNTHETIC CLIENT", siteId: "synthetic-site-001" };
+const LIVE_CONFIG: TirzepatideLpNetvalveConfig = { mode: "live", apiKey: "SYNTHETIC LIVE API KEY", clientId: "SYNTHETIC LIVE CLIENT", siteId: "synthetic-live-site-001" };
+const CONFIGS = { sandbox: CONFIG, live: LIVE_CONFIG };
 const HPF_TOKEN = "735be51c-350a-4d91-af8a-f26300804a9b";
 const integrity = `sha384-${Buffer.alloc(48, 7).toString("base64")}`;
 const SDK_ORIGIN = "https://tokenfield.uat.sandbox-netvalve.com";
@@ -47,7 +49,8 @@ function fieldsRaw() {
   return { responseCode: "GTW_1003", netvalveScriptSrc: SDK_SRC,
     integrity, paymentToken: HPF_TOKEN, jwtToken: "SYNTHETIC_JWT", traceID: "PRIVATE TRACE", responseMessage: "PRIVATE RESPONSE", extra: true };
 }
-function setup() {
+function setup(initialMode: TirzepatideLpNetvalveConfig["mode"] = "sandbox") {
+  let selectedMode = initialMode;
   let time = 1_800_000_000_000;
   const store = new MemoryStore(), calls: {url: string; method: string; body?: any; headers: Headers}[] = [];
   let sale: any = { transactionID: 100001, responseCode: "GTW_1000", responseCodeType: "APPROVED" };
@@ -56,10 +59,11 @@ function setup() {
   const http = vi.fn(async (url: string | URL | Request, init: RequestInit = {}) => {
     const call = { url: String(url), method: init.method ?? "GET", body: init.body ? JSON.parse(String(init.body)) : undefined, headers: new Headers(init.headers) };
     calls.push(call);
-    expect(call.url.startsWith("https://payment-api.uat.sandbox-netvalve.com/")).toBe(true);
+    const expectedConfig = CONFIGS[store.record.mode];
+    expect(call.url.startsWith(expectedConfig.mode === "live" ? "https://api.netvalve.com/" : "https://payment-api.uat.sandbox-netvalve.com/")).toBe(true);
     expect(init.redirect).toBe("error"); expect(init.signal).toBeInstanceOf(AbortSignal);
-    expect(call.headers.get("netvalve-api-key")).toBe(CONFIG.apiKey);
-    expect(call.headers.get("netvalve-client-id")).toBe(CONFIG.clientId);
+    expect(call.headers.get("netvalve-api-key")).toBe(expectedConfig.apiKey);
+    expect(call.headers.get("netvalve-client-id")).toBe(expectedConfig.clientId);
     expect(call.headers.has("idempotency-key")).toBe(false); expect(call.headers.has("PayPal-Request-Id")).toBe(false);
     if (call.url.endsWith("/sale")) {
       expect(call.method).toBe("POST"); expect(store.record.captureAttempts).toBe(1);
@@ -73,7 +77,7 @@ function setup() {
     if (unavailable === kind) { if (hang) return new Promise<Response>(() => {}); throw new Error("PRIVATE READ ERROR"); }
     const id = store.record.netvalveTransactionId;
     const v: any = kind === "inquiry" ? { transactionID: id, responseCodeType: "APPROVED", responseCode: "GTW_1000", transactionType: "SALE",
-      amount: store.record.totalCents / 100, currency: "USD", siteId: CONFIG.siteId, midId: 91 } : {
+      amount: store.record.totalCents / 100, currency: "USD", siteId: expectedConfig.siteId, midId: 91 } : {
       clientOrderId: store.record.paypalOrderId, currency: "USD", orderAmount: store.record.totalCents / 100,
       transactions: [{ transactionId: id, transactionType: "SALE", status: "APPROVED", amount: store.record.totalCents / 100, currency: "USD" }],
     };
@@ -82,14 +86,16 @@ function setup() {
   const validate = vi.fn(async raw => clone(raw) as TirzepatideLpValidatedInput<Snapshot>);
   const quoteShipping = vi.fn(async context => {
     expect(Object.isFrozen(context)).toBe(true); expect(Object.isFrozen(context.snapshot)).toBe(true);
-    expect(Object.isFrozen(context.snapshot.answers)).toBe(true); expect(context.mode).toBe("sandbox"); expect(context.is_test).toBe(true);
+    expect(Object.isFrozen(context.snapshot.answers)).toBe(true); expect(context.mode).toBe(selectedMode); expect(context.is_test).toBe(selectedMode === "sandbox");
     return { shippingCents: 725 };
   });
-  const config = vi.fn(() => clone(CONFIG)), log = vi.fn(), onVerified = vi.fn(() => ({ forbidden: "CLINICAL OUTBOX" }));
+  const config = vi.fn((savedMode?: TirzepatideLpNetvalveConfig["mode"]) => clone(CONFIGS[savedMode ?? selectedMode]));
+  const log = vi.fn(), onVerified = vi.fn(() => ({ forbidden: "CLINICAL OUTBOX" }));
   const deps: TirzepatideLpNetvalveDependencies<Snapshot> = { store, validate, quoteShipping, config, fetch: http, now: () => time,
     providerTimeoutMs: 15, log, onVerified };
   const service = createTirzepatideLpNetvalvePaymentService(deps);
   return { store, calls, deps, service, validate, quoteShipping, config, log, onVerified,
+    select(mode: TirzepatideLpNetvalveConfig["mode"]) { selectedMode = mode; },
     sale(v: any) { sale = v; }, unavailable(v?: typeof unavailable, h = false) { unavailable = v; hang = h; }, mutate(fn?: typeof mutate) { mutate = fn; },
     advance(ms: number) { time += ms; }, sales() { return calls.filter(c => c.method === "POST"); } };
 }
@@ -98,6 +104,15 @@ function auth(raw: TirzepatideLpValidatedInput<Snapshot>, c: TirzepatideLpCreate
     ...(token ? { netvalvePaymentToken: token } : {}) };
 }
 async function prepared(s: ReturnType<typeof setup>) { const raw = input(), c = await s.service.create(raw); return { raw, c, a: auth(raw, c) }; }
+beforeEach(() => {
+  // Never let a configuration test inspect session-provided real credentials or its selected mode.
+  vi.stubEnv("TIRZ_LP_NETVALVE_MODE", undefined);
+  for (const [mode, c] of Object.entries(CONFIGS)) {
+    vi.stubEnv(`TIRZ_LP_NETVALVE_${mode.toUpperCase()}_API_KEY`, c.apiKey);
+    vi.stubEnv(`TIRZ_LP_NETVALVE_${mode.toUpperCase()}_CLIENT_ID`, c.clientId);
+    vi.stubEnv(`TIRZ_LP_NETVALVE_${mode.toUpperCase()}_SITE_ID`, c.siteId);
+  }
+});
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("isolated NetValve sandbox configuration and secure hosted fields", () => {
@@ -252,8 +267,8 @@ describe("NetValve local immutable checkout preparation", () => {
     s.deps.validate = async raw => ({...(raw as any),snapshot:{amount:1}});
     await expect(createTirzepatideLpNetvalvePaymentService(s.deps).create(input())).rejects.toMatchObject({code:"invalid_input"});
   });
-  it("rejects injected live configuration and nonpositive provider timeout", async () => {
-    const s = setup(); s.deps.config = () => ({...CONFIG,mode:"live"} as any);
+  it("rejects invalid injected configuration and nonpositive provider timeout", async () => {
+    const s = setup(); s.deps.config = () => ({...CONFIG,mode:"LIVE"} as any);
     await expect(createTirzepatideLpNetvalvePaymentService(s.deps).create(input())).rejects.toMatchObject({code:"not_configured"});
     expect(() => createTirzepatideLpNetvalvePaymentService({...s.deps,providerTimeoutMs:0})).toThrow(); expect(s.calls).toHaveLength(0);
   });
@@ -500,7 +515,7 @@ describe("NetValve payment binding and hostile input rejection", () => {
     const raw = Object.defineProperty({...a},"netvalvePaymentToken",{enumerable:true,get:getter});
     await expect(s.service.capture(raw)).rejects.toMatchObject({code:"invalid_token"}); expect(getter).not.toHaveBeenCalled(); expect(s.calls).toHaveLength(0);
   });
-  it.each([{mode:"live"},{provider:"paypal"},{is_test:false},{totalCents:1},{medicationCents:1},{shippingCents:-1},{paypalOrderId:"ORDER123"}])("rejects stored quote/provider/mode tampering %#", async changes => {
+  it.each([{mode:"LIVE"},{provider:"paypal"},{is_test:false},{totalCents:1},{medicationCents:1},{shippingCents:-1},{paypalOrderId:"ORDER123"}])("rejects stored quote/provider/mode tampering %#", async changes => {
     const s = setup(), {a} = await prepared(s); s.store.replace(changes as any);
     await expect(s.service.capture(a)).rejects.toMatchObject({code:"payment_binding_rejected"}); expect(s.calls).toHaveLength(0);
   });
@@ -509,5 +524,213 @@ describe("NetValve payment binding and hostile input rejection", () => {
       const s = setup(), {a} = await prepared(s); s.deps.config=()=>({...CONFIG,...change});
       await expect(createTirzepatideLpNetvalvePaymentService(s.deps).capture(a)).rejects.toMatchObject({code:"mode_mismatch"}); expect(s.calls).toHaveLength(0);
     }
+  });
+});
+
+describe("isolated NetValve live selection and credential boundaries", () => {
+  it.each([undefined, "sandbox", "live"] as const)("selects only exact dedicated mode %s without shared settings", mode => {
+    vi.stubEnv("TIRZ_LP_NETVALVE_MODE", mode);
+    vi.stubEnv("PAYMENT_MODE", mode === "live" ? "sandbox" : "live");
+    vi.stubEnv("NETVALVE_API_KEY", "UNRELATED KEY MUST NOT BE USED");
+    expect(getTirzepatideLpNetvalveConfig()).toEqual(CONFIGS[mode ?? "sandbox"]);
+    expect(Object.isFrozen(getTirzepatideLpNetvalveConfig())).toBe(true);
+  });
+  it.each(["", "LIVE", "Sandbox", " live", "live ", "sandbox\n", "test", "production"])("fails closed without normalizing invalid mode %j", mode => {
+    vi.stubEnv("TIRZ_LP_NETVALVE_MODE", mode);
+    expect(() => getTirzepatideLpNetvalveConfig()).toThrow(TirzepatideLpPaymentError);
+    try { getTirzepatideLpNetvalveConfig(); } catch (e) {
+      expect(e).toMatchObject({ code: "not_configured" });
+      expect(String(e)).not.toContain(CONFIG.apiKey); expect(String(e)).not.toContain(LIVE_CONFIG.apiKey);
+    }
+  });
+  it.each(["API_KEY", "CLIENT_ID", "SITE_ID"])("missing Live %s never falls back to the intact Sandbox triplet", key => {
+    vi.stubEnv("TIRZ_LP_NETVALVE_MODE", "live");
+    vi.stubEnv(`TIRZ_LP_NETVALVE_LIVE_${key}`, "");
+    expect(() => getTirzepatideLpNetvalveConfig()).toThrow(TirzepatideLpPaymentError);
+    expect(getTirzepatideLpNetvalveConfig("sandbox")).toEqual(CONFIG);
+  });
+  it.each(["API_KEY", "CLIENT_ID", "SITE_ID"])("unselected Sandbox %s is never needed for Live", key => {
+    vi.stubEnv("TIRZ_LP_NETVALVE_MODE", "live"); vi.stubEnv(`TIRZ_LP_NETVALVE_SANDBOX_${key}`, "");
+    expect(getTirzepatideLpNetvalveConfig()).toEqual(LIVE_CONFIG);
+  });
+  it.each(["sandbox", "live"] as const)("explicit saved %s mode resolves only that triplet despite current invalid mode", mode => {
+    vi.stubEnv("TIRZ_LP_NETVALVE_MODE", "INVALID");
+    expect(getTirzepatideLpNetvalveConfig(mode)).toEqual(CONFIGS[mode]);
+    expect(() => getTirzepatideLpNetvalveConfig("LIVE" as any)).toThrow(TirzepatideLpPaymentError);
+  });
+  it.each(["apiKey", "clientId", "siteId"] as const)("rejects invalid selected Live %s before shipping or any provider request", key => {
+    const s = setup("live"); s.deps.config = () => ({ ...LIVE_CONFIG, [key]: "PRIVATE INVALID\nVALUE" });
+    return expect(createTirzepatideLpNetvalvePaymentService(s.deps).create(input()))
+      .rejects.toMatchObject({ code: "not_configured" }).then(() => {
+        expect(s.store.saves).toHaveLength(0); expect(s.calls).toHaveLength(0); expect(s.quoteShipping).not.toHaveBeenCalled();
+      });
+  });
+  it("initializes only the verified Live API and exact SDK host with real SRI, and returns no credentials", async () => {
+    const scriptSrc = SDK_SRC.replace(SDK_ORIGIN, "https://tokenfield.netvalve.com");
+    const fetch = vi.fn(async (url, init) => {
+      expect(url).toBe("https://api.netvalve.com/hpf/initializeSession"); expect(init.method).toBe("GET");
+      expect(init.redirect).toBe("error"); expect(init.body).toBeUndefined();
+      const h = new Headers(init.headers); expect(h.get("netvalve-api-key")).toBe(LIVE_CONFIG.apiKey);
+      expect(h.get("netvalve-client-id")).toBe(LIVE_CONFIG.clientId);
+      return new Response(JSON.stringify({ ...fieldsRaw(), netvalveScriptSrc: scriptSrc }));
+    });
+    const fields = await initializeTirzepatideLpNetvalveFields({ config: () => LIVE_CONFIG, fetch: fetch as any });
+    expect(fields).toEqual({ provider: "netvalve", mode: "live", scriptSrc, integrity, paymentToken: HPF_TOKEN });
+    for (const secret of [LIVE_CONFIG.apiKey, LIVE_CONFIG.clientId, LIVE_CONFIG.siteId, CONFIG.apiKey, "PRIVATE RESPONSE", "PRIVATE TRACE"]) {
+      expect(JSON.stringify(fields)).not.toContain(secret);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ["Sandbox SDK", SDK_SRC],
+    ["API host", SDK_SRC.replace(SDK_ORIGIN, "https://api.netvalve.com")],
+    ["unrelated CDN", SDK_SRC.replace(SDK_ORIGIN, "https://cdn.netvalve.com")],
+    ["root-discovered asset rather than approved SDK path", SDK_SRC.replace(SDK_ORIGIN, "https://tokenfield.netvalve.com").replace(SDK_PATH, "/assets/index-DRzusOrh.js")],
+    ["suffix lookalike", SDK_SRC.replace(SDK_ORIGIN, "https://tokenfield.netvalve.com.evil.invalid")],
+    ["subdomain", SDK_SRC.replace(SDK_ORIGIN, "https://nested.tokenfield.netvalve.com")],
+    ["extra query", SDK_SRC.replace(SDK_ORIGIN, "https://tokenfield.netvalve.com") + "&callback=bad"],
+    ["fragment", SDK_SRC.replace(SDK_ORIGIN, "https://tokenfield.netvalve.com") + "#sdk"],
+  ])("rejects Live %s without adopting unrelated scripts or weakening the allowlist", async (_label, scriptSrc) => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ ...fieldsRaw(), netvalveScriptSrc: scriptSrc })));
+    await expect(initializeTirzepatideLpNetvalveFields({ config: () => LIVE_CONFIG, fetch: fetch as any }))
+      .rejects.toMatchObject({ code: "payment_binding_rejected" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("rejects Live SDK metadata without genuine SRI even on the verified host", async () => {
+    await expect(initializeTirzepatideLpNetvalveFields({ config: () => LIVE_CONFIG,
+      fetch: vi.fn(async () => new Response(JSON.stringify({ ...fieldsRaw(), integrity: "sha384-invalid",
+        netvalveScriptSrc: SDK_SRC.replace(SDK_ORIGIN, "https://tokenfield.netvalve.com") }))) as any }))
+      .rejects.toMatchObject({ code: "payment_binding_rejected" });
+  });
+});
+
+describe("NetValve immutable saved mode and Live Sale safety", () => {
+  it.each(["monthly", "quarter"] as const)("verifies Live %s exact server amount and real receipt without clinical callbacks", async plan => {
+    const s = setup("live"), raw = { ...input(), plan }, c = await s.service.create(raw);
+    const amount = plan === "monthly" ? "156.25" : "306.25";
+    expect(c).toMatchObject({ mode: "live", is_test: false, amount, shipping_fee: "7.25" });
+    expect(s.calls).toHaveLength(0); expect(s.store.record).toMatchObject({ mode: "live", is_test: false, demo_mode: false });
+    expect(s.quoteShipping.mock.calls[0][0]).toMatchObject({ mode: "live", is_test: false });
+    const receipt = await s.service.capture(auth(raw, c));
+    expect(receipt).toMatchObject({ provider: "netvalve", status: "COMPLETED", mode: "live", is_test: false, amount,
+      shipping_fee: "7.25", captureId: "100001", paypalOrderId: c.paypalOrderId });
+    expect(s.calls.map(c => c.method)).toEqual(["POST", "GET", "GET"]); expect(s.sales()).toHaveLength(1);
+    expect(s.sales()[0].body).toMatchObject({ amount: plan === "monthly" ? 156.25 : 306.25, siteId: LIVE_CONFIG.siteId,
+      currency: "USD", clientOrderId: c.paypalOrderId, paymentToken: HPF_TOKEN });
+    expect(s.store.record.verifiedPayment).toMatchObject({ mode: "live", is_test: false, amount, shipping_fee: "7.25" });
+    expect(s.log.mock.calls[0]).toEqual(["payment_verified", { amount, shipping_fee: "7.25", mode: "live", internalOrderUUID: c.internalOrderUUID, captureId: "100001" }]);
+    expect(s.onVerified).not.toHaveBeenCalled(); expect(s.store.record.outbox).toBeUndefined();
+    for (const secret of [CONFIG.apiKey, CONFIG.clientId, LIVE_CONFIG.apiKey, LIVE_CONFIG.clientId, HPF_TOKEN]) {
+      expect(JSON.stringify({ c, receipt, record: s.store.record, logs: s.log.mock.calls })).not.toContain(secret);
+    }
+    expect(JSON.stringify(s.sales()[0].body)).not.toContain("PRIVATE CLINICAL");
+  });
+  it.each([{ is_test: true }, { demo_mode: true }, { is_test: true, demo_mode: true }])("rejects test/demo input %j under Live before shipping, saved claim or Sale", async flags => {
+    const s = setup("live");
+    await expect(s.service.create({ ...input(), ...flags })).rejects.toMatchObject({ code: "mode_mismatch" });
+    expect(s.quoteShipping).not.toHaveBeenCalled(); expect(s.store.saves).toHaveLength(0); expect(s.calls).toHaveLength(0);
+  });
+  it.each([{ is_test: true }, { is_test: true, demo_mode: true }])("rejects a saved Live test/demo record %j without promoting it to real payment", async flags => {
+    const s = setup("live"), { a } = await prepared(s); s.store.replace(flags);
+    const before = clone(s.store.record), saves = s.store.saves.length;
+    await expect(s.service.capture(a)).rejects.toMatchObject({ code: "mode_mismatch" });
+    expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves); expect(s.sales()).toHaveLength(0);
+  });
+  it.each(["sandbox", "live"] as const)("repeated create retains saved %s binding after selected mode changes, with no re-quote or rebind", async mode => {
+    const s = setup(mode), { raw, c } = await prepared(s), before = clone(s.store.record), saves = s.store.saves.length;
+    s.select(mode === "sandbox" ? "live" : "sandbox"); s.config.mockClear();
+    expect(await s.service.create(raw)).toEqual(c); expect(s.config).not.toHaveBeenCalled(); expect(s.store.record).toEqual(before);
+    expect(s.store.saves).toHaveLength(saves); expect(s.quoteShipping).toHaveBeenCalledTimes(1); expect(s.calls).toHaveLength(0);
+  });
+  it.each(["sandbox", "live"] as const)("a ready saved %s order rejects selected mode mismatch before writes, Sale or inquiry", async mode => {
+    const s = setup(mode), { a } = await prepared(s), before = clone(s.store.record), saves = s.store.saves.length;
+    s.select(mode === "sandbox" ? "live" : "sandbox"); s.config.mockClear();
+    await expect(s.service.capture(a)).rejects.toMatchObject({ code: "mode_mismatch" });
+    expect(s.config).toHaveBeenCalledWith(undefined); expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves);
+    expect(s.calls).toHaveLength(0); expect(s.store.record.captureAttempts).toBe(0);
+  });
+  it.each(["sandbox", "live"] as const)("a claimed saved %s order rejects capture mismatch but status uses only saved-mode GETs", async mode => {
+    const s = setup(mode), { a } = await prepared(s);
+    s.store.replace({ captureAttempts: 1, firstCaptureAttemptAt: 1_800_000_000_000, state: "capture_uncertain", netvalveTransactionId: "100001" });
+    const before = clone(s.store.record), saves = s.store.saves.length;
+    s.select(mode === "sandbox" ? "live" : "sandbox"); s.config.mockClear();
+    await expect(s.service.capture(a)).rejects.toMatchObject({ code: "mode_mismatch" });
+    expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves); expect(s.calls).toHaveLength(0);
+    s.config.mockClear();
+    expect(await s.service.status(a)).toMatchObject({ status: "COMPLETED", mode, is_test: mode === "sandbox", amount: "156.25", captureId: "100001" });
+    expect(s.config).toHaveBeenCalledWith(mode); expect(s.calls.map(c => c.method)).toEqual(["GET", "GET"]); expect(s.sales()).toHaveLength(0);
+    expect(s.store.record.netvalve).toMatchObject(before.netvalve!); expect(s.onVerified).not.toHaveBeenCalled(); expect(s.store.record.outbox).toBeUndefined();
+  });
+  it("status cannot silently use current-mode config when an injected resolver ignores the saved mode", async () => {
+    const s = setup(), { a } = await prepared(s);
+    s.store.replace({ captureAttempts: 1, state: "capture_uncertain", netvalveTransactionId: "100001" });
+    const before = clone(s.store.record), saves = s.store.saves.length;
+    const service = createTirzepatideLpNetvalvePaymentService({ ...s.deps, config: () => LIVE_CONFIG });
+    await expect(service.status(a)).rejects.toMatchObject({ code: "not_configured" });
+    expect(s.calls).toHaveLength(0); expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves);
+  });
+  it("old-mode status fails closed when saved credentials are unavailable without any Sale or record mutation", async () => {
+    const s = setup(), { a } = await prepared(s);
+    s.store.replace({ captureAttempts: 1, state: "capture_uncertain", netvalveTransactionId: "100001" });
+    const before = clone(s.store.record), saves = s.store.saves.length;
+    const config = vi.fn((savedMode?: TirzepatideLpNetvalveConfig["mode"]) => savedMode === "sandbox" ? { ...CONFIG, apiKey: "" } : LIVE_CONFIG);
+    await expect(createTirzepatideLpNetvalvePaymentService({ ...s.deps, config }).status(a)).rejects.toMatchObject({ code: "not_configured" });
+    expect(config).toHaveBeenCalledWith("sandbox"); expect(s.calls).toHaveLength(0); expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves);
+  });
+  it.each(["sandbox", "live"] as const)("ready saved %s status after mode switch is provider-free and key-free", async mode => {
+    const s = setup(mode), { a } = await prepared(s); s.deps.config = () => { throw Error("NO KEYS"); };
+    const service = createTirzepatideLpNetvalvePaymentService(s.deps), saves = s.store.saves.length;
+    expect(await service.status(a)).toMatchObject({ mode, is_test: mode === "sandbox", status: "PENDING" });
+    expect(s.calls).toHaveLength(0); expect(s.store.saves).toHaveLength(saves);
+  });
+  it("already verified Live receipt needs no credentials, provider calls or new writes after a switch", async () => {
+    const s = setup("live"), { a } = await prepared(s), first = await s.service.capture(a), calls = s.calls.length, saves = s.store.saves.length;
+    s.select("sandbox"); s.deps.config = () => { throw Error("KEYS UNAVAILABLE"); };
+    const service = createTirzepatideLpNetvalvePaymentService(s.deps);
+    expect(await service.status(a)).toEqual(first); expect(await service.capture(a)).toEqual(first);
+    expect(first).toMatchObject({ mode: "live", is_test: false, status: "COMPLETED" });
+    expect(s.calls).toHaveLength(calls); expect(s.store.saves).toHaveLength(saves); expect(s.sales()).toHaveLength(1);
+  });
+  it.each(["inquiry", "order"] as const)("Live %s amount mismatch cannot verify or trigger a second Sale", async kind => {
+    const s = setup("live"), { a } = await prepared(s);
+    s.mutate((v, k) => { if (k === kind) { if (kind === "inquiry") v.amount = 156.250001; else v.orderAmount = "156.26"; } });
+    await expect(s.service.capture(a)).rejects.toMatchObject({ code: "payment_binding_rejected" });
+    expect(s.store.record.verifiedPayment).toBeUndefined(); expect(s.store.record.state).toBe("blocked"); expect(s.sales()).toHaveLength(1);
+    await expect(s.service.capture(a)).rejects.toMatchObject({ code: "payment_binding_rejected" }); expect(s.sales()).toHaveLength(1);
+  });
+  it("Live lost Sale acknowledgement stays uncertain forever and never retries after a mode switch", async () => {
+    const s = setup("live"), { a } = await prepared(s); s.unavailable("sale", true);
+    expect(await s.service.capture(a)).toMatchObject({ mode: "live", is_test: false, status: "PENDING" });
+    s.unavailable(); s.select("sandbox"); s.advance(7 * 24 * 60 * 60_000);
+    const before = clone(s.store.record), saves = s.store.saves.length;
+    await expect(s.service.capture(a)).rejects.toMatchObject({ code: "mode_mismatch" });
+    expect(await s.service.status(a)).toMatchObject({ mode: "live", is_test: false, status: "PENDING" });
+    expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves); expect(s.sales()).toHaveLength(1); expect(s.calls).toHaveLength(1);
+    expect(s.onVerified).not.toHaveBeenCalled(); expect(s.store.record.outbox).toBeUndefined();
+  });
+});
+
+describe("NetValve mode guard independent of merchant binding", () => {
+  it.each(["sandbox", "live"] as const)("opposite selected mode cannot charge saved %s even with identical site/client", async savedMode => {
+    const s = setup(savedMode), { a } = await prepared(s), before = clone(s.store.record), saves = s.store.saves.length;
+    const oppositeMode = savedMode === "sandbox" ? "live" : "sandbox";
+    const config = vi.fn(() => ({ ...CONFIGS[savedMode], mode: oppositeMode } as TirzepatideLpNetvalveConfig));
+    await expect(createTirzepatideLpNetvalvePaymentService({ ...s.deps, config }).capture(a))
+      .rejects.toMatchObject({ code: "mode_mismatch" });
+    expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves); expect(s.calls).toHaveLength(0);
+  });
+  it.each([{ siteId: "other-site" }, { clientId: "OTHER CLIENT" }])("old-mode status rejects changed saved merchant binding %j before provider GETs or writes", async change => {
+    const s = setup(), { a } = await prepared(s);
+    s.store.replace({ captureAttempts: 1, firstCaptureAttemptAt: 1_800_000_000_000, state: "capture_uncertain", netvalveTransactionId: "100001" });
+    const before = clone(s.store.record), saves = s.store.saves.length;
+    const config = vi.fn((savedMode?: TirzepatideLpNetvalveConfig["mode"]) => savedMode === "sandbox" ? { ...CONFIG, ...change } : LIVE_CONFIG);
+    await expect(createTirzepatideLpNetvalvePaymentService({ ...s.deps, config }).status(a))
+      .rejects.toMatchObject({ code: "mode_mismatch" });
+    expect(config).toHaveBeenCalledWith("sandbox"); expect(s.store.record).toEqual(before); expect(s.store.saves).toHaveLength(saves); expect(s.calls).toHaveLength(0);
+  });
+  it.each([true, false])("Sandbox input test=%s stays test without rewriting validated classification", async is_test => {
+    const s = setup(), raw = { ...input(), is_test };
+    expect(await s.service.create(raw)).toMatchObject({ mode: "sandbox", is_test: true });
+    expect(s.store.record).toMatchObject({ mode: "sandbox", is_test: true, demo_mode: false }); expect(s.calls).toHaveLength(0);
   });
 });
