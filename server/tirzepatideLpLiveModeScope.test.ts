@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { beforeTirzepatideLpLiveMode } from "./fixtures/tirzepatideLpLiveModeDelta";
 import { beforeRedesignGlp1Mode, isRedesignGlp1ModePath } from "./fixtures/redesignGlp1ModeDelta";
 import { beforePayPalManualRetry, isPayPalManualRetryPath } from "./fixtures/paypalManualRetryDelta";
+import { homepageApplePaySource, homepageApplePayBytes } from "./fixtures/homepageApplePayDelta";
 
 const checkpoint = "98e15eac16ada4c474f35750bb4b379cbc8f7898";
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/tirzepatideLpLiveModeDelta.json", import.meta.url), "utf8"));
@@ -19,7 +20,7 @@ const sha = (value: string | Buffer) => createHash("sha256").update(value).diges
 
 describe("exact normal-LP mode-change scope", () => {
   it.each(Object.keys(fixture.assets))("reconstructs the entire previous %s without normalizing unrelated bytes", path => {
-    const current = readFileSync(path, "utf8"), source = isRedesignGlp1ModePath(path) ? beforeRedesignGlp1Mode(path, current) : current;
+    const current = homepageApplePaySource(path, readFileSync(path, "utf8")), source = isRedesignGlp1ModePath(path) ? beforeRedesignGlp1Mode(path, current) : current;
     expect(sha(source)).toBe(fixture.assets[path].afterSHA256);
     const restored = beforeTirzepatideLpLiveMode(path, source);
     expect(sha(restored)).toBe(fixture.assets[path].beforeSHA256);
@@ -48,7 +49,7 @@ describe("exact normal-LP mode-change scope", () => {
       const tab = entry.indexOf("\t"), [mode, type, hash] = entry.slice(0, tab).split(" "), path = entry.slice(tab + 1);
       if (type !== "blob" || mode === "120000" || changed.has(path)) continue;
       expect(existsSync(path), path).toBe(true);
-      const source = readFileSync(path), current = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString("utf8"))) : source, bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString("utf8"))) : current;
+      const source = homepageApplePayBytes(path, readFileSync(path)), current = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString("utf8"))) : source, bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString("utf8"))) : current;
       const actual = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
       expect(actual, path).toBe(hash);
       protectedFiles++;

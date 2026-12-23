@@ -39,15 +39,38 @@ interface PayPalPaymentFormProps {
   metaLeadExcluded?: boolean;
   /** Dedicated homepage test: never select Live or save a future-charge method. */
   homepageDemo?: boolean;
-  /** Only the masterclass appointment deposit offers the Apple Pay saved-method flow. */
+  /** Allowed homepage/masterclass deposits can offer the Apple Pay saved-method flow. */
   enableApplePay?: boolean;
   consultationTotalAmountCents: number;
   remainingAmountCents: number;
   referralCreditAmountCents: number;
+  referralCode?: string;
   referralControl?: ReactNode;
   onComplete: () => void;
   onError: (msg: string) => void;
   onPaymentId?: (id: number) => void;
+  onCardPaymentId?: (id: number) => void;
+  checkoutLock?: CheckoutAttemptLock;
+}
+
+export interface CheckoutAttemptLock {
+  acquire: () => boolean;
+  release: () => void;
+  isLocked: () => boolean;
+  subscribe?: (listener: () => void) => () => void;
+  setReferralPending?: (pending: boolean) => void;
+}
+
+function createCheckoutAttemptLock(): CheckoutAttemptLock {
+  let locked = false;
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((listener) => listener());
+  return {
+    acquire: () => { if (locked) return false; locked = true; notify(); return true; },
+    release: () => { if (locked) { locked = false; notify(); } },
+    isLocked: () => locked,
+    subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+  };
 }
 
 // ─── Submit button (must live inside PayPalCardFieldsProvider) ───────────────
@@ -55,9 +78,11 @@ interface PayPalPaymentFormProps {
 function SubmitButton({
   submitting,
   onSubmit,
+  checkoutLock,
 }: {
   submitting: boolean;
   onSubmit: () => void;
+  checkoutLock: CheckoutAttemptLock;
 }) {
   useRedesignFlowColors();
   const { cardFieldsForm } = usePayPalCardFields();
@@ -90,7 +115,7 @@ function SubmitButton({
     return () => clearInterval(timer);
   }, [cardFieldsForm]);
 
-  const isDisabled = !ready || submitting;
+  const isDisabled = !ready || submitting || checkoutLock.isLocked();
 
   if (notEligible) {
     return (
@@ -139,14 +164,20 @@ function CardFormInner({
   remainingAmountCents,
   referralCreditAmountCents,
   referralControl,
+  walletChoice,
   onSubmit,
+  onSubmitError,
+  checkoutLock,
 }: {
   submitting: boolean;
   consultationTotalAmountCents: number;
   remainingAmountCents: number;
   referralCreditAmountCents: number;
   referralControl?: ReactNode;
-  onSubmit: () => void;
+  walletChoice?: ReactNode;
+  onSubmit: () => boolean;
+  onSubmitError: () => void;
+  checkoutLock: CheckoutAttemptLock;
 }) {
   useRedesignFlowColors();
   const { cardFieldsForm } = usePayPalCardFields();
@@ -155,7 +186,7 @@ function CardFormInner({
 
   const handleSubmit = async () => {
     if (!cardFieldsForm || submitting) return;
-    onSubmit();
+    if (!onSubmit()) return;
     try {
       await cardFieldsForm.submit({
         billingAddress: { countryCode: "US" },
@@ -163,6 +194,7 @@ function CardFormInner({
     } catch (err: unknown) {
       // Errors are surfaced via the provider's onError callback
       console.error("[PayPal CardFields submit error]", err);
+      onSubmitError();
     }
   };
 
@@ -197,6 +229,8 @@ function CardFormInner({
         <span>Secured by PayPal — $50 deposit today</span>
       </div>
 
+      {walletChoice}
+
       {/* Card fields label */}
       <div data-card-information>
         <label
@@ -227,7 +261,7 @@ function CardFormInner({
       </p>
 
       {/* Submit */}
-      <SubmitButton submitting={submitting} onSubmit={handleSubmit} />
+      <SubmitButton submitting={submitting} onSubmit={handleSubmit} checkoutLock={checkoutLock} />
 
       {/* Trust badges */}
       <div className="flex items-center justify-center gap-5 mt-1">
@@ -263,8 +297,10 @@ function PayPalCardFormWithProvider({
   remainingAmountCents,
   referralCreditAmountCents,
   referralControl,
+  walletChoice,
   onComplete,
   onError,
+  checkoutLock,
 }: {
   orderId: string;
   paymentId: number;
@@ -273,10 +309,17 @@ function PayPalCardFormWithProvider({
   remainingAmountCents: number;
   referralCreditAmountCents: number;
   referralControl?: ReactNode;
+  walletChoice?: ReactNode;
   onComplete: () => void;
   onError: (msg: string) => void;
+  checkoutLock: CheckoutAttemptLock;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  const captureStartedRef = useRef(false);
+  const releaseBeforeApproval = () => {
+    if (!captureStartedRef.current) checkoutLock.release();
+    setSubmitting(false);
+  };
 
   const captureOrder = trpc.paypal.captureOrder.useMutation({
     onSuccess: (result, variables) => {
@@ -285,7 +328,12 @@ function PayPalCardFormWithProvider({
         setSubmitting(false);
         return;
       }
-      if (!homepageDemo && result.success === true) armVerifiedPaymentLead("/thank-you", "paypal", variables.orderId, "metaLeadLivePayment" in result && result.metaLeadLivePayment === true);
+      if (result.success !== true) {
+        onError("Payment confirmation could not be verified. Do not make another payment.");
+        setSubmitting(false);
+        return;
+      }
+      if (!homepageDemo) armVerifiedPaymentLead("/thank-you", "paypal", variables.orderId, "metaLeadLivePayment" in result && result.metaLeadLivePayment === true);
       onComplete();
     },
     onError: (err) => {
@@ -300,11 +348,14 @@ function PayPalCardFormWithProvider({
       createOrder={() => Promise.resolve(orderId)}
       onApprove={({ orderID }) => {
         // PayPal has approved the card — confirm in our DB
+        if (captureStartedRef.current) return;
+        if (!checkoutLock.isLocked() && !checkoutLock.acquire()) return;
+        captureStartedRef.current = true;
         captureOrder.mutate({ orderId: orderID, paymentId, ...(homepageDemo ? { homepageDemo: true as const } : {}) });
       }}
       onError={(err) => {
         onError(`Payment failed: ${String(err)}`);
-        setSubmitting(false);
+        releaseBeforeApproval();
       }}
     >
       <CardFormInner
@@ -313,7 +364,10 @@ function PayPalCardFormWithProvider({
         remainingAmountCents={remainingAmountCents}
         referralCreditAmountCents={referralCreditAmountCents}
         referralControl={referralControl}
-        onSubmit={() => setSubmitting(true)}
+        walletChoice={walletChoice}
+        onSubmit={() => { if (!checkoutLock.acquire()) return false; setSubmitting(true); return true; }}
+        onSubmitError={releaseBeforeApproval}
+        checkoutLock={checkoutLock}
       />
     </PayPalCardFieldsProvider>
   );
@@ -332,19 +386,28 @@ export default function PayPalPaymentForm({
   consultationTotalAmountCents,
   remainingAmountCents,
   referralCreditAmountCents,
+  referralCode,
   referralControl,
   onComplete,
   onError,
   onPaymentId,
+  onCardPaymentId,
+  checkoutLock: providedCheckoutLock,
 }: PayPalPaymentFormProps) {
   const clientIdQuery = trpc.paypal.getPublicClientId.useQuery(homepageDemo ? { homepageDemo: true } : undefined);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [paymentId, setPaymentId] = useState<number | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [applePayAvailable, setApplePayAvailable] = useState<boolean | null>(enableApplePay ? null : false);
-  const [selectedMethod, setSelectedMethod] = useState<"apple_pay" | "card">(enableApplePay ? "apple_pay" : "card");
+  const [selectedMethod, setSelectedMethod] = useState<"apple_pay" | "card">(enableApplePay && landingPage === "/masterclass" ? "apple_pay" : "card");
   const createdRef = useRef(false);
-  const applePayConfigured = !homepageDemo && enableApplePay && clientIdQuery.data?.applePayVaultWebhookConfigured === true;
+  const fallbackLockRef = useRef<CheckoutAttemptLock | null>(null);
+  if (!fallbackLockRef.current) fallbackLockRef.current = createCheckoutAttemptLock();
+  const checkoutLock = providedCheckoutLock ?? fallbackLockRef.current;
+  const [, forceLockUpdate] = useState(0);
+  useEffect(() => checkoutLock.subscribe?.(() => forceLockUpdate((value) => value + 1)), [checkoutLock]);
+  const applePaySource = landingPage === "/" || landingPage === "/masterclass" ? landingPage : null;
+  const applePayConfigured = !homepageDemo && !isRedesignFlowTheme() && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;
   const useCard = !applePayConfigured || selectedMethod === "card";
 
   const createOrderMutation = trpc.paypal.createOrder.useMutation();
@@ -366,6 +429,7 @@ export default function PayPalPaymentForm({
           rememberPaymentLeadProvenance("paypal", data.orderId, { excluded: homepageDemo || metaLeadExcluded });
           setOrderId(data.orderId);
           setPaymentId(data.paymentId);
+          onCardPaymentId?.(data.paymentId);
           onPaymentId?.(data.paymentId);
         },
         onError: (err) => {
@@ -438,18 +502,23 @@ export default function PayPalPaymentForm({
         ...(mode === "sandbox" ? { currency: "USD", "buyer-country": "US" } : {}),
       }}
     >
-      {applePayConfigured && !useCard && (
+      {applePayConfigured && applePaySource && (
         <PayPalApplePayOption
           patientName={patientName}
           patientEmail={patientEmail}
           patientPhone={patientPhone}
-          landingPage="/masterclass"
+          landingPage={applePaySource}
+          remainingAmountCents={remainingAmountCents}
           metaLeadExcluded={metaLeadExcluded}
           onAvailableChange={setApplePayAvailable}
-          onUseCard={() => setSelectedMethod("card")}
+          onUseCard={() => { if (!checkoutLock.isLocked()) setSelectedMethod("card"); }}
+          referralCode={referralCode}
+          referralControl={referralControl}
+          eligibilityOnly={useCard}
           onPaymentId={onPaymentId ?? (() => undefined)}
           onComplete={onComplete}
           onError={onError}
+          checkoutLock={checkoutLock}
         />
       )}
       {(!enableApplePay || useCard) && orderId && paymentId !== null && (
@@ -461,8 +530,12 @@ export default function PayPalPaymentForm({
           remainingAmountCents={remainingAmountCents}
           referralCreditAmountCents={referralCreditAmountCents}
           referralControl={referralControl}
+          walletChoice={applePayConfigured && applePayAvailable === true ? (
+            <button data-homepage-select-apple-pay type="button" disabled={checkoutLock.isLocked()} onClick={() => { if (!checkoutLock.isLocked()) setSelectedMethod("apple_pay"); }} className="w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">Pay with Apple Pay</button>
+          ) : undefined}
           onComplete={onComplete}
           onError={onError}
+          checkoutLock={checkoutLock}
         />
       )}
       {applePayConfigured && !useCard && applePayAvailable === false && (
@@ -471,7 +544,8 @@ export default function PayPalPaymentForm({
           <button
             data-masterclass-select-card
             type="button"
-            onClick={() => setSelectedMethod("card")}
+            disabled={checkoutLock.isLocked()}
+            onClick={() => { if (!checkoutLock.isLocked()) setSelectedMethod("card"); }}
             className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50"
           >
             Pay with card

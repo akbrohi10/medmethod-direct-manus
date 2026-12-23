@@ -247,7 +247,7 @@ async function startServer() {
     ? path.resolve(import.meta.dirname, "../../client/public/.well-known/apple-developer-merchantid-domain-association")
     : path.resolve(import.meta.dirname, "public/.well-known/apple-developer-merchantid-domain-association");
   app.get("/.well-known/apple-developer-merchantid-domain-association", (_req, res) => {
-    res.type("text/plain");
+    res.type("application/octet-stream");
     res.setHeader("Cache-Control", "no-store");
     res.sendFile(applePayDomainAssociationFile);
   });

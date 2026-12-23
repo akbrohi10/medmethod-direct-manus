@@ -29,6 +29,7 @@ const settings = {
   activeProvider: "paypal" as const,
   sandboxClientId: "sandbox-client",
   sandboxClientSecret: "sandbox-secret",
+  sandboxWebhookId: "sandbox-webhook-id",
   liveClientId: null,
   liveClientSecret: null,
   updatedAt: new Date(),
@@ -76,29 +77,29 @@ describe("masterclass PayPal Apple Pay", () => {
     expect(mocks.updatePayment).toHaveBeenCalledWith(717, { paypalOrderId: "ORDER-APPLE-50" });
   });
 
-  it("rejects non-masterclass Apple Pay order requests at the procedure boundary", async () => {
+  it("rejects non-approved Apple Pay order sources at the procedure boundary", async () => {
     await expect(caller.createApplePayOrder({
       patientName: "Jane Test", patientEmail: "jane@example.com", patientPhone: "555-0100",
-      landingPage: "/", saveForFuture: true,
+      landingPage: "/redesign/", saveForFuture: true,
     } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(mocks.createPayment).not.toHaveBeenCalled();
   });
 
   it("captures Apple Pay separately and stores only an Apple Pay vault source with consent time", async () => {
-    mocks.getPaymentById
-      .mockResolvedValueOnce({ id: 717, paymentProvider: "paypal", landingPage: "/masterclass", paypalOrderId: "ORDER-APPLE-50", paypalMode: "sandbox" })
-      .mockResolvedValueOnce({ id: 717, depositAmount: 5000 });
+    mocks.getPaymentById.mockResolvedValue({ id: 717, paymentProvider: "paypal", landingPage: "/masterclass", paypalOrderId: "ORDER-APPLE-50", paypalMode: "sandbox", status: "pending", depositAmount: 5000, remainingAmount: 14900 });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        id: "CAPTURE-APPLE-50", status: "COMPLETED",
+        id: "ORDER-APPLE-50", status: "COMPLETED",
         payment_source: { apple_pay: { attributes: { vault: { id: "VAULT-APPLE", status: "VAULTED", customer: { id: "CUSTOMER-APPLE" } } } } },
-      }), { status: 201 }));
+      }), { status: 201 }))
+      .mockResolvedValueOnce(response({ id: "ORDER-APPLE-50", status: "COMPLETED", purchase_units: [{ custom_id: "717", amount: { currency_code: "USD", value: "50.00" }, payments: { captures: [{ id: "CAPTURE-APPLE-50", status: "COMPLETED", amount: { currency_code: "USD", value: "50.00" } }] } }] }))
+      .mockResolvedValueOnce(response({ id: "CAPTURE-APPLE-50", status: "COMPLETED", amount: { currency_code: "USD", value: "50.00" }, supplementary_data: { related_ids: { order_id: "ORDER-APPLE-50" } } }));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(caller.captureApplePayOrder({ orderId: "ORDER-APPLE-50", paymentId: 717 }))
       .resolves.toEqual({ success: true, captureId: "CAPTURE-APPLE-50", hasVaultToken: true, vaultStatus: "VAULTED" });
-    expect(mocks.updatePayment).toHaveBeenCalledWith(717, expect.objectContaining({
+    expect(mocks.compareAndSetPaymentState).toHaveBeenCalledWith(expect.objectContaining({ id: 717 }), expect.objectContaining({
       status: "deposit_paid", paypalVaultToken: "VAULT-APPLE", paypalCustomerId: "CUSTOMER-APPLE",
       paypalVaultPaymentSource: "apple_pay", paypalApplePayConsentAt: expect.any(Date),
       paypalApplePayVaultStatus: "vaulted",

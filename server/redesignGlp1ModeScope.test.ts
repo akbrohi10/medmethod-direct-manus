@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { beforeRedesignGlp1Mode } from "./fixtures/redesignGlp1ModeDelta";
 import { beforePayPalManualRetry, isPayPalManualRetryPath } from "./fixtures/paypalManualRetryDelta";
+import { homepageApplePaySource, homepageApplePayBytes } from "./fixtures/homepageApplePayDelta";
 const checkpoint = "66ebf28102a91a2ec0b4b04348704af600b51a7b";
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/redesignGlp1ModeDelta.json", import.meta.url), "utf8"));
 const assets = { ...fixture.assets, ...fixture.testAssets };
@@ -12,7 +13,7 @@ const sha = (value: string | Buffer) => createHash("sha256").update(value).diges
 const old = (path: string) => execFileSync("git", ["show", `${checkpoint}:${path}`], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
 describe("exact redesign-only shared mode scope", () => {
   it.each(Object.keys(assets))("reconstructs prior %s exactly and rejects unknown edits", path => {
-    const bytes = readFileSync(path, "utf8"), current = isPayPalManualRetryPath(path) ? beforePayPalManualRetry(path, bytes) : bytes, restored = beforeRedesignGlp1Mode(path, current);
+    const bytes = homepageApplePaySource(path, readFileSync(path, "utf8")), current = isPayPalManualRetryPath(path) ? beforePayPalManualRetry(path, bytes) : bytes, restored = beforeRedesignGlp1Mode(path, current);
     expect(sha(current)).toBe(assets[path].afterSHA256); expect(sha(restored)).toBe(assets[path].beforeSHA256);
     expect(restored).toBe(old(path)); expect(beforeRedesignGlp1Mode(path, restored)).toBe(restored);
     expect(() => beforeRedesignGlp1Mode(path, current + " ")).toThrow("Unrecognized");
@@ -34,7 +35,7 @@ describe("exact redesign-only shared mode scope", () => {
       const tab = entry.indexOf("\t"), [mode, type, hash] = entry.slice(0, tab).split(" "), path = entry.slice(tab + 1);
       if (type !== "blob" || mode === "120000" || changed.has(path)) continue;
       expect(existsSync(path), path).toBe(true);
-      const source = readFileSync(path), bytes = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString("utf8"))) : source, actual = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+      const source = homepageApplePayBytes(path, readFileSync(path)), bytes = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString("utf8"))) : source, actual = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
       expect(actual, path).toBe(hash); count++;
       if (path.startsWith("client/src/redesign/standalone/website/")) originals++;
     }

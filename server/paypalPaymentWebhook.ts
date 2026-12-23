@@ -11,7 +11,7 @@
  *
  * The same GHL_PAYMENT_WEBHOOK_URL used by Stripe is reused here.
  */
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, notLike, or } from "drizzle-orm";
 import { Request, Response } from "express";
 import { paymentWebhookLog, payments } from "../drizzle/schema";
 import { getDb, getPaypalSettings } from "./db";
@@ -49,7 +49,7 @@ type PayPalWebhookEvent = {
 };
 
 /** The delayed Apple Pay vault event is verified with PayPal before it can mutate a payment. */
-async function verifyApplePayVaultWebhook(req: Request, event: PayPalWebhookEvent): Promise<boolean> {
+async function verifyApplePayVaultWebhook(req: Request, event: PayPalWebhookEvent): Promise<PayPalMode | null> {
   const headerNames = [
     "paypal-auth-algo",
     "paypal-cert-url",
@@ -57,21 +57,23 @@ async function verifyApplePayVaultWebhook(req: Request, event: PayPalWebhookEven
     "paypal-transmission-sig",
     "paypal-transmission-time",
   ];
-  if (headerNames.some((header) => !req.header(header))) return false;
+  if (headerNames.some((header) => !req.header(header))) return null;
 
   const settings = await getPaypalSettings();
   const configurations: Array<{ mode: PayPalMode; webhookId: string | null | undefined }> = [
     { mode: "sandbox", webhookId: settings?.sandboxWebhookId },
     { mode: "live", webhookId: settings?.liveWebhookId },
   ];
+  let verifiedMode: PayPalMode | null = null;
   for (const configuration of configurations) {
     if (!configuration.webhookId) continue;
-    const client = await getPayPalClient(configuration.mode);
-    if (!client) continue;
     try {
+      const client = await getPayPalClient(configuration.mode);
+      if (!client) continue;
       const verify = await fetch(`${client.baseUrl}/v1/notifications/verify-webhook-signature`, {
         method: "POST",
         headers: { Authorization: `Bearer ${client.token}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           auth_algo: req.header("paypal-auth-algo"),
           cert_url: req.header("paypal-cert-url"),
@@ -84,12 +86,15 @@ async function verifyApplePayVaultWebhook(req: Request, event: PayPalWebhookEven
       });
       if (!verify.ok) continue;
       const result = (await verify.json()) as { verification_status?: string };
-      if (result.verification_status === "SUCCESS") return true;
+      if (result.verification_status === "SUCCESS") {
+        if (verifiedMode) return null;
+        verifiedMode = configuration.mode;
+      }
     } catch {
       // Never trust a notification whose verification itself failed.
     }
   }
-  return false;
+  return verifiedMode;
 }
 
 async function sendToGhl(
@@ -142,43 +147,58 @@ export async function paypalPaymentWebhookHandler(
 
     // Saved Apple Pay methods can finish vaulting after capture. PayPal then
     // sends this event with the vault token and PayPal customer ID. Keep the
-    // token tied only to the matching masterclass Apple Pay deposit so the
+    // token tied only to the matching homepage/masterclass Apple Pay deposit so the
     // appointment-day sweep can use payment_source.apple_pay later.
     if (event.event_type === "VAULT.PAYMENT-TOKEN.CREATED") {
-      const paypalSettings = await getPaypalSettings();
-      if (!paypalSettings?.sandboxWebhookId && !paypalSettings?.liveWebhookId) {
-        return res.status(503).json({ error: "Apple Pay vault webhook verification is not configured" });
-      }
-      if (!(await verifyApplePayVaultWebhook(req, event))) {
-        return res.status(401).json({ error: "Invalid PayPal Apple Pay vault webhook signature" });
-      }
-      const vaultId = event.resource?.id;
-      const customerId = event.resource?.customer?.id;
-      if (!vaultId || !customerId) {
-        return res.status(200).json({ ignored: true, reason: "missing_vault_identity" });
-      }
-
-      const matches = await db
-        .select({ id: payments.id })
-        .from(payments)
-        .where(and(
+      try {
+        const paypalSettings = await getPaypalSettings();
+        if (!paypalSettings?.sandboxWebhookId && !paypalSettings?.liveWebhookId) {
+          return res.status(503).json({ error: "Apple Pay vault webhook verification is not configured" });
+        }
+        const verifiedMode = await verifyApplePayVaultWebhook(req, event);
+        if (!verifiedMode) {
+          return res.status(401).json({ error: "Invalid PayPal Apple Pay vault webhook signature" });
+        }
+        const vaultId = event.resource?.id;
+        const customerId = event.resource?.customer?.id;
+        if (typeof vaultId !== "string" || !vaultId || typeof customerId !== "string" || !customerId) {
+          return res.status(200).json({ ignored: true, reason: "missing_vault_identity" });
+        }
+        const matchingState = and(
           eq(payments.paymentProvider, "paypal"),
-          eq(payments.landingPage, "/masterclass"),
+          eq(payments.paypalMode, verifiedMode),
+          or(eq(payments.landingPage, "/"), eq(payments.landingPage, "/masterclass")),
           eq(payments.status, "deposit_paid"),
           eq(payments.paypalVaultPaymentSource, "apple_pay"),
           eq(payments.paypalApplePayVaultStatus, "pending"),
           eq(payments.paypalCustomerId, customerId),
           isNull(payments.paypalVaultToken),
-        ));
-
-      if (matches.length !== 1) {
-        return res.status(200).json({ ignored: true, reason: "unmatched_or_ambiguous_apple_pay_vault" });
+          or(isNull(payments.scheduledChargePaymentCronTaskUid), notLike(payments.scheduledChargePaymentCronTaskUid, "cancelled-by-admin-%")),
+        );
+        const matches = await db
+          .select({ id: payments.id, landingPage: payments.landingPage, scheduledChargePaymentCronTaskUid: payments.scheduledChargePaymentCronTaskUid })
+          .from(payments)
+          .where(matchingState);
+        if (matches.length !== 1) {
+          return res.status(200).json({ ignored: true, reason: "unmatched_or_ambiguous_apple_pay_vault" });
+        }
+        const result = await db.update(payments)
+          .set({ paypalVaultToken: vaultId, paypalApplePayVaultStatus: "vaulted", updatedAt: new Date() })
+          .where(and(
+            eq(payments.id, matches[0].id),
+            eq(payments.landingPage, matches[0].landingPage!),
+            matchingState,
+            matches[0].scheduledChargePaymentCronTaskUid == null
+              ? isNull(payments.scheduledChargePaymentCronTaskUid)
+              : eq(payments.scheduledChargePaymentCronTaskUid, matches[0].scheduledChargePaymentCronTaskUid),
+          ));
+        if ((result[0] as { affectedRows: number }).affectedRows !== 1) {
+          return res.status(200).json({ ignored: true, reason: "apple_pay_vault_state_changed" });
+        }
+        return res.status(200).json({ received: true, vaulted: true });
+      } catch {
+        return res.status(500).json({ error: "Apple Pay vault verification or update is unavailable" });
       }
-
-      await db.update(payments)
-        .set({ paypalVaultToken: vaultId, paypalApplePayVaultStatus: "vaulted", updatedAt: new Date() })
-        .where(eq(payments.id, matches[0].id));
-      return res.status(200).json({ received: true, vaulted: true });
     }
 
     // Only handle capture completions

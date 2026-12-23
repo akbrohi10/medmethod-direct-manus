@@ -7,11 +7,11 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { X, Check, ChevronDown, Phone } from "lucide-react";
 import { toast } from "sonner";
-import PayPalPaymentForm from "./PayPalPaymentForm";
+import PayPalPaymentForm, { type CheckoutAttemptLock } from "./PayPalPaymentForm";
 import StripePaymentForm from "./StripePaymentForm";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
-import { useRedesignFlowColors } from "@/lib/redesignFlowTheme";
+import { isRedesignFlowTheme, useRedesignFlowColors } from "@/lib/redesignFlowTheme";
 
 const BOOKING_URL = "https://link.sendmeapro.com/widget/booking/Ew0Y6y4FVcwaZeb9Y826";
 /** Intake form webhook — fires on lead capture (creates/updates contact in GHL) */
@@ -343,9 +343,11 @@ function LeadCaptureForm({ data, onChange, showConsentError }: { data: LeadData;
 function ReferralCodeControl({
   paymentId,
   onApplied,
+  checkoutLock,
 }: {
   paymentId: number | null;
   onApplied: (pricing: ReferralPricing) => void;
+  checkoutLock?: CheckoutAttemptLock;
 }) {
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -353,6 +355,8 @@ function ReferralCodeControl({
   const persistedPaymentIdRef = useRef<number | null>(null);
   const redeemReferralCredit = trpc.referralCredits.redeem.useMutation({
     onSuccess: (result) => {
+      checkoutLock?.setReferralPending?.(false);
+      if (checkoutLock?.isLocked()) return;
       setMessage(result.message);
       if (!result.applied) {
         setApplied(false);
@@ -369,6 +373,8 @@ function ReferralCodeControl({
       });
     },
     onError: (error) => {
+      checkoutLock?.setReferralPending?.(false);
+      if (checkoutLock?.isLocked()) return;
       persistedPaymentIdRef.current = null;
       setApplied(false);
       onApplied(STANDARD_CONSULTATION_PRICING);
@@ -377,6 +383,7 @@ function ReferralCodeControl({
   });
 
   const handleApply = () => {
+    if (checkoutLock?.isLocked()) return;
     const normalizedCode = code.trim().toUpperCase();
     setCode(normalizedCode);
     setMessage(null);
@@ -394,16 +401,18 @@ function ReferralCodeControl({
 
     if (paymentId) {
       persistedPaymentIdRef.current = paymentId;
+      checkoutLock?.setReferralPending?.(true);
       redeemReferralCredit.mutate({ paymentId, code: normalizedCode });
     }
   };
 
   useEffect(() => {
     const normalizedCode = code.trim().toUpperCase();
-    if (!paymentId || !applied || normalizedCode !== "LECTURE50") return;
+    if (checkoutLock?.isLocked() || !paymentId || !applied || normalizedCode !== "LECTURE50") return;
     if (persistedPaymentIdRef.current === paymentId || redeemReferralCredit.isPending) return;
 
     persistedPaymentIdRef.current = paymentId;
+    checkoutLock?.setReferralPending?.(true);
     redeemReferralCredit.mutate({ paymentId, code: normalizedCode });
   }, [paymentId, applied, code, redeemReferralCredit]);
 
@@ -420,6 +429,7 @@ function ReferralCodeControl({
           id="homepage-referral-code"
           value={code}
           onChange={(event) => {
+            if (checkoutLock?.isLocked()) return;
             setCode(event.target.value.toUpperCase());
             setMessage(null);
           }}
@@ -432,13 +442,13 @@ function ReferralCodeControl({
           placeholder="Enter referral code"
           autoCapitalize="characters"
           autoComplete="off"
-          disabled={applied}
+          disabled={applied || checkoutLock?.isLocked()}
           className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-medium uppercase tracking-wide text-gray-900 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-100 disabled:bg-gray-100"
         />
         <button
           type="button"
           onClick={handleApply}
-          disabled={!code.trim() || redeemReferralCredit.isPending || applied}
+          disabled={!code.trim() || redeemReferralCredit.isPending || applied || checkoutLock?.isLocked()}
           className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
           style={{ background: BRAND_GRADIENT }}
         >
@@ -490,6 +500,20 @@ export default function LpConsultationModal2({
   const [stripePaymentId, setStripePaymentId] = useState<number | null>(null);
   const [stripePaymentIntentId, setStripePaymentIntentId] = useState<string | null>(null);
   const [paypalPaymentId, setPaypalPaymentId] = useState<number | null>(null);
+  const [cardReferralPaymentId, setCardReferralPaymentId] = useState<number | null>(null);
+  const [checkoutLocked, setCheckoutLocked] = useState(false);
+  const checkoutLockRef = useRef<CheckoutAttemptLock | null>(null);
+  if (!checkoutLockRef.current) {
+    let locked = false;
+    let referralPending = false;
+    checkoutLockRef.current = {
+      acquire: () => { if (locked || referralPending) return false; locked = true; setCheckoutLocked(true); return true; },
+      release: () => { locked = false; setCheckoutLocked(false); },
+      isLocked: () => locked,
+      setReferralPending: (pending) => { referralPending = pending; },
+    };
+  }
+  const checkoutLock = checkoutLockRef.current;
   const [referralPricing, setReferralPricing] = useState<ReferralPricing>(STANDARD_CONSULTATION_PRICING);
   const [chargeScheduled, setChargeScheduled] = useState(false);
   // Fetch the active payment provider (stripe | paypal) — public endpoint, no auth needed
@@ -508,7 +532,7 @@ export default function LpConsultationModal2({
   // changing the shared full intake path used by other landing pages.
   useLayoutEffect(() => {
     if (open && !wasOpenRef.current) {
-      setStep(startAtPayment ? DIRECT_CONTACT_STEP_VALUE : 0);
+      if (!checkoutLock.isLocked()) setStep(startAtPayment ? DIRECT_CONTACT_STEP_VALUE : 0);
     }
     wasOpenRef.current = open;
   }, [open, startAtPayment]);
@@ -915,6 +939,7 @@ export default function LpConsultationModal2({
   };
 
   const handleBack = () => {
+    if (checkoutLock.isLocked()) return;
     if (startAtPayment && isPaymentStep) {
       setStep(DIRECT_CONTACT_STEP_VALUE);
       return;
@@ -931,6 +956,7 @@ export default function LpConsultationModal2({
   };
 
   const handleClose = () => {
+    if (checkoutLock.isLocked()) return;
     setDemoPaid(false);
     setStep(0);
     setAnswers({});
@@ -948,11 +974,13 @@ export default function LpConsultationModal2({
     setStripePaymentId(null);
     setStripePaymentIntentId(null);
     setPaypalPaymentId(null);
+    setCardReferralPaymentId(null);
     setReferralPricing(STANDARD_CONSULTATION_PRICING);
     onClose();
   };
 
   const handleAttemptClose = () => {
+    if (checkoutLock.isLocked()) return;
     if (isCalendarStep || demoPaid) { handleClose(); return; }
     setShowExitConfirm(true);
   };
@@ -989,6 +1017,7 @@ export default function LpConsultationModal2({
         {/* Close button */}
         <button
           onClick={handleAttemptClose}
+          disabled={checkoutLocked}
           className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 transition-colors z-10"
         >
           <X size={16} className="text-gray-500" />
@@ -1402,15 +1431,18 @@ export default function LpConsultationModal2({
                   patientEmail={leadData.email.trim() || answers.email || ""}
                   patientPhone={leadData.phone || answers.phone}
                   landingPage={landingPage}
-                  enableApplePay={landingPage === "/masterclass"}
+                  enableApplePay={landingPage === "/masterclass" || (landingPage === "/" && startAtPayment && !isHomepageDemo && !isRedesignFlowTheme())}
                   homepageDemo={isHomepageDemo}
                   metaLeadExcluded={isHomepageDemo || !startAtPayment}
                   consultationTotalAmountCents={referralPricing.consultationTotalAmount}
                   remainingAmountCents={referralPricing.remainingAmount}
                   referralCreditAmountCents={referralPricing.referralCreditAmount}
-                  referralControl={referralCodeEnabled ? <ReferralCodeControl paymentId={currentPaymentId} onApplied={setReferralPricing} /> : undefined}
+                  referralCode={referralPricing.referralCode ?? undefined}
+                  referralControl={referralCodeEnabled ? <ReferralCodeControl paymentId={activeProvider === "paypal" ? cardReferralPaymentId : currentPaymentId} onApplied={(pricing) => { if (!checkoutLock.isLocked()) setReferralPricing(pricing); }} checkoutLock={checkoutLock} /> : undefined}
                   onComplete={() => handlePaymentComplete(undefined)}
                   onPaymentId={(id) => setPaypalPaymentId(id)}
+                  onCardPaymentId={(id) => setCardReferralPaymentId(id)}
+                  checkoutLock={checkoutLock}
                   onError={(msg) => toast.error(msg)}
                 />
               ) : (
@@ -1515,6 +1547,7 @@ export default function LpConsultationModal2({
           <div className="flex-shrink-0 px-6 pt-2 pb-4 bg-white border-t border-gray-50">
             <button
               onClick={handleBack}
+              disabled={checkoutLocked}
               className="w-full py-2 text-sm text-gray-400 hover:text-gray-600 transition-colors"
             >
               ← Back
@@ -1523,6 +1556,7 @@ export default function LpConsultationModal2({
             {import.meta.env.DEV && !isHomepageDemo && (
               <button
                 onClick={() => {
+                  if (checkoutLock.isLocked()) return;
                   navigate("/thank-you");
                   toast.success("[DEV] Payment skipped — going to thank-you");
                 }}

@@ -25,7 +25,7 @@ import {
 } from "../db";
 import { publicProcedure, router, superAdminOrAdminProcedure } from "../_core/trpc";
 import { sendPaymentEmailSafely } from "../emailService";
-import { formatUsdFromCents, STANDARD_CONSULTATION_PRICING } from "../referralCredits";
+import { formatUsdFromCents, resolveReferralCredit, STANDARD_CONSULTATION_PRICING } from "../referralCredits";
 import { createWl2OneTimePaymentRecord, WL2_ONE_TIME_PAYMENT } from "../wl2OneTimePayment";
 import { HOMEPAGE_PAYPAL_DEMO_SOURCE, isHomepagePayPalDemoPayment } from "../../shared/homepagePayPalDemo";
 import { assertRemainingCollectionAllowed, isScheduledPaymentCancelled } from "../scheduledPaymentState";
@@ -506,23 +506,39 @@ export const paypalRouter = router({
     }),
 
   /**
-   * Masterclass only: create the $50 Apple Pay order with explicit saved-method
-   * consent for the separately disclosed $149 appointment-day balance.
+   * Homepage/masterclass: create the $50 Apple Pay deposit with explicit saved-method
+   * consent and server-validated pricing for the disclosed appointment-day balance.
    */
   createApplePayOrder: publicProcedure
     .input(z.object({
       patientName: z.string(),
       patientEmail: z.string().email(),
       patientPhone: z.string(),
-      landingPage: z.literal("/masterclass"),
+      landingPage: z.enum(["/", "/masterclass"]),
       saveForFuture: z.literal(true),
-    }))
+      referralCode: z.string().optional(),
+      expectedRemainingAmountCents: z.number().int().nonnegative().optional(),
+    }).strict())
     .mutation(async ({ input }) => {
+      const referral = input.referralCode === undefined ? null : resolveReferralCredit(input.referralCode, input.landingPage);
+      if (referral && !referral.applied) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This referral code is not valid for this visit." });
+      }
+      const pricing = referral ?? STANDARD_CONSULTATION_PRICING;
+      if (input.expectedRemainingAmountCents !== undefined && input.expectedRemainingAmountCents !== pricing.remainingAmount) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The disclosed remaining balance has changed. Review the amount and consent again." });
+      }
       const settings = await getPaypalSettings();
       if (!settings || settings.activeProvider !== "paypal") {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PayPal is not the active payment method." });
       }
-      const mode = settings.mode ?? "sandbox";
+      const mode = settings.mode;
+      if (mode !== "sandbox" && mode !== "live") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PayPal payment environment is not configured." });
+      }
+      if (!(mode === "live" ? settings.liveWebhookId : settings.sandboxWebhookId)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Apple Pay saved-method verification is not configured for this environment." });
+      }
       const client = await getPayPalClient(mode);
       if (!client) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `PayPal ${mode} credentials not configured` });
 
@@ -532,12 +548,15 @@ export const paypalRouter = router({
         patientPhone: input.patientPhone,
         landingPage: input.landingPage,
         status: "pending",
-        consultationTotalAmount: STANDARD_CONSULTATION_PRICING.consultationTotalAmount,
-        depositAmount: STANDARD_CONSULTATION_PRICING.depositAmount,
-        remainingAmount: STANDARD_CONSULTATION_PRICING.remainingAmount,
-        referralCreditAmount: STANDARD_CONSULTATION_PRICING.referralCreditAmount,
+        consultationTotalAmount: pricing.consultationTotalAmount,
+        depositAmount: pricing.depositAmount,
+        remainingAmount: pricing.remainingAmount,
+        referralCode: referral?.code ?? null,
+        referralCreditAmount: pricing.referralCreditAmount,
         paymentProvider: "paypal",
         paypalMode: mode,
+        paypalVaultPaymentSource: "apple_pay",
+        paypalApplePayConsentAt: new Date(),
         stripeMode: "test",
       });
 
@@ -546,13 +565,14 @@ export const paypalRouter = router({
         headers: {
           Authorization: `Bearer ${client.token}`,
           "Content-Type": "application/json",
-          "PayPal-Request-Id": `masterclass-apple-pay-${paymentId}-${Date.now()}`,
+          "PayPal-Request-Id": `${input.landingPage === "/" ? "homepage" : "masterclass"}-apple-pay-${paymentId}`,
           Prefer: "return=representation",
         },
+        signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
           intent: "CAPTURE",
           purchase_units: [{
-            amount: { currency_code: "USD", value: formatUsdFromCents(STANDARD_CONSULTATION_PRICING.depositAmount) },
+            amount: { currency_code: "USD", value: formatUsdFromCents(pricing.depositAmount) },
             description: "MedMethod Direct — $50 consultation deposit",
             custom_id: String(paymentId),
           }],
@@ -566,62 +586,86 @@ export const paypalRouter = router({
             },
           },
         }),
+      }).catch(() => {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "PayPal did not confirm the Apple Pay order. Check the outcome before retrying." });
       });
       if (!res.ok) {
-        const text = await res.text();
-        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `PayPal Apple Pay order creation failed: ${text}` });
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "PayPal did not confirm the Apple Pay order. Check the outcome before retrying." });
       }
-      const order = (await res.json()) as { id?: string };
-      if (!order.id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "PayPal did not return an Apple Pay order ID." });
+      const order = (await res.json().catch(() => null)) as { id?: string } | null;
+      if (!order || typeof order.id !== "string" || !order.id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "PayPal did not return an Apple Pay order ID." });
       await updatePayment(paymentId, { paypalOrderId: order.id });
       return { orderId: order.id, paymentId };
     }),
 
   /** Captures the buyer-present Apple Pay deposit and records its distinct vault source. */
   captureApplePayOrder: publicProcedure
-    .input(z.object({ orderId: z.string(), paymentId: z.number() }))
+    .input(z.object({ orderId: z.string().min(1), paymentId: z.number().int().positive() }).strict())
     .mutation(async ({ input }) => {
       const payment = await getPaymentById(input.paymentId);
-      if (!payment || payment.paymentProvider !== "paypal" || payment.landingPage !== "/masterclass" || payment.paypalOrderId !== input.orderId) {
+      if (!payment || payment.paymentProvider !== "paypal" || (payment.landingPage !== "/" && payment.landingPage !== "/masterclass") || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== "apple_pay")) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Apple Pay appointment payment was not found." });
       }
-      const mode = (payment.paypalMode ?? "sandbox") as PayPalMode;
+      if (payment.landingPage === "/" && (payment.paypalVaultPaymentSource !== "apple_pay" || !payment.paypalApplePayConsentAt)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Apple Pay saved-method consent does not match the checkout record." });
+      }
+      const mode = payment.paypalMode;
+      if ((mode !== "sandbox" && mode !== "live") || payment.depositAmount !== STANDARD_CONSULTATION_PRICING.depositAmount) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Apple Pay deposit environment or amount does not match the checkout record." });
+      }
+      if (payment.status !== "pending" || isScheduledPaymentCancelled(payment)) {
+        throw new TRPCError({ code: "CONFLICT", message: "This deposit cannot be captured again. Check the existing payment before making another payment." });
+      }
       const client = await getPayPalClient(mode);
       if (!client) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `PayPal ${mode} credentials not configured` });
-      const res = await fetch(`${client.baseUrl}/v2/checkout/orders/${input.orderId}/capture`, {
+      const res = await fetch(`${client.baseUrl}/v2/checkout/orders/${encodeURIComponent(input.orderId)}/capture`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${client.token}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${client.token}`, "Content-Type": "application/json", "PayPal-Request-Id": `apple-pay-capture-${payment.id}-${input.orderId}`, Prefer: "return=representation" },
+        signal: AbortSignal.timeout(20000),
+      }).catch(() => {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "PayPal did not confirm the deposit. Check the existing payment before retrying." });
       });
       if (!res.ok) {
-        const text = await res.text();
-        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `PayPal Apple Pay capture failed: ${text}` });
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "PayPal did not confirm the deposit. Check the existing payment before retrying." });
       }
-      const capture = (await res.json()) as {
+      const capture = (await res.json().catch(() => null)) as {
         status: string;
         id: string;
         payment_source?: { apple_pay?: { attributes?: { vault?: { id?: string; status?: string; customer?: { id?: string } } } } };
-      };
-      if (capture.status !== "COMPLETED") throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `PayPal Apple Pay capture status: ${capture.status}` });
+      } | null;
+      if (!capture || capture.id !== input.orderId || capture.status !== "COMPLETED") {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "PayPal has not confirmed this deposit. Check the existing payment before retrying." });
+      }
+      const verified = await verifyPayPalOrder(client, input.orderId, payment.id, payment.depositAmount);
+      if (verified.state !== "paid" || !verified.captureId) {
+        throw new TRPCError({ code: "CONFLICT", message: "The native PayPal deposit capture is not confirmed paid. Check the existing payment before retrying." });
+      }
+      const freshPayment = await getPaymentById(payment.id);
+      if (!freshPayment || freshPayment.status !== "pending" || freshPayment.paymentProvider !== "paypal" || freshPayment.paypalOrderId !== input.orderId || freshPayment.paypalMode !== mode || freshPayment.landingPage !== payment.landingPage || freshPayment.depositAmount !== payment.depositAmount || freshPayment.remainingAmount !== payment.remainingAmount || freshPayment.consultationTotalAmount !== payment.consultationTotalAmount || freshPayment.referralCode !== payment.referralCode || freshPayment.referralCreditAmount !== payment.referralCreditAmount || freshPayment.paypalVaultPaymentSource !== payment.paypalVaultPaymentSource || freshPayment.paypalVaultToken !== payment.paypalVaultToken || freshPayment.paypalCustomerId !== payment.paypalCustomerId || freshPayment.paypalApplePayVaultStatus !== payment.paypalApplePayVaultStatus || freshPayment.paypalApplePayConsentAt?.getTime() !== payment.paypalApplePayConsentAt?.getTime() || isScheduledPaymentCancelled(freshPayment)) {
+        throw new TRPCError({ code: "CONFLICT", message: "PayPal confirmed the deposit but the payment record changed. Reconcile before retrying." });
+      }
 
       const vault = capture.payment_source?.apple_pay?.attributes?.vault;
       const vaultIsReady = vault?.status === "VAULTED" && !!vault.id;
-      await updatePayment(input.paymentId, {
+      const hasVaultToken = vaultIsReady || (payment.paypalApplePayVaultStatus === "vaulted" && !!payment.paypalVaultToken);
+      if (!await compareAndSetPaymentState(payment, {
         status: "deposit_paid",
         paypalOrderId: input.orderId,
         paypalVaultPaymentSource: "apple_pay",
-        paypalApplePayConsentAt: new Date(),
-        paypalApplePayVaultStatus: vaultIsReady ? "vaulted" : "pending",
+        paypalApplePayConsentAt: payment.paypalApplePayConsentAt ?? new Date(),
+        paypalApplePayVaultStatus: hasVaultToken ? "vaulted" : "pending",
         ...(vaultIsReady ? { paypalVaultToken: vault.id! } : {}),
         ...(vault?.customer?.id ? { paypalCustomerId: vault.customer.id } : {}),
-      });
-      const paidPayment = await getPaymentById(input.paymentId);
+      })) {
+        throw new TRPCError({ code: "CONFLICT", message: "PayPal confirmed the deposit but the payment record changed. Reconcile before retrying." });
+      }
       await sendPaymentEmailSafely({
         paymentId: input.paymentId,
         templateKey: "deposit_paid",
-        chargedAmount: paidPayment?.depositAmount ?? 5000,
-        transactionId: capture.id,
+        chargedAmount: payment.depositAmount,
+        transactionId: verified.captureId,
       });
-      return { success: true, captureId: capture.id, hasVaultToken: vaultIsReady, vaultStatus: vault?.status ?? null, ...(mode === "live" && capture.id === input.orderId ? { metaLeadLivePayment: true } : {}) };
+      return { success: true, captureId: verified.captureId, hasVaultToken, vaultStatus: vault?.status ?? null, ...(mode === "live" ? { metaLeadLivePayment: true } : {}) };
     }),
 
   /** Creates a one-time $15 WL2 PayPal order with no vault or later balance. */
