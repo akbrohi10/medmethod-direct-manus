@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { beforeTirzepatideLpLiveMode } from "./fixtures/tirzepatideLpLiveModeDelta";
 import { beforeRedesignGlp1Mode, isRedesignGlp1ModePath } from "./fixtures/redesignGlp1ModeDelta";
+import { beforePayPalManualRetry, isPayPalManualRetryPath } from "./fixtures/paypalManualRetryDelta";
 
 const checkpoint = "98e15eac16ada4c474f35750bb4b379cbc8f7898";
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/tirzepatideLpLiveModeDelta.json", import.meta.url), "utf8"));
@@ -47,7 +48,7 @@ describe("exact normal-LP mode-change scope", () => {
       const tab = entry.indexOf("\t"), [mode, type, hash] = entry.slice(0, tab).split(" "), path = entry.slice(tab + 1);
       if (type !== "blob" || mode === "120000" || changed.has(path)) continue;
       expect(existsSync(path), path).toBe(true);
-      const current = readFileSync(path), bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString("utf8"))) : current;
+      const source = readFileSync(path), current = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString("utf8"))) : source, bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString("utf8"))) : current;
       const actual = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
       expect(actual, path).toBe(hash);
       protectedFiles++;

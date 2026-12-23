@@ -68,6 +68,11 @@ async function waitFor(call: () => boolean) {
 }
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 
+function paypalCompletedOrder(id = "ORDER-BALANCE", amount = "99.00") {
+  return { id, status: "COMPLETED", purchase_units: [{ custom_id: "42", amount: { currency_code: "USD", value: amount },
+    payments: { captures: [{ id: `${id}-NATIVE`, status: "COMPLETED", amount: { currency_code: "USD", value: amount } }] } }] };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.rows.clear();
@@ -90,7 +95,11 @@ beforeEach(() => {
   mocks.list.mockResolvedValue({ data: [{ id: "pm_recovered" }] });
   mocks.fetch.mockImplementation(async (url: string) => {
     if (url.endsWith("/v1/oauth2/token")) return json({ access_token: "mock-token" });
-    if (url.endsWith("/v2/checkout/orders")) return json({ id: "ORDER-BALANCE", status: "COMPLETED" }, 201);
+    if (url.endsWith("/v2/checkout/orders")) return json(paypalCompletedOrder(), 201);
+    if (url.endsWith("/v2/checkout/orders/ORDER-DEPOSIT")) return json(paypalCompletedOrder("ORDER-DEPOSIT", "50.00"));
+    if (url.endsWith("/v2/payments/captures/ORDER-DEPOSIT-NATIVE")) return json(paypalCompletedOrder("ORDER-DEPOSIT", "50.00").purchase_units[0].payments.captures[0]);
+    if (url.endsWith("/v2/checkout/orders/ORDER-BALANCE")) return json(paypalCompletedOrder());
+    if (url.endsWith("/v2/payments/captures/ORDER-BALANCE-NATIVE")) return json(paypalCompletedOrder().purchase_units[0].payments.captures[0]);
     throw new Error(`Unconfigured mocked network request: ${url}`);
   });
   vi.stubGlobal("fetch", mocks.fetch);
@@ -393,7 +402,7 @@ describe("provider requests and cancellation races", () => {
     await waitFor(() => mocks.fetch.mock.calls.length === 2);
     await expect(cancelScheduledPayment(42)).rejects.toMatchObject({ code: "CONFLICT" });
     const stopped = row().scheduledChargePaymentCronTaskUid;
-    order.resolve(json({ id: "ORDER-BALANCE", status: "COMPLETED" }, 201));
+    order.resolve(json(paypalCompletedOrder(), 201));
     await expect(charging).resolves.toMatchObject({ success: true });
     expect(row().status).toBe("fully_paid");
     expect(row().scheduledChargePaymentCronTaskUid).toBe(stopped);
@@ -510,9 +519,13 @@ describe("additional fail-closed scheduling and provider response checks", () =>
   });
   it("PayPal pending capture never reports successful payment", async () => {
     put({ paymentProvider: "paypal" });
+    const pending = paypalCompletedOrder();
+    pending.purchase_units[0].payments.captures[0].status = "PENDING";
     mocks.fetch.mockImplementationOnce(async () => json({ access_token: "mock-token" }))
       .mockResolvedValueOnce(json({ id: "ORDER-BALANCE", status: "APPROVED" }, 201))
-      .mockResolvedValueOnce(json({ id: "CAPTURE-BALANCE", status: "PENDING" }, 201));
+      .mockResolvedValueOnce(json({ id: "CAPTURE-BALANCE", status: "PENDING" }, 201))
+      .mockResolvedValueOnce(json(pending))
+      .mockResolvedValueOnce(json(pending.purchase_units[0].payments.captures[0]));
     await expect(chargePayPalVault(42, "VAULT-MOCK", "sandbox")).resolves.toMatchObject({ success: false, error: "PayPal capture status: PENDING" });
     expect(row().status).toBe("deposit_paid");
     expect(row().scheduledChargePaymentCronTaskUid).toMatch(/^collecting-balance-/);

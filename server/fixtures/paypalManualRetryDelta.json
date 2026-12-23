@@ -1,0 +1,299 @@
+{
+  "checkpoint": "7a096db529848592c735cb485e3718d000811653",
+  "assets": {
+    "architecture.md": {
+      "beforeSHA256": "bd9312576bd120fea7ccfe30c6c2679976fda24ca7b90713730c1d66723f7923",
+      "afterSHA256": "8c2e883fc9c77b9395294003452dae2e733e746244ecceff7d09e7cc1b79fe9d",
+      "patches": [
+        {
+          "afterOffset": 421,
+          "before": "",
+          "after": "\n## Admin PayPal balance reconciliation and manual decline retry\n\nThe admin Payments page gains explicit read-only PayPal balance verification and a separately confirmed single-record retry for an authoritative decline. Provider proof must bind the stored payment ID, balance order, exact USD amount, native capture and original mode; top-level order COMPLETED alone never marks payment paid. Read-only verification does not repair the database or send email. The authenticated retry rechecks the same evidence and payment snapshot, rejects paid/cancelled/unknown results, and acquires a durable atomic collection claim before any provider write. Legacy false fully_paid records can enter this controlled path only when their linked native balance capture is proven declined and the deposit is verified. Deliberate retries use a fresh per-attempt provider idempotency identity, retain uncertain claims and persist the returned order for subsequent verification. Existing cancellation, scheduling and Stripe behavior remain protected. No schema migration, production repair, payment, worker or publication is performed during implementation or QA.\n"
+        }
+      ]
+    },
+    "client/src/pages/AdminSettings.tsx": {
+      "beforeSHA256": "30372a4ef3cbb9d209e56eee9c00e4f7bd13d70f6b75665e561c3ed8de5e2656",
+      "afterSHA256": "04b8b814f54643a0da97f5f97a0ebe346cb21fb0044c685520ef801eeee50b36",
+      "patches": [
+        {
+          "afterOffset": 676,
+          "before": "",
+          "after": "import AdminPayPalBalanceActions from \"@/components/AdminPayPalBalanceActions\";\nimport { matchesPayPalVerification, payPalBalanceSnapshot, payPalBalanceStatus, type PayPalBalanceVerification } from \"@/lib/paypalBalanceDisplay\";\n"
+        },
+        {
+          "afterOffset": 939,
+          "before": "import { useState, useEffect } from \"react\";\n",
+          "after": "import { useState, useEffect, useRef } from \"react\";\n"
+        },
+        {
+          "afterOffset": 5202,
+          "before": "",
+          "after": "  const [verifiedBalances, setVerifiedBalances] = useState<Record<number, {\n    snapshot: string; revision: number; result: PayPalBalanceVerification;\n  }>>({});\n  // A list refresh invalidates verification immediately, not just after it completes.\n  const paymentsRevision = paymentsQuery.dataUpdatedAt * 2 + Number(paymentsQuery.isFetching);\n  const latestPayments = useRef({ payments: paymentsQuery.data, revision: paymentsRevision });\n  latestPayments.current = { payments: paymentsQuery.data, revision: paymentsRevision };\n  useEffect(() => { setVerifiedBalances({}); }, [paymentsQuery.data, paymentsRevision]);\n  const getVerifiedBalance = (payment: NonNullable<typeof paymentsQuery.data>[number]) => {\n    const entry = verifiedBalances[payment.id];\n    return entry?.revision === paymentsRevision && entry.snapshot === payPalBalanceSnapshot(payment) &&\n      matchesPayPalVerification(payment, entry.result) ? entry.result : null;\n  };\n"
+        },
+        {
+          "afterOffset": 47395,
+          "before": "                    {paginatedPayments.map((p) => (\n",
+          "after": "                    {paginatedPayments.map((p) => {\n                      const linkedPayPalBalance = p.paymentProvider === \"paypal\" && !!p.paypalRemainingOrderId;\n                      const verifiedBalance = linkedPayPalBalance ? getVerifiedBalance(p) : null;\n                      return (\n"
+        },
+        {
+          "afterOffset": 47967,
+          "before": "                        <td className=\"px-4 py-3 text-gray-700\">${(p.depositAmount / 100).toFixed(2)}</td>\n                        <td className=\"px-4 py-3 text-gray-700\">${(p.remainingAmount / 100).toFixed(2)}</td>\n",
+          "after": "                        <td className=\"px-4 py-3 text-gray-700\">${((verifiedBalance?.depositAmount ?? p.depositAmount) / 100).toFixed(2)}{verifiedBalance && <span className=\"block text-xs\">Deposit {verifiedBalance.depositStatus === \"paid\" ? \"paid\" : \"unverified\"}</span>}</td>\n                        <td className=\"px-4 py-3 text-gray-700\">${((verifiedBalance?.outstandingAmount ?? p.remainingAmount) / 100).toFixed(2)}{verifiedBalance && <span className=\"block text-xs\">{verifiedBalance.outcome === \"paid\" ? \"Verified paid\" : \"Outstanding / unpaid\"}</span>}</td>\n"
+        },
+        {
+          "afterOffset": 49359,
+          "before": "                          <PaymentStatusBadge status={p.status} />\n",
+          "after": "                          <PaymentStatusBadge status={linkedPayPalBalance ? payPalBalanceStatus(p.status, verifiedBalance) : p.status} />\n"
+        },
+        {
+          "afterOffset": 51621,
+          "before": "",
+          "after": "                          {linkedPayPalBalance && <AdminPayPalBalanceActions\n                            payment={p}\n                            revision={paymentsRevision}\n                            onVerified={(result, snapshot, revision) => {\n                              const latest = latestPayments.current;\n                              const row = latest.payments?.find(payment => payment.id === p.id);\n                              if (!row || revision !== latest.revision || snapshot !== payPalBalanceSnapshot(row) || (result && !matchesPayPalVerification(row, result))) return;\n                              setVerifiedBalances(previous => {\n                                const next = { ...previous };\n                                if (result) next[p.id] = { snapshot, revision, result };\n                                else delete next[p.id];\n                                return next;\n                              });\n                            }}\n                            onChanged={() => paymentsQuery.refetch()}\n                          />}\n"
+        },
+        {
+          "afterOffset": 52752,
+          "before": "                          {p.status === \"fully_paid\" && (\n",
+          "after": "                          {!linkedPayPalBalance && p.status === \"fully_paid\" && (\n"
+        },
+        {
+          "afterOffset": 53038,
+          "before": "                          {p.status !== \"fully_paid\" && p.scheduledChargePaymentCronTaskUid && !p.scheduledChargePaymentCronTaskUid.startsWith(\"cancelled\") && (\n",
+          "after": "                          {!linkedPayPalBalance && p.status !== \"fully_paid\" && p.scheduledChargePaymentCronTaskUid && !p.scheduledChargePaymentCronTaskUid.startsWith(\"cancelled\") && (\n"
+        },
+        {
+          "afterOffset": 54151,
+          "before": "                                          chargeNowMutation.mutate({ paymentId: p.id });\n",
+          "after": "                                          const chargeMut = p.paymentProvider === \"paypal\" ? ppChargeNowMutation : chargeNowMutation;\n                                          chargeMut.mutate({ paymentId: p.id });\n"
+        },
+        {
+          "afterOffset": 54480,
+          "before": "                                        disabled={chargeNowMutation.isPending}\n",
+          "after": "                                        disabled={p.paymentProvider === \"paypal\" ? ppChargeNowMutation.isPending : chargeNowMutation.isPending}\n"
+        },
+        {
+          "afterOffset": 54807,
+          "before": "                                        {chargeNowMutation.isPending ? \"Charging...\" : \"Yes, Charge Now\"}\n",
+          "after": "                                        {(p.paymentProvider === \"paypal\" ? ppChargeNowMutation.isPending : chargeNowMutation.isPending) ? \"Charging...\" : \"Yes, Charge Now\"}\n"
+        },
+        {
+          "afterOffset": 56220,
+          "before": "                          {p.status === \"deposit_paid\" && !isFutureChargeCancelled(p.scheduledChargePaymentCronTaskUid) && (!p.scheduledChargePaymentCronTaskUid || p.scheduledChargePaymentCronTaskUid.startsWith(\"cancelled\")) && (() => {\n",
+          "after": "                          {!linkedPayPalBalance && p.status === \"deposit_paid\" && !isFutureChargeCancelled(p.scheduledChargePaymentCronTaskUid) && (!p.scheduledChargePaymentCronTaskUid || p.scheduledChargePaymentCronTaskUid.startsWith(\"cancelled\")) && (() => {\n"
+        },
+        {
+          "afterOffset": 62736,
+          "before": "                    ))}\n",
+          "after": "                      );\n                    })}\n"
+        }
+      ]
+    },
+    "requirements.md": {
+      "beforeSHA256": "76f4f167d6f1802ed52cf561183fbecc31c822590a942990babb2f945778ed8e",
+      "afterSHA256": "296f8d337b4c6c8ed4047b0659474364459526116487bb184fddb250f031d0b3",
+      "patches": [
+        {
+          "afterOffset": 238,
+          "before": "",
+          "after": "\n## Admin Payments: verified PayPal declines and manual balance retry\n\nCorrect the consultation balance success rule: an HTTP-successful PayPal order marked COMPLETED is not payment proof. Require a matching native COMPLETED capture, exact stored USD balance, payment/order identity and recorded merchant environment before setting fully_paid or sending a balance-paid email. A confirmed decline remains unpaid; pending, missing, mismatched or unknown evidence remains blocked rather than being treated as a decline or retried automatically. Preserve successful deposits, consultation pricing, appointments, cancellation safeguards, other providers and all NetValve/intake flows.\n\nIn the existing admin Payments page, let an authenticated administrator verify a PayPal balance and manually retry only a confirmed decline. This must also work for legacy records incorrectly marked fully_paid, without any bulk repair or mutation merely from opening the page. Show deposit-paid status, actual outstanding balance, provider verification/attempt timestamps and a clear amount-specific confirmation before charging. Re-read provider evidence and the immutable payment before a retry, refuse already paid/cancelled/unknown outcomes, and atomically claim a single attempt. A deliberate retry gets a new provider idempotency identity after the previous decline is verified; duplicate clicks or an uncertain response must not create another charge. Keep original and new order/capture identities available for reconciliation where supported by existing storage.\n\nImplement and test with synthetic records and mocked PayPal/database/email boundaries only. Do not change this patient's production record, run a payment or retry, send messages, trigger workers, change credentials or publish. Save an unpublished checkpoint with automatic publishing off. The owner will manually verify and confirm the balance charge from admin after publication; this implementation is not authorization for an assistant-executed charge.\n"
+        }
+      ]
+    },
+    "server/paymentEmailIntegration.test.ts": {
+      "beforeSHA256": "832c7c7dfb88b160a22a2f14a66c76752748cb3199119465408b7b9f81ea0108",
+      "afterSHA256": "0028a5f253d122deb65823658ace89e2d92500cab8c70042f43b1d6848275dca",
+      "patches": [
+        {
+          "afterOffset": 1362,
+          "before": "    expect(paypalSource).toContain(\"chargedAmount: payment.remainingAmount\");\n",
+          "after": "    expect(paypalSource).toContain(\"chargedAmount: freshPayment.remainingAmount\");\n"
+        }
+      ]
+    },
+    "server/redesignGlp1ModeScope.test.ts": {
+      "beforeSHA256": "68339d6ebc2122db6931cf71f32a82b6412acb2b07f41ecfcf7cbd07635f3ff2",
+      "afterSHA256": "04443a9d12f202bc0b3d4c897494d70f68e4199c0994eb9d62605442e7360552",
+      "patches": [
+        {
+          "afterOffset": 267,
+          "before": "",
+          "after": "import { beforePayPalManualRetry, isPayPalManualRetryPath } from \"./fixtures/paypalManualRetryDelta\";\n"
+        },
+        {
+          "afterOffset": 1188,
+          "before": "    const current = readFileSync(path, \"utf8\"), restored = beforeRedesignGlp1Mode(path, current);\n",
+          "after": "    const bytes = readFileSync(path, \"utf8\"), current = isPayPalManualRetryPath(path) ? beforePayPalManualRetry(path, bytes) : bytes, restored = beforeRedesignGlp1Mode(path, current);\n"
+        },
+        {
+          "afterOffset": 3199,
+          "before": "      const bytes = readFileSync(path), actual = createHash(\"sha1\").update(`blob ${bytes.length}\\0`).update(bytes).digest(\"hex\");\n",
+          "after": "      const source = readFileSync(path), bytes = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString(\"utf8\"))) : source, actual = createHash(\"sha1\").update(`blob ${bytes.length}\\0`).update(bytes).digest(\"hex\");\n"
+        }
+      ]
+    },
+    "server/routers/paypal.applePay.test.ts": {
+      "beforeSHA256": "be5efa2f34a651fe35a63b81b2b88f72c271aafeeb73cff53a9092d46bdadc51",
+      "afterSHA256": "2bfa37d6e5b4a5c3389e24f28d915ec3092bb3c899e5441077e17ec163fedc30",
+      "patches": [
+        {
+          "afterOffset": 1070,
+          "before": "",
+          "after": "\nconst balanceOrder = (id: string, paymentId: number) => ({ id, status: \"COMPLETED\", purchase_units: [{ custom_id: String(paymentId),\n  amount: { currency_code: \"USD\", value: \"149.00\" }, payments: { captures: [{ id: `${id}-NATIVE`, status: \"COMPLETED\", amount: { currency_code: \"USD\", value: \"149.00\" } }] } }] });\nconst response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });\n"
+        },
+        {
+          "afterOffset": 5691,
+          "before": "      .mockResolvedValueOnce(new Response(JSON.stringify({ id: \"ORDER-APPLE-149\", status: \"COMPLETED\" }), { status: 201 }));\n",
+          "after": "      .mockResolvedValueOnce(response(balanceOrder(\"ORDER-APPLE-149\", 717), 201))\n      .mockResolvedValueOnce(response(balanceOrder(\"ORDER-APPLE-149\", 717)))\n      .mockResolvedValueOnce(response(balanceOrder(\"ORDER-APPLE-149\", 717).purchase_units[0].payments.captures[0]));\n"
+        },
+        {
+          "afterOffset": 6087,
+          "before": "      .resolves.toEqual({ success: true, captureId: \"ORDER-APPLE-149\" });\n",
+          "after": "      .resolves.toEqual({ success: true, captureId: \"ORDER-APPLE-149-NATIVE\" });\n"
+        },
+        {
+          "afterOffset": 6954,
+          "before": "      .mockResolvedValueOnce(new Response(JSON.stringify({ id: \"ORDER-CARD-149\", status: \"COMPLETED\" }), { status: 201 }));\n",
+          "after": "      .mockResolvedValueOnce(response(balanceOrder(\"ORDER-CARD-149\", 718), 201))\n      .mockResolvedValueOnce(response(balanceOrder(\"ORDER-CARD-149\", 718)))\n      .mockResolvedValueOnce(response(balanceOrder(\"ORDER-CARD-149\", 718).purchase_units[0].payments.captures[0]));\n"
+        }
+      ]
+    },
+    "server/routers/paypal.ts": {
+      "beforeSHA256": "f4c56165115ee855f647c38692c10ec31dbd8882bb2908df15f13a57e2e9c54c",
+      "afterSHA256": "73fc029a57bb11b3e8543852a07cb9988346d973d2e425afb183ac30f55da34d",
+      "patches": [
+        {
+          "afterOffset": 1739,
+          "before": "",
+          "after": "import { compareAndSetPaymentState } from \"../db\";\nimport { retryDeclinedPayPalBalance, balanceMode } from \"../paypalBalanceCollector\";\nimport { verifyPayPalBalance, verifyPayPalOrder } from \"../paypalBalanceProof\";\n"
+        },
+        {
+          "afterOffset": 4689,
+          "before": "",
+          "after": "  if (payment.paypalRemainingOrderId) return { success: false, error: \"A balance order already exists. Verify PayPal and use the explicit declined-balance retry; no new charge was attempted.\" };\n"
+        },
+        {
+          "afterOffset": 5959,
+          "before": "",
+          "after": "  if (freshPayment.paypalRemainingOrderId || balanceMode(freshPayment) !== balanceMode(payment) || freshPayment.paymentProvider !== \"paypal\" || freshPayment.remainingAmount !== payment.remainingAmount) return { success: false, error: \"Payment changed before the charge. Reconcile before retrying.\" };\n"
+        },
+        {
+          "afterOffset": 6918,
+          "before": "        // Stable per payment/balance charge. A timeout or concurrent sweep/admin\n        // attempt reuses the same PayPal order rather than creating another $149 order.\n        \"PayPal-Request-Id\": `remaining-balance-${paymentId}`,\n",
+          "after": "      // The original attempt remains stable; only a verified manual decline\n      // retry gets a fresh identity in the separate guarded collector.\n      \"PayPal-Request-Id\": `remaining-balance-${paymentId}`,\n"
+        },
+        {
+          "afterOffset": 7135,
+          "before": "",
+          "after": "    signal: AbortSignal.timeout(20000),\n"
+        },
+        {
+          "afterOffset": 8381,
+          "before": "  console.log(`[chargePayPalVault] createRes status: ${createRes.status}`);\n",
+          "after": ""
+        },
+        {
+          "afterOffset": 8404,
+          "before": "    const text = await createRes.text();\n    console.error(`[chargePayPalVault] order creation failed: ${text}`);\n",
+          "after": ""
+        },
+        {
+          "afterOffset": 8693,
+          "before": "    return { success: false, error: `PayPal order creation failed: ${text}` };\n",
+          "after": "    return { success: false, error: \"PayPal did not confirm the balance order. Verify the outcome before retrying.\" };\n"
+        },
+        {
+          "afterOffset": 8817,
+          "before": "  const order = (await createRes.json()) as { id: string; status: string };\n",
+          "after": "  const order = (await createRes.json()) as { id: string; status: string; purchase_units?: Array<{ payments?: { captures?: unknown[] } }> };\n"
+        },
+        {
+          "afterOffset": 9109,
+          "before": "\n  // If order is already COMPLETED (auto-captured), we're done\n  if (order.status === \"COMPLETED\") {\n    await completeBalanceCollection(paymentId, claim, { paypalRemainingOrderId: order.id });\n    await sendPaymentEmailSafely({\n      paymentId,\n      templateKey: \"balance_paid\",\n      chargedAmount: payment.remainingAmount,\n      transactionId: order.id,\n    });\n    return { success: true, captureId: order.id };\n",
+          "after": "  const afterCreate = await getPaymentById(paymentId);\n  if (!afterCreate || (afterCreate.scheduledChargePaymentCronTaskUid !== claim && !isScheduledPaymentCancelled(afterCreate)) || afterCreate.paymentProvider !== \"paypal\" || balanceMode(afterCreate) !== balanceMode(freshPayment) || afterCreate.remainingAmount !== freshPayment.remainingAmount || !await compareAndSetPaymentState(afterCreate, { paypalRemainingOrderId: order.id })) {\n    return { success: false, error: \"PayPal returned an order but payment state changed; reconcile before retrying\" };\n"
+        },
+        {
+          "afterOffset": 9669,
+          "before": "  // Otherwise capture it. Re-read cancellation immediately before the second\n  // provider write; PayPal CAPTURE-intent create may already have auto-collected.\n  await requireBalanceClaim(paymentId, claim);\n  const captureRes = await fetch(\n    `${client.baseUrl}/v2/checkout/orders/${order.id}/capture`,\n    {\n      method: \"POST\",\n      headers: {\n        Authorization: `Bearer ${client.token}`,\n        \"Content-Type\": \"application/json\",\n        \"PayPal-Request-Id\": `capture-remaining-${paymentId}`,\n      },\n    }\n  );\n\n  if (!captureRes.ok) {\n    const text = await captureRes.text();\n    return { success: false, error: `PayPal capture failed: ${text}` };\n",
+          "after": "  // CAPTURE-intent creation can already charge or decline. Never capture again\n  // when a native capture exists, even if the enclosing status is misleading.\n  if (order.status !== \"COMPLETED\" && !order.purchase_units?.some(unit => unit.payments?.captures?.length)) {\n    await requireBalanceClaim(paymentId, claim);\n    if (order.status !== \"APPROVED\") return { success: false, error: \"PayPal has not approved this order. Reconcile before retrying.\" };\n    const captureRes = await fetch(`${client.baseUrl}/v2/checkout/orders/${encodeURIComponent(order.id)}/capture`, {\n      method: \"POST\", headers: { Authorization: `Bearer ${client.token}`, \"Content-Type\": \"application/json\", \"PayPal-Request-Id\": `capture-remaining-${paymentId}` }, signal: AbortSignal.timeout(20000),\n    });\n    // Regardless of the HTTP status, authoritative GET evidence decides the\n    // result. A timeout throws with the persisted order and claim retained.\n    await captureRes.text();\n"
+        },
+        {
+          "afterOffset": 10639,
+          "before": "\n  const capture = (await captureRes.json()) as { status: string; id: string };\n  if (capture.status !== \"COMPLETED\") {\n    return { success: false, error: `PayPal capture status: ${capture.status}` };\n",
+          "after": "  const verified = await verifyPayPalOrder(client, order.id, paymentId, freshPayment.remainingAmount);\n  if (verified.state === \"declined\") {\n    await releaseRejectedBalanceClaim(claimedPayment, claim);\n    return { success: false, error: \"PayPal declined the balance. It remains unpaid and can only be retried manually after verification.\" };\n"
+        },
+        {
+          "afterOffset": 10988,
+          "before": "  if (!capture.id) return { success: false, error: \"PayPal did not return a capture ID; reconcile the unknown provider outcome before retrying\" };\n\n",
+          "after": "  if (verified.state === \"pending\") return { success: false, error: \"PayPal capture status: PENDING\" };\n  if (verified.state !== \"paid\" || !verified.captureId) return { success: false, error: \"The native balance capture is not confirmed paid. Reconcile the existing attempt before any retry.\" };\n"
+        },
+        {
+          "afterOffset": 11375,
+          "before": "\n",
+          "after": ""
+        },
+        {
+          "afterOffset": 11456,
+          "before": "    chargedAmount: payment.remainingAmount,\n    transactionId: capture.id,\n",
+          "after": "    chargedAmount: freshPayment.remainingAmount,\n    transactionId: verified.captureId,\n"
+        },
+        {
+          "afterOffset": 11550,
+          "before": "\n  return { success: true, captureId: capture.id };\n",
+          "after": "  return { success: true, captureId: verified.captureId };\n"
+        },
+        {
+          "afterOffset": 35091,
+          "before": "",
+          "after": "  /** Admin: read-only authoritative verification of the persisted PayPal balance. */\n  verifyBalance: superAdminOrAdminProcedure\n    .input(z.object({ paymentId: z.number() }).strict())\n    .query(async ({ input }) => {\n      const payment = await getPaymentById(input.paymentId);\n      if (!payment || payment.paymentProvider !== \"paypal\") throw new TRPCError({ code: \"NOT_FOUND\", message: \"Payment not found\" });\n      const client = await getPayPalClient(balanceMode(payment));\n      return verifyPayPalBalance(payment, client);\n    }),\n\n  /** Admin: explicitly retry only an independently verified PayPal decline. */\n  retryDeclinedBalance: superAdminOrAdminProcedure\n    .input(z.object({ paymentId: z.number(), expectedOrderId: z.string().min(1), expectedAmount: z.number().int().positive() }).strict())\n    .mutation(async ({ input }) => {\n      const payment = await getPaymentById(input.paymentId);\n      if (!payment || payment.paymentProvider !== \"paypal\") throw new TRPCError({ code: \"NOT_FOUND\", message: \"Payment not found\" });\n      const client = await getPayPalClient(balanceMode(payment));\n      const result = await retryDeclinedPayPalBalance(payment, client, input.expectedOrderId, input.expectedAmount);\n      if (!result.success) throw new TRPCError({ code: \"CONFLICT\", message: result.error });\n      return result;\n    }),\n\n"
+        }
+      ]
+    },
+    "server/scheduledPaymentCancellation.test.ts": {
+      "beforeSHA256": "cf14e2234460fb2fdf61e6be86c9d895847c22c34004f14d8f0e6cbe4b2f0e0f",
+      "afterSHA256": "55027afed3183e0f5dc0987d6ff99539f07b20019ffacd92dbc25cfb60a68a46",
+      "patches": [
+        {
+          "afterOffset": 4141,
+          "before": "",
+          "after": "function paypalCompletedOrder(id = \"ORDER-BALANCE\", amount = \"99.00\") {\n  return { id, status: \"COMPLETED\", purchase_units: [{ custom_id: \"42\", amount: { currency_code: \"USD\", value: amount },\n    payments: { captures: [{ id: `${id}-NATIVE`, status: \"COMPLETED\", amount: { currency_code: \"USD\", value: amount } }] } }] };\n}\n\n"
+        },
+        {
+          "afterOffset": 6269,
+          "before": "    if (url.endsWith(\"/v2/checkout/orders\")) return json({ id: \"ORDER-BALANCE\", status: \"COMPLETED\" }, 201);\n",
+          "after": "    if (url.endsWith(\"/v2/checkout/orders\")) return json(paypalCompletedOrder(), 201);\n    if (url.endsWith(\"/v2/checkout/orders/ORDER-DEPOSIT\")) return json(paypalCompletedOrder(\"ORDER-DEPOSIT\", \"50.00\"));\n    if (url.endsWith(\"/v2/payments/captures/ORDER-DEPOSIT-NATIVE\")) return json(paypalCompletedOrder(\"ORDER-DEPOSIT\", \"50.00\").purchase_units[0].payments.captures[0]);\n    if (url.endsWith(\"/v2/checkout/orders/ORDER-BALANCE\")) return json(paypalCompletedOrder());\n    if (url.endsWith(\"/v2/payments/captures/ORDER-BALANCE-NATIVE\")) return json(paypalCompletedOrder().purchase_units[0].payments.captures[0]);\n"
+        },
+        {
+          "afterOffset": 26968,
+          "before": "    order.resolve(json({ id: \"ORDER-BALANCE\", status: \"COMPLETED\" }, 201));\n",
+          "after": "    order.resolve(json(paypalCompletedOrder(), 201));\n"
+        },
+        {
+          "afterOffset": 34542,
+          "before": "",
+          "after": "    const pending = paypalCompletedOrder();\n    pending.purchase_units[0].payments.captures[0].status = \"PENDING\";\n"
+        },
+        {
+          "afterOffset": 34831,
+          "before": "      .mockResolvedValueOnce(json({ id: \"CAPTURE-BALANCE\", status: \"PENDING\" }, 201));\n",
+          "after": "      .mockResolvedValueOnce(json({ id: \"CAPTURE-BALANCE\", status: \"PENDING\" }, 201))\n      .mockResolvedValueOnce(json(pending))\n      .mockResolvedValueOnce(json(pending.purchase_units[0].payments.captures[0]));\n"
+        }
+      ]
+    },
+    "server/tirzepatideLpLiveModeScope.test.ts": {
+      "beforeSHA256": "768e592e5499983a51c6eea9a24833859ce1983e4996f984086fb2e549fcdcab",
+      "afterSHA256": "f25dc4d055f286d086397bbbd046ac550863ea71fb672c610c7700c40b0f0889",
+      "patches": [
+        {
+          "afterOffset": 376,
+          "before": "",
+          "after": "import { beforePayPalManualRetry, isPayPalManualRetryPath } from \"./fixtures/paypalManualRetryDelta\";\n"
+        },
+        {
+          "afterOffset": 3783,
+          "before": "      const current = readFileSync(path), bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString(\"utf8\"))) : current;\n",
+          "after": "      const source = readFileSync(path), current = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString(\"utf8\"))) : source, bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString(\"utf8\"))) : current;\n"
+        }
+      ]
+    }
+  }
+}

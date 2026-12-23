@@ -30,6 +30,9 @@ import { createWl2OneTimePaymentRecord, WL2_ONE_TIME_PAYMENT } from "../wl2OneTi
 import { HOMEPAGE_PAYPAL_DEMO_SOURCE, isHomepagePayPalDemoPayment } from "../../shared/homepagePayPalDemo";
 import { assertRemainingCollectionAllowed, isScheduledPaymentCancelled } from "../scheduledPaymentState";
 import { claimBalanceCollection, completeBalanceCollection, requireBalanceClaim, releaseRejectedBalanceClaim, schedulePaymentBalance } from "../scheduledPaymentOperations";
+import { compareAndSetPaymentState } from "../db";
+import { retryDeclinedPayPalBalance, balanceMode } from "../paypalBalanceCollector";
+import { verifyPayPalBalance, verifyPayPalOrder } from "../paypalBalanceProof";
 
 // ─── PayPal REST API helpers ──────────────────────────────────────────────────
 
@@ -105,6 +108,7 @@ export async function chargePayPalVault(
   if (payment.paymentProvider !== "paypal") return { success: false, error: "Payment is not a PayPal payment" };
   try { assertRemainingCollectionAllowed(payment); }
   catch (error) { return { success: false, error: error instanceof Error ? error.message : String(error) }; }
+  if (payment.paypalRemainingOrderId) return { success: false, error: "A balance order already exists. Verify PayPal and use the explicit declined-balance retry; no new charge was attempted." };
   if (!payment.paypalVaultToken) return { success: false, error: "No saved PayPal payment method on file" };
   // Record mode, vault token and source are authoritative; callers cannot change environments.
   if (dueThrough !== undefined && (!payment.appointmentDate || payment.appointmentDate > dueThrough || payment.status !== "deposit_paid")) return { success: false, error: "Scheduled payment is no longer due" };
@@ -116,6 +120,7 @@ export async function chargePayPalVault(
     await releaseRejectedBalanceClaim(claimedPayment, claim, false);
     return { success: false, error: "Scheduled payment is no longer due" };
   }
+  if (freshPayment.paypalRemainingOrderId || balanceMode(freshPayment) !== balanceMode(payment) || freshPayment.paymentProvider !== "paypal" || freshPayment.remainingAmount !== payment.remainingAmount) return { success: false, error: "Payment changed before the charge. Reconcile before retrying." };
   if (!freshPayment.paypalVaultToken) {
     await releaseRejectedBalanceClaim(claimedPayment, claim);
     return { success: false, error: "Saved PayPal payment method was removed before charging" };
@@ -130,10 +135,11 @@ export async function chargePayPalVault(
     headers: {
       Authorization: `Bearer ${client.token}`,
       "Content-Type": "application/json",
-        // Stable per payment/balance charge. A timeout or concurrent sweep/admin
-        // attempt reuses the same PayPal order rather than creating another $149 order.
-        "PayPal-Request-Id": `remaining-balance-${paymentId}`,
+      // The original attempt remains stable; only a verified manual decline
+      // retry gets a fresh identity in the separate guarded collector.
+      "PayPal-Request-Id": `remaining-balance-${paymentId}`,
     },
+    signal: AbortSignal.timeout(20000),
     body: JSON.stringify({
       intent: "CAPTURE",
       purchase_units: [
@@ -170,67 +176,47 @@ export async function chargePayPalVault(
     }),
   });
 
-  console.log(`[chargePayPalVault] createRes status: ${createRes.status}`);
   if (!createRes.ok) {
-    const text = await createRes.text();
-    console.error(`[chargePayPalVault] order creation failed: ${text}`);
     // An explicit validation/card rejection did not create an order. Server errors
     // and network timeouts retain the durable claim because the outcome is unknown.
     if (createRes.status === 400 || createRes.status === 422) await releaseRejectedBalanceClaim(claimedPayment, claim);
-    return { success: false, error: `PayPal order creation failed: ${text}` };
+    return { success: false, error: "PayPal did not confirm the balance order. Verify the outcome before retrying." };
   }
 
-  const order = (await createRes.json()) as { id: string; status: string };
+  const order = (await createRes.json()) as { id: string; status: string; purchase_units?: Array<{ payments?: { captures?: unknown[] } }> };
   if (!order.id) return { success: false, error: "PayPal did not return a balance order ID; reconcile the unknown provider outcome before retrying" };
+  const afterCreate = await getPaymentById(paymentId);
+  if (!afterCreate || (afterCreate.scheduledChargePaymentCronTaskUid !== claim && !isScheduledPaymentCancelled(afterCreate)) || afterCreate.paymentProvider !== "paypal" || balanceMode(afterCreate) !== balanceMode(freshPayment) || afterCreate.remainingAmount !== freshPayment.remainingAmount || !await compareAndSetPaymentState(afterCreate, { paypalRemainingOrderId: order.id })) {
+    return { success: false, error: "PayPal returned an order but payment state changed; reconcile before retrying" };
+  }
 
-  // If order is already COMPLETED (auto-captured), we're done
-  if (order.status === "COMPLETED") {
-    await completeBalanceCollection(paymentId, claim, { paypalRemainingOrderId: order.id });
-    await sendPaymentEmailSafely({
-      paymentId,
-      templateKey: "balance_paid",
-      chargedAmount: payment.remainingAmount,
-      transactionId: order.id,
+  // CAPTURE-intent creation can already charge or decline. Never capture again
+  // when a native capture exists, even if the enclosing status is misleading.
+  if (order.status !== "COMPLETED" && !order.purchase_units?.some(unit => unit.payments?.captures?.length)) {
+    await requireBalanceClaim(paymentId, claim);
+    if (order.status !== "APPROVED") return { success: false, error: "PayPal has not approved this order. Reconcile before retrying." };
+    const captureRes = await fetch(`${client.baseUrl}/v2/checkout/orders/${encodeURIComponent(order.id)}/capture`, {
+      method: "POST", headers: { Authorization: `Bearer ${client.token}`, "Content-Type": "application/json", "PayPal-Request-Id": `capture-remaining-${paymentId}` }, signal: AbortSignal.timeout(20000),
     });
-    return { success: true, captureId: order.id };
+    // Regardless of the HTTP status, authoritative GET evidence decides the
+    // result. A timeout throws with the persisted order and claim retained.
+    await captureRes.text();
   }
-
-  // Otherwise capture it. Re-read cancellation immediately before the second
-  // provider write; PayPal CAPTURE-intent create may already have auto-collected.
-  await requireBalanceClaim(paymentId, claim);
-  const captureRes = await fetch(
-    `${client.baseUrl}/v2/checkout/orders/${order.id}/capture`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${client.token}`,
-        "Content-Type": "application/json",
-        "PayPal-Request-Id": `capture-remaining-${paymentId}`,
-      },
-    }
-  );
-
-  if (!captureRes.ok) {
-    const text = await captureRes.text();
-    return { success: false, error: `PayPal capture failed: ${text}` };
+  const verified = await verifyPayPalOrder(client, order.id, paymentId, freshPayment.remainingAmount);
+  if (verified.state === "declined") {
+    await releaseRejectedBalanceClaim(claimedPayment, claim);
+    return { success: false, error: "PayPal declined the balance. It remains unpaid and can only be retried manually after verification." };
   }
-
-  const capture = (await captureRes.json()) as { status: string; id: string };
-  if (capture.status !== "COMPLETED") {
-    return { success: false, error: `PayPal capture status: ${capture.status}` };
-  }
-  if (!capture.id) return { success: false, error: "PayPal did not return a capture ID; reconcile the unknown provider outcome before retrying" };
-
+  if (verified.state === "pending") return { success: false, error: "PayPal capture status: PENDING" };
+  if (verified.state !== "paid" || !verified.captureId) return { success: false, error: "The native balance capture is not confirmed paid. Reconcile the existing attempt before any retry." };
   await completeBalanceCollection(paymentId, claim, { paypalRemainingOrderId: order.id });
-
   await sendPaymentEmailSafely({
     paymentId,
     templateKey: "balance_paid",
-    chargedAmount: payment.remainingAmount,
-    transactionId: capture.id,
+    chargedAmount: freshPayment.remainingAmount,
+    transactionId: verified.captureId,
   });
-
-  return { success: true, captureId: capture.id };
+  return { success: true, captureId: verified.captureId };
 }
 
 // ─── Router ───────────────────────────────────────────────────────────────────
@@ -761,6 +747,28 @@ export const paypalRouter = router({
       assertRemainingCollectionAllowed(payment);
       if (payment.appointmentDate) return { success: true, alreadyScheduled: true };
       return schedulePaymentBalance(input.paymentId, input.appointmentDate);
+    }),
+
+  /** Admin: read-only authoritative verification of the persisted PayPal balance. */
+  verifyBalance: superAdminOrAdminProcedure
+    .input(z.object({ paymentId: z.number() }).strict())
+    .query(async ({ input }) => {
+      const payment = await getPaymentById(input.paymentId);
+      if (!payment || payment.paymentProvider !== "paypal") throw new TRPCError({ code: "NOT_FOUND", message: "Payment not found" });
+      const client = await getPayPalClient(balanceMode(payment));
+      return verifyPayPalBalance(payment, client);
+    }),
+
+  /** Admin: explicitly retry only an independently verified PayPal decline. */
+  retryDeclinedBalance: superAdminOrAdminProcedure
+    .input(z.object({ paymentId: z.number(), expectedOrderId: z.string().min(1), expectedAmount: z.number().int().positive() }).strict())
+    .mutation(async ({ input }) => {
+      const payment = await getPaymentById(input.paymentId);
+      if (!payment || payment.paymentProvider !== "paypal") throw new TRPCError({ code: "NOT_FOUND", message: "Payment not found" });
+      const client = await getPayPalClient(balanceMode(payment));
+      const result = await retryDeclinedPayPalBalance(payment, client, input.expectedOrderId, input.expectedAmount);
+      if (!result.success) throw new TRPCError({ code: "CONFLICT", message: result.error });
+      return result;
     }),
 
   /** Admin: immediately charge the persisted remaining balance via the stored vault token. */

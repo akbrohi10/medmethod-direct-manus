@@ -15,8 +15,10 @@ import AdminEmailSettings from "@/components/AdminEmailSettings";
 import AdminQuizWebhooks from "@/components/AdminQuizWebhooks";
 import AdminTirzepatideLp from "@/components/AdminTirzepatideLp";
 import AdminScheduledPaymentActions, { isFutureChargeCancelled } from "@/components/AdminScheduledPaymentActions";
+import AdminPayPalBalanceActions from "@/components/AdminPayPalBalanceActions";
+import { matchesPayPalVerification, payPalBalanceSnapshot, payPalBalanceStatus, type PayPalBalanceVerification } from "@/lib/paypalBalanceDisplay";
 import { trpc } from "@/lib/trpc";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, CheckCircle, AlertCircle, CreditCard, Settings, RefreshCw, DollarSign, LogOut } from "lucide-react";
 import { useLocation } from "wouter";
@@ -133,6 +135,19 @@ export default function AdminSettings() {
   const paymentsQuery = trpc.stripe.listPayments.useQuery(undefined, {
     enabled: hasAccess,
   });
+  const [verifiedBalances, setVerifiedBalances] = useState<Record<number, {
+    snapshot: string; revision: number; result: PayPalBalanceVerification;
+  }>>({});
+  // A list refresh invalidates verification immediately, not just after it completes.
+  const paymentsRevision = paymentsQuery.dataUpdatedAt * 2 + Number(paymentsQuery.isFetching);
+  const latestPayments = useRef({ payments: paymentsQuery.data, revision: paymentsRevision });
+  latestPayments.current = { payments: paymentsQuery.data, revision: paymentsRevision };
+  useEffect(() => { setVerifiedBalances({}); }, [paymentsQuery.data, paymentsRevision]);
+  const getVerifiedBalance = (payment: NonNullable<typeof paymentsQuery.data>[number]) => {
+    const entry = verifiedBalances[payment.id];
+    return entry?.revision === paymentsRevision && entry.snapshot === payPalBalanceSnapshot(payment) &&
+      matchesPayPalVerification(payment, entry.result) ? entry.result : null;
+  };
 
   // Stripe: Schedule remaining charge mutation
   const scheduleChargeMutation = trpc.stripe.scheduleRemainingCharge.useMutation({
@@ -1020,12 +1035,15 @@ export default function AdminSettings() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {paginatedPayments.map((p) => (
+                    {paginatedPayments.map((p) => {
+                      const linkedPayPalBalance = p.paymentProvider === "paypal" && !!p.paypalRemainingOrderId;
+                      const verifiedBalance = linkedPayPalBalance ? getVerifiedBalance(p) : null;
+                      return (
                       <tr key={p.id} className="hover:bg-gray-50 transition">
                         <td className="px-4 py-3 font-medium text-gray-900">{p.patientName ?? "—"}</td>
                         <td className="px-4 py-3 text-gray-500">{p.patientEmail ?? "—"}</td>
-                        <td className="px-4 py-3 text-gray-700">${(p.depositAmount / 100).toFixed(2)}</td>
-                        <td className="px-4 py-3 text-gray-700">${(p.remainingAmount / 100).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-gray-700">${((verifiedBalance?.depositAmount ?? p.depositAmount) / 100).toFixed(2)}{verifiedBalance && <span className="block text-xs">Deposit {verifiedBalance.depositStatus === "paid" ? "paid" : "unverified"}</span>}</td>
+                        <td className="px-4 py-3 text-gray-700">${((verifiedBalance?.outstandingAmount ?? p.remainingAmount) / 100).toFixed(2)}{verifiedBalance && <span className="block text-xs">{verifiedBalance.outcome === "paid" ? "Verified paid" : "Outstanding / unpaid"}</span>}</td>
                         <td className="px-4 py-3 text-gray-500">
                           {p.referralCode ? (
                             <div className="flex flex-col">
@@ -1040,7 +1058,7 @@ export default function AdminSettings() {
                             : "—"}
                         </td>
                         <td className="px-4 py-3">
-                          <PaymentStatusBadge status={p.status} />
+                          <PaymentStatusBadge status={linkedPayPalBalance ? payPalBalanceStatus(p.status, verifiedBalance) : p.status} />
                         </td>
                         <td className="px-4 py-3">
                           {p.paymentProvider === "paypal" ? (
@@ -1075,13 +1093,29 @@ export default function AdminSettings() {
                             scheduledUid={p.scheduledChargePaymentCronTaskUid}
                             onChanged={() => { paymentsQuery.refetch(); }}
                           />
+                          {linkedPayPalBalance && <AdminPayPalBalanceActions
+                            payment={p}
+                            revision={paymentsRevision}
+                            onVerified={(result, snapshot, revision) => {
+                              const latest = latestPayments.current;
+                              const row = latest.payments?.find(payment => payment.id === p.id);
+                              if (!row || revision !== latest.revision || snapshot !== payPalBalanceSnapshot(row) || (result && !matchesPayPalVerification(row, result))) return;
+                              setVerifiedBalances(previous => {
+                                const next = { ...previous };
+                                if (result) next[p.id] = { snapshot, revision, result };
+                                else delete next[p.id];
+                                return next;
+                              });
+                            }}
+                            onChanged={() => paymentsQuery.refetch()}
+                          />}
                           {/* ── Fully paid ── */}
-                          {p.status === "fully_paid" && (
+                          {!linkedPayPalBalance && p.status === "fully_paid" && (
                             <span className="text-xs text-green-600 font-medium">✓ Paid in full</span>
                           )}
 
                           {/* ── Scheduled (cron set) ── */}
-                          {p.status !== "fully_paid" && p.scheduledChargePaymentCronTaskUid && !p.scheduledChargePaymentCronTaskUid.startsWith("cancelled") && (
+                          {!linkedPayPalBalance && p.status !== "fully_paid" && p.scheduledChargePaymentCronTaskUid && !p.scheduledChargePaymentCronTaskUid.startsWith("cancelled") && (
                             <div className="flex flex-col gap-2">
                               <span className="text-xs text-blue-600 font-medium">✓ Scheduled</span>
                               {/* Charge Now — for missed cron windows */}
@@ -1093,13 +1127,14 @@ export default function AdminSettings() {
                                     <div className="flex gap-1">
                                       <button
                                         onClick={() => {
-                                          chargeNowMutation.mutate({ paymentId: p.id });
+                                          const chargeMut = p.paymentProvider === "paypal" ? ppChargeNowMutation : chargeNowMutation;
+                                          chargeMut.mutate({ paymentId: p.id });
                                           setChargeNowConfirmId(null);
                                         }}
-                                        disabled={chargeNowMutation.isPending}
+                                        disabled={p.paymentProvider === "paypal" ? ppChargeNowMutation.isPending : chargeNowMutation.isPending}
                                         className="text-xs px-2 py-1 bg-orange-600 text-white rounded hover:bg-orange-700 disabled:opacity-50"
                                       >
-                                        {chargeNowMutation.isPending ? "Charging..." : "Yes, Charge Now"}
+                                        {(p.paymentProvider === "paypal" ? ppChargeNowMutation.isPending : chargeNowMutation.isPending) ? "Charging..." : "Yes, Charge Now"}
                                       </button>
                                       <button
                                         onClick={() => setChargeNowConfirmId(null)}
@@ -1122,7 +1157,7 @@ export default function AdminSettings() {
                           )}
 
                           {/* ── deposit_paid, not yet scheduled ── */}
-                          {p.status === "deposit_paid" && !isFutureChargeCancelled(p.scheduledChargePaymentCronTaskUid) && (!p.scheduledChargePaymentCronTaskUid || p.scheduledChargePaymentCronTaskUid.startsWith("cancelled")) && (() => {
+                          {!linkedPayPalBalance && p.status === "deposit_paid" && !isFutureChargeCancelled(p.scheduledChargePaymentCronTaskUid) && (!p.scheduledChargePaymentCronTaskUid || p.scheduledChargePaymentCronTaskUid.startsWith("cancelled")) && (() => {
                             const isPayPal = p.paymentProvider === "paypal";
                             const schedMut = isPayPal ? ppScheduleChargeMutation : scheduleChargeMutation;
                             const chargeMut = isPayPal ? ppChargeNowMutation : chargeNowMutation;
@@ -1218,7 +1253,8 @@ export default function AdminSettings() {
                           })()}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

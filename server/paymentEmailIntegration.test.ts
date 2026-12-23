@@ -18,7 +18,7 @@ describe("payment email integration", () => {
     expect(operationsSource).toContain('templateKey: "balance_paid"');
     expect(operationsSource).toContain("chargedAmount: payment.remainingAmount");
     expect(stripeSource).toContain("collectStripeBalance(input.paymentId");
-    expect(paypalSource).toContain("chargedAmount: payment.remainingAmount");
+    expect(paypalSource).toContain("chargedAmount: freshPayment.remainingAmount");
     expect(scheduledSource).toContain("collectStripeBalance(paymentId, true");
   });
 

@@ -34,6 +34,10 @@ const settings = {
   updatedAt: new Date(),
 };
 
+const balanceOrder = (id: string, paymentId: number) => ({ id, status: "COMPLETED", purchase_units: [{ custom_id: String(paymentId),
+  amount: { currency_code: "USD", value: "149.00" }, payments: { captures: [{ id: `${id}-NATIVE`, status: "COMPLETED", amount: { currency_code: "USD", value: "149.00" } }] } }] });
+const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getPaypalSettings.mockResolvedValue(settings);
@@ -106,11 +110,13 @@ describe("masterclass PayPal Apple Pay", () => {
     mocks.getPaymentById.mockResolvedValue({ id: 717, paymentProvider: "paypal", status: "deposit_paid", remainingAmount: 14900, referralCode: null, paypalMode: "sandbox", paypalVaultToken: "VAULT-APPLE", paypalVaultPaymentSource: "apple_pay" });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "ORDER-APPLE-149", status: "COMPLETED" }), { status: 201 }));
+      .mockResolvedValueOnce(response(balanceOrder("ORDER-APPLE-149", 717), 201))
+      .mockResolvedValueOnce(response(balanceOrder("ORDER-APPLE-149", 717)))
+      .mockResolvedValueOnce(response(balanceOrder("ORDER-APPLE-149", 717).purchase_units[0].payments.captures[0]));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(chargePayPalVault(717, "VAULT-APPLE", "sandbox", "apple_pay"))
-      .resolves.toEqual({ success: true, captureId: "ORDER-APPLE-149" });
+      .resolves.toEqual({ success: true, captureId: "ORDER-APPLE-149-NATIVE" });
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body);
     expect(payload.payment_source).toEqual({
       apple_pay: {
@@ -125,7 +131,9 @@ describe("masterclass PayPal Apple Pay", () => {
     mocks.getPaymentById.mockResolvedValue({ id: 718, paymentProvider: "paypal", status: "deposit_paid", remainingAmount: 14900, referralCode: null, paypalMode: "sandbox", paypalVaultToken: "VAULT-CARD" });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "ORDER-CARD-149", status: "COMPLETED" }), { status: 201 }));
+      .mockResolvedValueOnce(response(balanceOrder("ORDER-CARD-149", 718), 201))
+      .mockResolvedValueOnce(response(balanceOrder("ORDER-CARD-149", 718)))
+      .mockResolvedValueOnce(response(balanceOrder("ORDER-CARD-149", 718).purchase_units[0].payments.captures[0]));
     vi.stubGlobal("fetch", fetchMock);
     await chargePayPalVault(718, "VAULT-CARD", "sandbox");
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body);
