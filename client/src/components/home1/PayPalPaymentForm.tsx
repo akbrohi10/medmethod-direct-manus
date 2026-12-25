@@ -17,6 +17,7 @@
 import { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from "@/lib/metaLeadPaymentHooks";
 import { trpc } from "@/lib/trpc";
 import { isRedesignFlowTheme, useRedesignFlowColors } from "@/lib/redesignFlowTheme";
+import { isConsultationApplePaySource } from "@shared/consultationApplePay";
 import {
   PayPalCardFieldsForm,
   PayPalCardFieldsProvider,
@@ -39,7 +40,7 @@ interface PayPalPaymentFormProps {
   metaLeadExcluded?: boolean;
   /** Dedicated homepage test: never select Live or save a future-charge method. */
   homepageDemo?: boolean;
-  /** Allowed homepage/masterclass deposits can offer the Apple Pay saved-method flow. */
+  /** Approved shared consultation deposits can offer the Apple Pay saved-method flow. */
   enableApplePay?: boolean;
   consultationTotalAmountCents: number;
   remainingAmountCents: number;
@@ -406,8 +407,8 @@ export default function PayPalPaymentForm({
   const checkoutLock = providedCheckoutLock ?? fallbackLockRef.current;
   const [, forceLockUpdate] = useState(0);
   useEffect(() => checkoutLock.subscribe?.(() => forceLockUpdate((value) => value + 1)), [checkoutLock]);
-  const applePaySource = landingPage === "/" || landingPage === "/masterclass" ? landingPage : null;
-  const applePayConfigured = !homepageDemo && !isRedesignFlowTheme() && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;
+  const applePaySource = isConsultationApplePaySource(landingPage) ? landingPage : null;
+  const applePayConfigured = !homepageDemo && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;
   const useCard = !applePayConfigured || selectedMethod === "card";
 
   const createOrderMutation = trpc.paypal.createOrder.useMutation();

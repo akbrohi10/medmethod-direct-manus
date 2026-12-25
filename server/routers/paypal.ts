@@ -28,6 +28,7 @@ import { sendPaymentEmailSafely } from "../emailService";
 import { formatUsdFromCents, resolveReferralCredit, STANDARD_CONSULTATION_PRICING } from "../referralCredits";
 import { createWl2OneTimePaymentRecord, WL2_ONE_TIME_PAYMENT } from "../wl2OneTimePayment";
 import { HOMEPAGE_PAYPAL_DEMO_SOURCE, isHomepagePayPalDemoPayment } from "../../shared/homepagePayPalDemo";
+import { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource } from "../../shared/consultationApplePay";
 import { assertRemainingCollectionAllowed, isScheduledPaymentCancelled } from "../scheduledPaymentState";
 import { claimBalanceCollection, completeBalanceCollection, requireBalanceClaim, releaseRejectedBalanceClaim, schedulePaymentBalance } from "../scheduledPaymentOperations";
 import { compareAndSetPaymentState } from "../db";
@@ -506,7 +507,7 @@ export const paypalRouter = router({
     }),
 
   /**
-   * Homepage/masterclass: create the $50 Apple Pay deposit with explicit saved-method
+   * Shared consultation: create the $50 Apple Pay deposit with explicit saved-method
    * consent and server-validated pricing for the disclosed appointment-day balance.
    */
   createApplePayOrder: publicProcedure
@@ -514,7 +515,7 @@ export const paypalRouter = router({
       patientName: z.string(),
       patientEmail: z.string().email(),
       patientPhone: z.string(),
-      landingPage: z.enum(["/", "/masterclass"]),
+      landingPage: z.enum(CONSULTATION_APPLE_PAY_SOURCES),
       saveForFuture: z.literal(true),
       referralCode: z.string().optional(),
       expectedRemainingAmountCents: z.number().int().nonnegative().optional(),
@@ -603,10 +604,10 @@ export const paypalRouter = router({
     .input(z.object({ orderId: z.string().min(1), paymentId: z.number().int().positive() }).strict())
     .mutation(async ({ input }) => {
       const payment = await getPaymentById(input.paymentId);
-      if (!payment || payment.paymentProvider !== "paypal" || (payment.landingPage !== "/" && payment.landingPage !== "/masterclass") || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== "apple_pay")) {
+      if (!payment || payment.paymentProvider !== "paypal" || !isConsultationApplePaySource(payment.landingPage) || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== "apple_pay")) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Apple Pay appointment payment was not found." });
       }
-      if (payment.landingPage === "/" && (payment.paypalVaultPaymentSource !== "apple_pay" || !payment.paypalApplePayConsentAt)) {
+      if (payment.landingPage !== "/masterclass" && (payment.paypalVaultPaymentSource !== "apple_pay" || !payment.paypalApplePayConsentAt)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Apple Pay saved-method consent does not match the checkout record." });
       }
       const mode = payment.paypalMode;

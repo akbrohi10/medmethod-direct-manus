@@ -268,3 +268,60 @@ describe("homepage Apple Pay exact native capture proof", () => {
     expect(mocks.updatePayment).not.toHaveBeenCalled();
   });
 });
+
+const additionalSources = ["/free-masterclass", "/lp/hrt2", "/lp/hrt3", "/lp/WL"] as const;
+
+describe.each(additionalSources)("new shared consultation Apple Pay source %s", landingPage => {
+  it.each(["sandbox", "live"])("creates an exact $50 deposit and $149 balance in %s without rewriting the source", async mode => {
+    mocks.getPaypalSettings.mockResolvedValue({ ...settings, mode });
+    mockCreate();
+    await expect(caller.createApplePayOrder({ ...input, landingPage })).resolves.toEqual({ orderId: "ORDER-501", paymentId: 501 });
+    expect(mocks.createPayment).toHaveBeenCalledWith(expect.objectContaining({ landingPage, consultationTotalAmount: 19900, depositAmount: 5000, remainingAmount: 14900, referralCode: null, referralCreditAmount: 0, paypalMode: mode, paypalVaultPaymentSource: "apple_pay", paypalApplePayConsentAt: expect.any(Date) }));
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).purchase_units[0].amount).toEqual(amount);
+    expect(mocks.sendPaymentEmailSafely).not.toHaveBeenCalled();
+  });
+  it.each(["sandbox", "live"])("captures only independently verified native $50 payment in the stored %s mode", async mode => {
+    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, paypalMode: mode });
+    mocks.getPaypalSettings.mockResolvedValue({ ...settings, mode: mode === "live" ? "sandbox" : "live" });
+    mockCapture();
+    await expect(caller.captureApplePayOrder({ orderId: "ORDER-501", paymentId: 501 })).resolves.toMatchObject({ success: true, captureId: "NATIVE-501", hasVaultToken: true });
+    expect(mocks.compareAndSetPaymentState).toHaveBeenCalledWith(expect.objectContaining({ landingPage, paypalMode: mode, remainingAmount: 14900 }), expect.objectContaining({ status: "deposit_paid", paypalVaultPaymentSource: "apple_pay", paypalApplePayConsentAt: consent }));
+    expect(mocks.sendPaymentEmailSafely).toHaveBeenCalledTimes(1);
+    expect(mocks.sendPaymentEmailSafely.mock.calls[0][0]).toMatchObject({ chargedAmount: 5000, transactionId: "NATIVE-501" });
+  });
+  it.each([null, undefined])("rejects missing wallet consent %s before provider work", async paypalApplePayConsentAt => {
+    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, paypalApplePayConsentAt });
+    await expect(caller.captureApplePayOrder({ orderId: "ORDER-501", paymentId: 501 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expectNoPaymentSuccess();
+  });
+  it("does not convert an unmarked existing card record into Apple Pay", async () => {
+    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, paypalVaultPaymentSource: null });
+    await expect(caller.captureApplePayOrder({ orderId: "ORDER-501", paymentId: 501 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expectNoPaymentSuccess();
+  });
+  it.each(["PENDING", "DECLINED"])("native %s never saves success or sends email", async status => {
+    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage });
+    mockCapture({ native: { ...nativeCapture(), status } });
+    await expect(caller.captureApplePayOrder({ orderId: "ORDER-501", paymentId: 501 })).rejects.toMatchObject({ code: "CONFLICT" });
+    expectNoPaymentSuccess();
+  });
+  it("rejects unsupported referral pricing before provider work", async () => {
+    await expect(caller.createApplePayOrder({ ...input, landingPage, referralCode: "LECTURE50", expectedRemainingAmountCents: 9900 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.createPayment).not.toHaveBeenCalled();
+  });
+  it("requires the selected mode's configured webhook even when the opposite is configured", async () => {
+    mocks.getPaypalSettings.mockResolvedValue({ ...settings, sandboxWebhookId: null });
+    await expect(caller.createApplePayOrder({ ...input, landingPage })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.createPayment).not.toHaveBeenCalled();
+  });
+  it("preserves cancellation without recapturing", async () => {
+    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, scheduledChargePaymentCronTaskUid: "cancelled-by-admin-501" });
+    await expect(caller.captureApplePayOrder({ orderId: "ORDER-501", paymentId: 501 })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expectNoPaymentSuccess();
+  });
+});

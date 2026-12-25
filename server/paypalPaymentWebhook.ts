@@ -17,6 +17,7 @@ import { paymentWebhookLog, payments } from "../drizzle/schema";
 import { getDb, getPaypalSettings } from "./db";
 import { getPayPalClient, type PayPalMode } from "./routers/paypal";
 import { WEBHOOK_CONFIG } from "./stripePaymentWebhook";
+import { CONSULTATION_APPLE_PAY_SOURCES } from "../shared/consultationApplePay";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -147,7 +148,7 @@ export async function paypalPaymentWebhookHandler(
 
     // Saved Apple Pay methods can finish vaulting after capture. PayPal then
     // sends this event with the vault token and PayPal customer ID. Keep the
-    // token tied only to the matching homepage/masterclass Apple Pay deposit so the
+    // token tied only to the matching approved shared Apple Pay deposit so the
     // appointment-day sweep can use payment_source.apple_pay later.
     if (event.event_type === "VAULT.PAYMENT-TOKEN.CREATED") {
       try {
@@ -167,7 +168,7 @@ export async function paypalPaymentWebhookHandler(
         const matchingState = and(
           eq(payments.paymentProvider, "paypal"),
           eq(payments.paypalMode, verifiedMode),
-          or(eq(payments.landingPage, "/"), eq(payments.landingPage, "/masterclass")),
+          or(...CONSULTATION_APPLE_PAY_SOURCES.map(source => eq(payments.landingPage, source))),
           eq(payments.status, "deposit_paid"),
           eq(payments.paypalVaultPaymentSource, "apple_pay"),
           eq(payments.paypalApplePayVaultStatus, "pending"),

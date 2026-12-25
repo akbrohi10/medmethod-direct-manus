@@ -1,0 +1,1072 @@
+{
+  "checkpoint": "3adf603a2590949be2ebd3d1cb6255d79f208460",
+  "assets": {
+    "architecture.md": {
+      "beforeSHA256": "501fdba9d8c4e00563a5e2e7c2bfaaa6c90c0198a3e7c94905d96e070627c11f",
+      "afterSHA256": "f67cb6ee2cee5b78cac98202f1b16f50dc3d1a3ceaef69e5089a72f07ba7dd2f",
+      "patches": [
+        {
+          "afterOffset": 422,
+          "before": "## Homepage Apple Pay extension\n",
+          "after": "## Shared consultation Apple Pay extension\n"
+        },
+        {
+          "afterOffset": 466,
+          "before": "Reuse LpConsultationModal2, PayPalPaymentForm and PayPalApplePayOption rather than introducing another checkout. The normal homepage keeps its current inline-card initialization and referral control and gains an eligible Apple Pay alternative; the existing masterclass keeps its wallet-first selection. Demo and redesign-origin flows retain their previous card behavior. Pass the actual allowed source, normalized applied referral code and disclosed remaining amount into the existing Apple Pay order mutation. The server derives all financial amounts from the existing referral pricing resolver, validates the disclosed balance and stores the true source/credit before a capture. The wallet requires explicit consent that resets when the balance changes, and synchronous busy/authorization guards prevent duplicate browser callbacks. Own the cross-method checkout lock in the modal and pass it through the payment form: in-flight or unresolved attempts block method selection, Back and resetting close paths, while safe pre-authorization cancellation releases it. Freeze referral controls at session start and separate the card referral record from the wallet payment ID so server-bound Apple Pay pricing is not redeemed again.\n",
+          "after": "Reuse LpConsultationModal2, PayPalPaymentForm and PayPalApplePayOption rather than introducing another checkout. One exact shared source allowlist serves the modal, payment form, Apple Pay eligibility check, server create/capture and original-mode vault webhook: `/`, `/masterclass`, `/free-masterclass`, `/lp/hrt2`, `/lp/hrt3` and `/lp/WL`. These are the existing source identifiers, not a replacement route map: the three masterclass entry pages retain source `/masterclass`, while the two approved redesign overlay pages retain their existing `/` source and green/teal theme. No routing, iframe handoff or persisted card source changes. Homepage and all newly enabled pages remain card-first; the existing masterclass pages remain wallet-first. Demo stays card-only. Pass the actual allowed source, normalized applied referral code and disclosed remaining amount into the existing Apple Pay order mutation. The server derives all financial amounts from the existing referral pricing resolver, validates the disclosed balance and stores the true source/credit before a capture. The wallet requires explicit consent that resets when the balance changes, and synchronous busy/authorization guards prevent duplicate browser callbacks. Own the cross-method checkout lock in the modal and pass it through the payment form: in-flight or unresolved attempts block method selection, Back and resetting close paths, while safe pre-authorization cancellation releases it. Freeze referral controls at session start and separate the card referral record from the wallet payment ID so server-bound Apple Pay pricing is not redeemed again.\n"
+        },
+        {
+          "afterOffset": 2095,
+          "before": "The Apple Pay deposit capture uses the stored mode/order and existing verifyPayPalOrder independent native-capture proof for the exact $50 before saving deposit_paid, reporting success or emailing. The delayed vault webhook preserves signature validation, single-match identity and Apple Pay-only updates while adding the homepage source and verified original-mode binding. Existing card capture, balance proof/collector, admin retry, cancellations, other providers and clinical integrations remain unchanged. Serve the existing domain-association file as application/octet-stream with its current no-store behavior and unchanged bytes. No database schema, provider setting, new secret, route or scheduled worker is added. All QA is detached/mocked; an unpublished checkpoint does not complete merchant onboarding, domain registration or a real-wallet payment test.\n",
+          "after": "The Apple Pay deposit capture uses the stored mode/order and existing verifyPayPalOrder independent native-capture proof for the exact $50 before saving deposit_paid, reporting success or emailing. All newly supported sources require the stored Apple Pay vault source and consent; the existing legacy masterclass compatibility remains unchanged. The delayed vault webhook preserves signature validation, single-match identity, cancellation checks and Apple Pay-only updates while accepting the same exact shared sources and verified original-mode binding. Existing card capture, balance proof/collector, admin retry, cancellations, other providers and clinical integrations remain unchanged. Serve the existing domain-association file as application/octet-stream with its current no-store behavior and unchanged bytes. No database schema, provider setting, new secret, route or scheduled worker is added. All QA is detached/mocked; an unpublished checkpoint does not complete merchant onboarding, domain registration or a real-wallet payment test.\n"
+        }
+      ]
+    },
+    "client/src/components/home1/LpConsultationModal2.tsx": {
+      "beforeSHA256": "b4c4ff242d30b73088dea36eeea8c8eca308872f15a6a42922b876ea530f8640",
+      "afterSHA256": "58072aa0c03d9fdccabd2b342739032792a0b293502b34d3dbe0f20ad0a5f196",
+      "patches": [
+        {
+          "afterOffset": 877,
+          "before": "import { isRedesignFlowTheme, useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\n",
+          "after": "import { useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\nimport { isConsultationApplePaySource } from \"@shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 63338,
+          "before": "                  enableApplePay={landingPage === \"/masterclass\" || (landingPage === \"/\" && startAtPayment && !isHomepageDemo && !isRedesignFlowTheme())}\n",
+          "after": "                  enableApplePay={!isHomepageDemo && isConsultationApplePaySource(landingPage) && (landingPage !== \"/\" || startAtPayment)}\n"
+        }
+      ]
+    },
+    "client/src/components/home1/PayPalApplePayOption.tsx": {
+      "beforeSHA256": "87b6ece8c59fc17505a2a4e2c8f577693da42073e988ea31e62d5b17a4809e43",
+      "afterSHA256": "e1fa174a82efac3ebc771a885ff72e43c724a90ea90364c0905f94dbd7fabf38",
+      "patches": [
+        {
+          "afterOffset": 135,
+          "before": "",
+          "after": "import { isConsultationApplePaySource, type ConsultationApplePaySource } from \"@shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 3440,
+          "before": "  landingPage: \"/\" | \"/masterclass\";\n",
+          "after": "  landingPage: ConsultationApplePaySource;\n"
+        },
+        {
+          "afterOffset": 5982,
+          "before": "    if (!isResolved || (landingPage !== \"/\" && landingPage !== \"/masterclass\")) {\n",
+          "after": "    if (!isResolved || !isConsultationApplePaySource(landingPage)) {\n"
+        }
+      ]
+    },
+    "client/src/components/home1/PayPalPaymentForm.tsx": {
+      "beforeSHA256": "8789d15a4e2b0398a0c79c2826d0d59ce27166a843a272ec90d4869dfe7f1663",
+      "afterSHA256": "aef61a4228f8088f3a3926c175735267306fd0dd179b7fb8cc3a13db9e662377",
+      "patches": [
+        {
+          "afterOffset": 950,
+          "before": "",
+          "after": "import { isConsultationApplePaySource } from \"@shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 1758,
+          "before": "  /** Allowed homepage/masterclass deposits can offer the Apple Pay saved-method flow. */\n",
+          "after": "  /** Approved shared consultation deposits can offer the Apple Pay saved-method flow. */\n"
+        },
+        {
+          "afterOffset": 15012,
+          "before": "  const applePaySource = landingPage === \"/\" || landingPage === \"/masterclass\" ? landingPage : null;\n  const applePayConfigured = !homepageDemo && !isRedesignFlowTheme() && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;\n",
+          "after": "  const applePaySource = isConsultationApplePaySource(landingPage) ? landingPage : null;\n  const applePayConfigured = !homepageDemo && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;\n"
+        }
+      ]
+    },
+    "client/src/redesign/components/hormone-deposit-bridge.js": {
+      "beforeSHA256": "90d44c378edd6c919bd3347a3956c8f43a33e3c2ad12a38dd9ea530b6d5fc536",
+      "afterSHA256": "c4b37af3a2995d9a36e94696112531e94c140dcf9f82f1942cb30d8ba9b489ce",
+      "patches": [
+        {
+          "afterOffset": 1346,
+          "before": "",
+          "after": "    frame.setAttribute(\"allow\", \"payment\");\n"
+        }
+      ]
+    },
+    "requirements.md": {
+      "beforeSHA256": "ed935cf22ac17822dda586febe5ae5bcfe04c67b9228a90b9e8f9f920cbf53e2",
+      "afterSHA256": "3dcef24445b34306cef049af6b0d947924218e4be9689823dd42d52766779eff",
+      "patches": [
+        {
+          "afterOffset": 239,
+          "before": "## Homepage 45-minute visit: PayPal Apple Pay deposit\n",
+          "after": "## Shared 45-minute visit: PayPal Apple Pay deposit\n"
+        },
+        {
+          "afterOffset": 292,
+          "before": "Offer the existing PayPal Apple Pay option in the homepage's contact-first 45-minute visit popup. Preserve the current inline-card option, PayPal account and selected mode, $50 deposit, $199 standard visit/$149 remaining balance, and the homepage LECTURE50 $50 credit ($149 total/$99 remaining). Keep the existing masterclass Apple Pay path working; do not enable the new homepage option in demo or redesign-origin flows or change any free 15-minute call, CTA, calendar, thank-you or intake behavior.\n",
+          "after": "Offer the existing PayPal Apple Pay option in all ten existing shared consultation deposit entry pages: `/`, `/masterclass2`, `/masterclass3`, `/masterclass4`, `/free-masterclass`, `/lp/hrt2`, `/lp/hrt3`, `/lp/WL`, `/redesign/hormone-therapy` and `/redesign/menopause`. The owner explicitly approved extending the completed homepage/masterclass implementation to the six remaining pages, superseding the earlier redesign-origin wallet exclusion. Preserve the current inline-card option, PayPal account and selected mode, $50 deposit, $199 standard visit/$149 remaining balance, and existing server-validated referral pricing including homepage LECTURE50 ($149 total/$99 remaining). Preserve card-first selection on homepage and newly enabled pages, wallet-first selection on the existing masterclass pages, and the green/teal redesign theme. Demo mode remains card-only. Do not change any free 15-minute call, CTA, calendar, thank-you, intake, separate checkout or other redesign page.\n"
+        }
+      ]
+    },
+    "server/fixtures/homepageApplePayDelta.json": {
+      "beforeSHA256": "9885bc032a8acb52396a9a966b16459ebafb6a013944d975419daaf85598f7d3",
+      "afterSHA256": "081f43a7a8e01228bb2ba9322bb8e959e80381810524d0bc41fb8f7dc7464e96",
+      "patches": [
+        {
+          "afterOffset": 191,
+          "before": "      \"afterSHA256\": \"501fdba9d8c4e00563a5e2e7c2bfaaa6c90c0198a3e7c94905d96e070627c11f\",\n",
+          "after": "      \"afterSHA256\": \"f67cb6ee2cee5b78cac98202f1b16f50dc3d1a3ceaef69e5089a72f07ba7dd2f\",\n"
+        },
+        {
+          "afterOffset": 363,
+          "before": "          \"after\": \"\\n## Homepage Apple Pay extension\\n\\nReuse LpConsultationModal2, PayPalPaymentForm and PayPalApplePayOption rather than introducing another checkout. The normal homepage keeps its current inline-card initialization and referral control and gains an eligible Apple Pay alternative; the existing masterclass keeps its wallet-first selection. Demo and redesign-origin flows retain their previous card behavior. Pass the actual allowed source, normalized applied referral code and disclosed remaining amount into the existing Apple Pay order mutation. The server derives all financial amounts from the existing referral pricing resolver, validates the disclosed balance and stores the true source/credit before a capture. The wallet requires explicit consent that resets when the balance changes, and synchronous busy/authorization guards prevent duplicate browser callbacks. Own the cross-method checkout lock in the modal and pass it through the payment form: in-flight or unresolved attempts block method selection, Back and resetting close paths, while safe pre-authorization cancellation releases it. Freeze referral controls at session start and separate the card referral record from the wallet payment ID so server-bound Apple Pay pricing is not redeemed again.\\n\\nThe Apple Pay deposit capture uses the stored mode/order and existing verifyPayPalOrder independent native-capture proof for the exact $50 before saving deposit_paid, reporting success or emailing. The delayed vault webhook preserves signature validation, single-match identity and Apple Pay-only updates while adding the homepage source and verified original-mode binding. Existing card capture, balance proof/collector, admin retry, cancellations, other providers and clinical integrations remain unchanged. Serve the existing domain-association file as application/octet-stream with its current no-store behavior and unchanged bytes. No database schema, provider setting, new secret, route or scheduled worker is added. All QA is detached/mocked; an unpublished checkpoint does not complete merchant onboarding, domain registration or a real-wallet payment test.\\n\"\n",
+          "after": "          \"after\": \"\\n## Shared consultation Apple Pay extension\\n\\nReuse LpConsultationModal2, PayPalPaymentForm and PayPalApplePayOption rather than introducing another checkout. One exact shared source allowlist serves the modal, payment form, Apple Pay eligibility check, server create/capture and original-mode vault webhook: `/`, `/masterclass`, `/free-masterclass`, `/lp/hrt2`, `/lp/hrt3` and `/lp/WL`. These are the existing source identifiers, not a replacement route map: the three masterclass entry pages retain source `/masterclass`, while the two approved redesign overlay pages retain their existing `/` source and green/teal theme. No routing, iframe handoff or persisted card source changes. Homepage and all newly enabled pages remain card-first; the existing masterclass pages remain wallet-first. Demo stays card-only. Pass the actual allowed source, normalized applied referral code and disclosed remaining amount into the existing Apple Pay order mutation. The server derives all financial amounts from the existing referral pricing resolver, validates the disclosed balance and stores the true source/credit before a capture. The wallet requires explicit consent that resets when the balance changes, and synchronous busy/authorization guards prevent duplicate browser callbacks. Own the cross-method checkout lock in the modal and pass it through the payment form: in-flight or unresolved attempts block method selection, Back and resetting close paths, while safe pre-authorization cancellation releases it. Freeze referral controls at session start and separate the card referral record from the wallet payment ID so server-bound Apple Pay pricing is not redeemed again.\\n\\nThe Apple Pay deposit capture uses the stored mode/order and existing verifyPayPalOrder independent native-capture proof for the exact $50 before saving deposit_paid, reporting success or emailing. All newly supported sources require the stored Apple Pay vault source and consent; the existing legacy masterclass compatibility remains unchanged. The delayed vault webhook preserves signature validation, single-match identity, cancellation checks and Apple Pay-only updates while accepting the same exact shared sources and verified original-mode binding. Existing card capture, balance proof/collector, admin retry, cancellations, other providers and clinical integrations remain unchanged. Serve the existing domain-association file as application/octet-stream with its current no-store behavior and unchanged bytes. No database schema, provider setting, new secret, route or scheduled worker is added. All QA is detached/mocked; an unpublished checkpoint does not complete merchant onboarding, domain registration or a real-wallet payment test.\\n\"\n"
+        },
+        {
+          "afterOffset": 3290,
+          "before": "      \"afterSHA256\": \"b4c4ff242d30b73088dea36eeea8c8eca308872f15a6a42922b876ea530f8640\",\n",
+          "after": "      \"afterSHA256\": \"58072aa0c03d9fdccabd2b342739032792a0b293502b34d3dbe0f20ad0a5f196\",\n"
+        },
+        {
+          "afterOffset": 3647,
+          "before": "          \"afterOffset\": 877,\n          \"before\": \"import { useRedesignFlowColors } from \\\"@/lib/redesignFlowTheme\\\";\\n\",\n          \"after\": \"import { isRedesignFlowTheme, useRedesignFlowColors } from \\\"@/lib/redesignFlowTheme\\\";\\n\"\n",
+          "after": "          \"afterOffset\": 942,\n          \"before\": \"\",\n          \"after\": \"import { isConsultationApplePaySource } from \\\"@shared/consultationApplePay\\\";\\n\"\n"
+        },
+        {
+          "afterOffset": 3824,
+          "before": "          \"afterOffset\": 14422,\n",
+          "after": "          \"afterOffset\": 14478,\n"
+        },
+        {
+          "afterOffset": 3940,
+          "before": "          \"afterOffset\": 14520,\n",
+          "after": "          \"afterOffset\": 14576,\n"
+        },
+        {
+          "afterOffset": 4078,
+          "before": "          \"afterOffset\": 14878,\n",
+          "after": "          \"afterOffset\": 14934,\n"
+        },
+        {
+          "afterOffset": 4272,
+          "before": "          \"afterOffset\": 15481,\n",
+          "after": "          \"afterOffset\": 15537,\n"
+        },
+        {
+          "afterOffset": 4466,
+          "before": "          \"afterOffset\": 15803,\n",
+          "after": "          \"afterOffset\": 15859,\n"
+        },
+        {
+          "afterOffset": 4608,
+          "before": "          \"afterOffset\": 16361,\n",
+          "after": "          \"afterOffset\": 16417,\n"
+        },
+        {
+          "afterOffset": 4756,
+          "before": "          \"afterOffset\": 16567,\n",
+          "after": "          \"afterOffset\": 16623,\n"
+        },
+        {
+          "afterOffset": 5037,
+          "before": "          \"afterOffset\": 16812,\n",
+          "after": "          \"afterOffset\": 16868,\n"
+        },
+        {
+          "afterOffset": 5183,
+          "before": "          \"afterOffset\": 17623,\n",
+          "after": "          \"afterOffset\": 17679,\n"
+        },
+        {
+          "afterOffset": 5333,
+          "before": "          \"afterOffset\": 18051,\n",
+          "after": "          \"afterOffset\": 18107,\n"
+        },
+        {
+          "afterOffset": 5520,
+          "before": "          \"afterOffset\": 18441,\n",
+          "after": "          \"afterOffset\": 18497,\n"
+        },
+        {
+          "afterOffset": 5807,
+          "before": "          \"afterOffset\": 21361,\n",
+          "after": "          \"afterOffset\": 21417,\n"
+        },
+        {
+          "afterOffset": 6617,
+          "before": "          \"afterOffset\": 23217,\n",
+          "after": "          \"afterOffset\": 23273,\n"
+        },
+        {
+          "afterOffset": 6874,
+          "before": "          \"afterOffset\": 39305,\n",
+          "after": "          \"afterOffset\": 39361,\n"
+        },
+        {
+          "afterOffset": 7015,
+          "before": "          \"afterOffset\": 39782,\n",
+          "after": "          \"afterOffset\": 39838,\n"
+        },
+        {
+          "afterOffset": 7156,
+          "before": "          \"afterOffset\": 40392,\n",
+          "after": "          \"afterOffset\": 40448,\n"
+        },
+        {
+          "afterOffset": 7292,
+          "before": "          \"afterOffset\": 40541,\n",
+          "after": "          \"afterOffset\": 40597,\n"
+        },
+        {
+          "afterOffset": 7433,
+          "before": "          \"afterOffset\": 42137,\n",
+          "after": "          \"afterOffset\": 42193,\n"
+        },
+        {
+          "afterOffset": 7569,
+          "before": "          \"afterOffset\": 63282,\n",
+          "after": "          \"afterOffset\": 63338,\n"
+        },
+        {
+          "afterOffset": 7694,
+          "before": "          \"after\": \"                  enableApplePay={landingPage === \\\"/masterclass\\\" || (landingPage === \\\"/\\\" && startAtPayment && !isHomepageDemo && !isRedesignFlowTheme())}\\n\"\n",
+          "after": "          \"after\": \"                  enableApplePay={!isHomepageDemo && isConsultationApplePaySource(landingPage) && (landingPage !== \\\"/\\\" || startAtPayment)}\\n\"\n"
+        },
+        {
+          "afterOffset": 7879,
+          "before": "          \"afterOffset\": 63800,\n",
+          "after": "          \"afterOffset\": 63841,\n"
+        },
+        {
+          "afterOffset": 8505,
+          "before": "          \"afterOffset\": 64301,\n",
+          "after": "          \"afterOffset\": 64342,\n"
+        },
+        {
+          "afterOffset": 8725,
+          "before": "          \"afterOffset\": 69218,\n",
+          "after": "          \"afterOffset\": 69259,\n"
+        },
+        {
+          "afterOffset": 8865,
+          "before": "          \"afterOffset\": 69600,\n",
+          "after": "          \"afterOffset\": 69641,\n"
+        },
+        {
+          "afterOffset": 9176,
+          "before": "      \"afterSHA256\": \"87b6ece8c59fc17505a2a4e2c8f577693da42073e988ea31e62d5b17a4809e43\",\n",
+          "after": "      \"afterSHA256\": \"e1fa174a82efac3ebc771a885ff72e43c724a90ea90364c0905f94dbd7fabf38\",\n"
+        },
+        {
+          "afterOffset": 9495,
+          "before": "          \"after\": \"import { usePayPalScriptReducer } from \\\"@paypal/react-paypal-js\\\";\\nimport { type ReactNode, useEffect, useRef, useState } from \\\"react\\\";\\nimport type { CheckoutAttemptLock } from \\\"./PayPalPaymentForm\\\";\\n\"\n",
+          "after": "          \"after\": \"import { isConsultationApplePaySource, type ConsultationApplePaySource } from \\\"@shared/consultationApplePay\\\";\\nimport { usePayPalScriptReducer } from \\\"@paypal/react-paypal-js\\\";\\nimport { type ReactNode, useEffect, useRef, useState } from \\\"react\\\";\\nimport type { CheckoutAttemptLock } from \\\"./PayPalPaymentForm\\\";\\n\"\n"
+        },
+        {
+          "afterOffset": 9859,
+          "before": "          \"afterOffset\": 1674,\n",
+          "after": "          \"afterOffset\": 1784,\n"
+        },
+        {
+          "afterOffset": 10048,
+          "before": "          \"afterOffset\": 2001,\n",
+          "after": "          \"afterOffset\": 2111,\n"
+        },
+        {
+          "afterOffset": 10513,
+          "before": "          \"afterOffset\": 2045,\n",
+          "after": "          \"afterOffset\": 2155,\n"
+        },
+        {
+          "afterOffset": 11869,
+          "before": "          \"afterOffset\": 2966,\n",
+          "after": "          \"afterOffset\": 3076,\n"
+        },
+        {
+          "afterOffset": 12425,
+          "before": "          \"afterOffset\": 3330,\n",
+          "after": "          \"afterOffset\": 3440,\n"
+        },
+        {
+          "afterOffset": 12514,
+          "before": "          \"after\": \"  landingPage: \\\"/\\\" | \\\"/masterclass\\\";\\n  remainingAmountCents?: number;\\n  referralCode?: string;\\n  referralControl?: ReactNode;\\n  /** Check eligibility while the homepage keeps its existing card selection. */\\n  eligibilityOnly?: boolean;\\n\"\n",
+          "after": "          \"after\": \"  landingPage: ConsultationApplePaySource;\\n  remainingAmountCents?: number;\\n  referralCode?: string;\\n  referralControl?: ReactNode;\\n  /** Check eligibility while the homepage keeps its existing card selection. */\\n  eligibilityOnly?: boolean;\\n\"\n"
+        },
+        {
+          "afterOffset": 12805,
+          "before": "          \"afterOffset\": 3780,\n",
+          "after": "          \"afterOffset\": 3896,\n"
+        },
+        {
+          "afterOffset": 12942,
+          "before": "          \"afterOffset\": 3821,\n",
+          "after": "          \"afterOffset\": 3937,\n"
+        },
+        {
+          "afterOffset": 13370,
+          "before": "          \"afterOffset\": 4017,\n",
+          "after": "          \"afterOffset\": 4133,\n"
+        },
+        {
+          "afterOffset": 13566,
+          "before": "          \"afterOffset\": 4212,\n",
+          "after": "          \"afterOffset\": 4328,\n"
+        },
+        {
+          "afterOffset": 13681,
+          "before": "          \"afterOffset\": 4463,\n",
+          "after": "          \"afterOffset\": 4579,\n"
+        },
+        {
+          "afterOffset": 13903,
+          "before": "          \"afterOffset\": 4761,\n",
+          "after": "          \"afterOffset\": 4877,\n"
+        },
+        {
+          "afterOffset": 14560,
+          "before": "          \"afterOffset\": 5672,\n",
+          "after": "          \"afterOffset\": 5788,\n"
+        },
+        {
+          "afterOffset": 14807,
+          "before": "          \"afterOffset\": 5866,\n",
+          "after": "          \"afterOffset\": 5982,\n"
+        },
+        {
+          "afterOffset": 14886,
+          "before": "          \"after\": \"    if (!isResolved || (landingPage !== \\\"/\\\" && landingPage !== \\\"/masterclass\\\")) {\\n\"\n",
+          "after": "          \"after\": \"    if (!isResolved || !isConsultationApplePaySource(landingPage)) {\\n\"\n"
+        },
+        {
+          "afterOffset": 14999,
+          "before": "          \"afterOffset\": 6361,\n",
+          "after": "          \"afterOffset\": 6464,\n"
+        },
+        {
+          "afterOffset": 15284,
+          "before": "          \"afterOffset\": 6798,\n",
+          "after": "          \"afterOffset\": 6901,\n"
+        },
+        {
+          "afterOffset": 15559,
+          "before": "          \"afterOffset\": 6954,\n",
+          "after": "          \"afterOffset\": 7057,\n"
+        },
+        {
+          "afterOffset": 15734,
+          "before": "          \"afterOffset\": 7031,\n",
+          "after": "          \"afterOffset\": 7134,\n"
+        },
+        {
+          "afterOffset": 15991,
+          "before": "          \"afterOffset\": 7391,\n",
+          "after": "          \"afterOffset\": 7494,\n"
+        },
+        {
+          "afterOffset": 16209,
+          "before": "          \"afterOffset\": 7596,\n",
+          "after": "          \"afterOffset\": 7699,\n"
+        },
+        {
+          "afterOffset": 16394,
+          "before": "          \"afterOffset\": 7728,\n",
+          "after": "          \"afterOffset\": 7831,\n"
+        },
+        {
+          "afterOffset": 16567,
+          "before": "          \"afterOffset\": 8090,\n",
+          "after": "          \"afterOffset\": 8193,\n"
+        },
+        {
+          "afterOffset": 16878,
+          "before": "          \"afterOffset\": 8227,\n",
+          "after": "          \"afterOffset\": 8330,\n"
+        },
+        {
+          "afterOffset": 17085,
+          "before": "          \"afterOffset\": 8446,\n",
+          "after": "          \"afterOffset\": 8549,\n"
+        },
+        {
+          "afterOffset": 17478,
+          "before": "          \"afterOffset\": 8681,\n",
+          "after": "          \"afterOffset\": 8784,\n"
+        },
+        {
+          "afterOffset": 17849,
+          "before": "          \"afterOffset\": 8981,\n",
+          "after": "          \"afterOffset\": 9084,\n"
+        },
+        {
+          "afterOffset": 18507,
+          "before": "          \"afterOffset\": 9556,\n",
+          "after": "          \"afterOffset\": 9659,\n"
+        },
+        {
+          "afterOffset": 18652,
+          "before": "          \"afterOffset\": 9617,\n",
+          "after": "          \"afterOffset\": 9720,\n"
+        },
+        {
+          "afterOffset": 19049,
+          "before": "          \"afterOffset\": 9774,\n",
+          "after": "          \"afterOffset\": 9877,\n"
+        },
+        {
+          "afterOffset": 19272,
+          "before": "          \"afterOffset\": 10059,\n",
+          "after": "          \"afterOffset\": 10162,\n"
+        },
+        {
+          "afterOffset": 20365,
+          "before": "          \"afterOffset\": 10548,\n",
+          "after": "          \"afterOffset\": 10651,\n"
+        },
+        {
+          "afterOffset": 20618,
+          "before": "          \"afterOffset\": 10667,\n",
+          "after": "          \"afterOffset\": 10770,\n"
+        },
+        {
+          "afterOffset": 20953,
+          "before": "          \"afterOffset\": 10919,\n",
+          "after": "          \"afterOffset\": 11022,\n"
+        },
+        {
+          "afterOffset": 21444,
+          "before": "          \"afterOffset\": 11273,\n",
+          "after": "          \"afterOffset\": 11376,\n"
+        },
+        {
+          "afterOffset": 21611,
+          "before": "          \"afterOffset\": 11344,\n",
+          "after": "          \"afterOffset\": 11447,\n"
+        },
+        {
+          "afterOffset": 21965,
+          "before": "          \"afterOffset\": 11571,\n",
+          "after": "          \"afterOffset\": 11674,\n"
+        },
+        {
+          "afterOffset": 22101,
+          "before": "          \"afterOffset\": 11638,\n",
+          "after": "          \"afterOffset\": 11741,\n"
+        },
+        {
+          "afterOffset": 22528,
+          "before": "          \"afterOffset\": 11786,\n",
+          "after": "          \"afterOffset\": 11889,\n"
+        },
+        {
+          "afterOffset": 22629,
+          "before": "          \"afterOffset\": 12040,\n",
+          "after": "          \"afterOffset\": 12143,\n"
+        },
+        {
+          "afterOffset": 23162,
+          "before": "          \"afterOffset\": 12679,\n",
+          "after": "          \"afterOffset\": 12782,\n"
+        },
+        {
+          "afterOffset": 23329,
+          "before": "          \"afterOffset\": 12779,\n",
+          "after": "          \"afterOffset\": 12882,\n"
+        },
+        {
+          "afterOffset": 23700,
+          "before": "          \"afterOffset\": 13111,\n",
+          "after": "          \"afterOffset\": 13214,\n"
+        },
+        {
+          "afterOffset": 24291,
+          "before": "          \"afterOffset\": 13476,\n",
+          "after": "          \"afterOffset\": 13579,\n"
+        },
+        {
+          "afterOffset": 24487,
+          "before": "          \"afterOffset\": 14013,\n",
+          "after": "          \"afterOffset\": 14116,\n"
+        },
+        {
+          "afterOffset": 25048,
+          "before": "          \"afterOffset\": 14286,\n",
+          "after": "          \"afterOffset\": 14389,\n"
+        },
+        {
+          "afterOffset": 25371,
+          "before": "          \"afterOffset\": 14645,\n",
+          "after": "          \"afterOffset\": 14748,\n"
+        },
+        {
+          "afterOffset": 25719,
+          "before": "      \"afterSHA256\": \"8789d15a4e2b0398a0c79c2826d0d59ce27166a843a272ec90d4869dfe7f1663\",\n",
+          "after": "      \"afterSHA256\": \"aef61a4228f8088f3a3926c175735267306fd0dd179b7fb8cc3a13db9e662377\",\n"
+        },
+        {
+          "afterOffset": 25837,
+          "before": "          \"afterOffset\": 1681,\n          \"before\": \"  /** Only the masterclass appointment deposit offers the Apple Pay saved-method flow. */\\n\",\n          \"after\": \"  /** Allowed homepage/masterclass deposits can offer the Apple Pay saved-method flow. */\\n\"\n",
+          "after": "          \"afterOffset\": 950,\n          \"before\": \"\",\n          \"after\": \"import { isConsultationApplePaySource } from \\\"@shared/consultationApplePay\\\";\\n\"\n"
+        },
+        {
+          "afterOffset": 26014,
+          "before": "          \"afterOffset\": 1908,\n",
+          "after": "          \"afterOffset\": 1758,\n          \"before\": \"  /** Only the masterclass appointment deposit offers the Apple Pay saved-method flow. */\\n\",\n          \"after\": \"  /** Approved shared consultation deposits can offer the Apple Pay saved-method flow. */\\n\"\n        },\n        {\n          \"afterOffset\": 1985,\n"
+        },
+        {
+          "afterOffset": 26418,
+          "before": "          \"afterOffset\": 2062,\n",
+          "after": "          \"afterOffset\": 2139,\n"
+        },
+        {
+          "afterOffset": 27333,
+          "before": "          \"afterOffset\": 3028,\n",
+          "after": "          \"afterOffset\": 3105,\n"
+        },
+        {
+          "afterOffset": 27448,
+          "before": "          \"afterOffset\": 3096,\n",
+          "after": "          \"afterOffset\": 3173,\n"
+        },
+        {
+          "afterOffset": 27584,
+          "before": "          \"afterOffset\": 4063,\n",
+          "after": "          \"afterOffset\": 4140,\n"
+        },
+        {
+          "afterOffset": 27797,
+          "before": "          \"afterOffset\": 5709,\n",
+          "after": "          \"afterOffset\": 5786,\n"
+        },
+        {
+          "afterOffset": 27912,
+          "before": "          \"afterOffset\": 5737,\n",
+          "after": "          \"afterOffset\": 5814,\n"
+        },
+        {
+          "afterOffset": 28045,
+          "before": "          \"afterOffset\": 5938,\n",
+          "after": "          \"afterOffset\": 6015,\n"
+        },
+        {
+          "afterOffset": 28293,
+          "before": "          \"afterOffset\": 6350,\n",
+          "after": "          \"afterOffset\": 6427,\n"
+        },
+        {
+          "afterOffset": 28438,
+          "before": "          \"afterOffset\": 6638,\n",
+          "after": "          \"afterOffset\": 6715,\n"
+        },
+        {
+          "afterOffset": 28560,
+          "before": "          \"afterOffset\": 8165,\n",
+          "after": "          \"afterOffset\": 8242,\n"
+        },
+        {
+          "afterOffset": 28682,
+          "before": "          \"afterOffset\": 9243,\n",
+          "after": "          \"afterOffset\": 9320,\n"
+        },
+        {
+          "afterOffset": 28952,
+          "before": "          \"afterOffset\": 10612,\n",
+          "after": "          \"afterOffset\": 10689,\n"
+        },
+        {
+          "afterOffset": 29068,
+          "before": "          \"afterOffset\": 10653,\n",
+          "after": "          \"afterOffset\": 10730,\n"
+        },
+        {
+          "afterOffset": 29184,
+          "before": "          \"afterOffset\": 10879,\n",
+          "after": "          \"afterOffset\": 10956,\n"
+        },
+        {
+          "afterOffset": 29312,
+          "before": "          \"afterOffset\": 10967,\n",
+          "after": "          \"afterOffset\": 11044,\n"
+        },
+        {
+          "afterOffset": 29449,
+          "before": "          \"afterOffset\": 11064,\n",
+          "after": "          \"afterOffset\": 11141,\n"
+        },
+        {
+          "afterOffset": 29727,
+          "before": "          \"afterOffset\": 11570,\n",
+          "after": "          \"afterOffset\": 11647,\n"
+        },
+        {
+          "afterOffset": 30386,
+          "before": "          \"afterOffset\": 12411,\n",
+          "after": "          \"afterOffset\": 12488,\n"
+        },
+        {
+          "afterOffset": 30650,
+          "before": "          \"afterOffset\": 12779,\n",
+          "after": "          \"afterOffset\": 12856,\n"
+        },
+        {
+          "afterOffset": 30814,
+          "before": "          \"afterOffset\": 13130,\n",
+          "after": "          \"afterOffset\": 13207,\n"
+        },
+        {
+          "afterOffset": 31187,
+          "before": "          \"afterOffset\": 13790,\n",
+          "after": "          \"afterOffset\": 13867,\n"
+        },
+        {
+          "afterOffset": 31303,
+          "before": "          \"afterOffset\": 13865,\n",
+          "after": "          \"afterOffset\": 13942,\n"
+        },
+        {
+          "afterOffset": 31461,
+          "before": "          \"afterOffset\": 14372,\n",
+          "after": "          \"afterOffset\": 14449,\n"
+        },
+        {
+          "afterOffset": 31848,
+          "before": "          \"afterOffset\": 14559,\n",
+          "after": "          \"afterOffset\": 14636,\n"
+        },
+        {
+          "afterOffset": 32030,
+          "before": "          \"after\": \"  const fallbackLockRef = useRef<CheckoutAttemptLock | null>(null);\\n  if (!fallbackLockRef.current) fallbackLockRef.current = createCheckoutAttemptLock();\\n  const checkoutLock = providedCheckoutLock ?? fallbackLockRef.current;\\n  const [, forceLockUpdate] = useState(0);\\n  useEffect(() => checkoutLock.subscribe?.(() => forceLockUpdate((value) => value + 1)), [checkoutLock]);\\n  const applePaySource = landingPage === \\\"/\\\" || landingPage === \\\"/masterclass\\\" ? landingPage : null;\\n  const applePayConfigured = !homepageDemo && !isRedesignFlowTheme() && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;\\n\"\n",
+          "after": "          \"after\": \"  const fallbackLockRef = useRef<CheckoutAttemptLock | null>(null);\\n  if (!fallbackLockRef.current) fallbackLockRef.current = createCheckoutAttemptLock();\\n  const checkoutLock = providedCheckoutLock ?? fallbackLockRef.current;\\n  const [, forceLockUpdate] = useState(0);\\n  useEffect(() => checkoutLock.subscribe?.(() => forceLockUpdate((value) => value + 1)), [checkoutLock]);\\n  const applePaySource = isConsultationApplePaySource(landingPage) ? landingPage : null;\\n  const applePayConfigured = !homepageDemo && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;\\n\"\n"
+        },
+        {
+          "afterOffset": 32697,
+          "before": "          \"afterOffset\": 16102,\n",
+          "after": "          \"afterOffset\": 16141,\n"
+        },
+        {
+          "afterOffset": 32842,
+          "before": "          \"afterOffset\": 18731,\n",
+          "after": "          \"afterOffset\": 18770,\n"
+        },
+        {
+          "afterOffset": 33035,
+          "before": "          \"afterOffset\": 18922,\n",
+          "after": "          \"afterOffset\": 18961,\n"
+        },
+        {
+          "afterOffset": 33269,
+          "before": "          \"afterOffset\": 19112,\n",
+          "after": "          \"afterOffset\": 19151,\n"
+        },
+        {
+          "afterOffset": 33638,
+          "before": "          \"afterOffset\": 19438,\n",
+          "after": "          \"afterOffset\": 19477,\n"
+        },
+        {
+          "afterOffset": 33776,
+          "before": "          \"afterOffset\": 19936,\n",
+          "after": "          \"afterOffset\": 19975,\n"
+        },
+        {
+          "afterOffset": 34326,
+          "before": "          \"afterOffset\": 20440,\n",
+          "after": "          \"afterOffset\": 20479,\n"
+        },
+        {
+          "afterOffset": 34464,
+          "before": "          \"afterOffset\": 20935,\n",
+          "after": "          \"afterOffset\": 20974,\n"
+        },
+        {
+          "afterOffset": 34879,
+          "before": "      \"afterSHA256\": \"ed935cf22ac17822dda586febe5ae5bcfe04c67b9228a90b9e8f9f920cbf53e2\",\n",
+          "after": "      \"afterSHA256\": \"3dcef24445b34306cef049af6b0d947924218e4be9689823dd42d52766779eff\",\n"
+        },
+        {
+          "afterOffset": 35051,
+          "before": "          \"after\": \"\\n## Homepage 45-minute visit: PayPal Apple Pay deposit\\n\\nOffer the existing PayPal Apple Pay option in the homepage's contact-first 45-minute visit popup. Preserve the current inline-card option, PayPal account and selected mode, $50 deposit, $199 standard visit/$149 remaining balance, and the homepage LECTURE50 $50 credit ($149 total/$99 remaining). Keep the existing masterclass Apple Pay path working; do not enable the new homepage option in demo or redesign-origin flows or change any free 15-minute call, CTA, calendar, thank-you or intake behavior.\\n\\nCheck the matching environment's configured vault webhook and the device/merchant Apple Pay SDK eligibility before offering the wallet. Retain explicit saved-method and exact remaining-balance consent, the separate Apple Pay vault source, and card fallback. Bind the real landing-page source and server-validated referral pricing to the deposit record; a declined, pending, mismatched or independently unverified capture must not show payment success. A synchronous shared checkout lock must prevent method switching, Back/close-and-reopen or another deposit attempt during an in-flight or unresolved charge. Freeze referral changes when the Apple Pay session starts; its server-priced record must not receive redundant card-style referral redemption. Safe pre-authorization cancellation may release the lock and restore card fallback. Preserve the completed native balance proof, manual-decline retry and cancellation safeguards without charging a patient.\\n\\nServe the existing Apple Pay domain-association bytes at their current HTTPS path with application/octet-stream, without a redirect or changing the file. Account-level Live Apple Pay onboarding, each domain's registration and the matching verified vault-webhook ID remain prerequisites, not facts proved by code or file hosting. Implement and test with synthetic data and mocked SDK/database/provider/email boundaries only. Do not create a real order, payment, booking, lead or message or change merchant settings, credentials or recording. The owner explicitly approved an unpublished checkpoint only; automatic publishing stays off.\\n\"\n",
+          "after": "          \"after\": \"\\n## Shared 45-minute visit: PayPal Apple Pay deposit\\n\\nOffer the existing PayPal Apple Pay option in all ten existing shared consultation deposit entry pages: `/`, `/masterclass2`, `/masterclass3`, `/masterclass4`, `/free-masterclass`, `/lp/hrt2`, `/lp/hrt3`, `/lp/WL`, `/redesign/hormone-therapy` and `/redesign/menopause`. The owner explicitly approved extending the completed homepage/masterclass implementation to the six remaining pages, superseding the earlier redesign-origin wallet exclusion. Preserve the current inline-card option, PayPal account and selected mode, $50 deposit, $199 standard visit/$149 remaining balance, and existing server-validated referral pricing including homepage LECTURE50 ($149 total/$99 remaining). Preserve card-first selection on homepage and newly enabled pages, wallet-first selection on the existing masterclass pages, and the green/teal redesign theme. Demo mode remains card-only. Do not change any free 15-minute call, CTA, calendar, thank-you, intake, separate checkout or other redesign page.\\n\\nCheck the matching environment's configured vault webhook and the device/merchant Apple Pay SDK eligibility before offering the wallet. Retain explicit saved-method and exact remaining-balance consent, the separate Apple Pay vault source, and card fallback. Bind the real landing-page source and server-validated referral pricing to the deposit record; a declined, pending, mismatched or independently unverified capture must not show payment success. A synchronous shared checkout lock must prevent method switching, Back/close-and-reopen or another deposit attempt during an in-flight or unresolved charge. Freeze referral changes when the Apple Pay session starts; its server-priced record must not receive redundant card-style referral redemption. Safe pre-authorization cancellation may release the lock and restore card fallback. Preserve the completed native balance proof, manual-decline retry and cancellation safeguards without charging a patient.\\n\\nServe the existing Apple Pay domain-association bytes at their current HTTPS path with application/octet-stream, without a redirect or changing the file. Account-level Live Apple Pay onboarding, each domain's registration and the matching verified vault-webhook ID remain prerequisites, not facts proved by code or file hosting. Implement and test with synthetic data and mocked SDK/database/provider/email boundaries only. Do not create a real order, payment, booking, lead or message or change merchant settings, credentials or recording. The owner explicitly approved an unpublished checkpoint only; automatic publishing stays off.\\n\"\n"
+        },
+        {
+          "afterOffset": 41439,
+          "before": "      \"afterSHA256\": \"4f9c569fef1fef962f6d0fc86935e735549555b19055ff4d074f9e72272d9495\",\n",
+          "after": "      \"afterSHA256\": \"46f25c00317c813e8dfcaf9ca95e85b62070d833040474c91e2932ff88cd47f6\",\n"
+        },
+        {
+          "afterOffset": 41767,
+          "before": "          \"afterOffset\": 1933,\n",
+          "after": "          \"afterOffset\": 817,\n          \"before\": \"\",\n          \"after\": \"import { CONSULTATION_APPLE_PAY_SOURCES } from \\\"../shared/consultationApplePay\\\";\\n\"\n        },\n        {\n          \"afterOffset\": 2014,\n"
+        },
+        {
+          "afterOffset": 42264,
+          "before": "          \"afterOffset\": 2215,\n",
+          "after": "          \"afterOffset\": 2296,\n"
+        },
+        {
+          "afterOffset": 42505,
+          "before": "          \"afterOffset\": 2553,\n",
+          "after": "          \"afterOffset\": 2634,\n"
+        },
+        {
+          "afterOffset": 42650,
+          "before": "          \"afterOffset\": 2691,\n",
+          "after": "          \"afterOffset\": 2772,\n"
+        },
+        {
+          "afterOffset": 42839,
+          "before": "          \"afterOffset\": 2701,\n",
+          "after": "          \"afterOffset\": 2782,\n"
+        },
+        {
+          "afterOffset": 43032,
+          "before": "          \"afterOffset\": 3014,\n",
+          "after": "          \"afterOffset\": 3095,\n"
+        },
+        {
+          "afterOffset": 43175,
+          "before": "          \"afterOffset\": 3607,\n",
+          "after": "          \"afterOffset\": 3688,\n"
+        },
+        {
+          "afterOffset": 43491,
+          "before": "          \"afterOffset\": 3845,\n",
+          "after": "          \"afterOffset\": 3926,\n"
+        },
+        {
+          "afterOffset": 43630,
+          "before": "          \"afterOffset\": 5587,\n",
+          "after": "          \"afterOffset\": 5668,\n"
+        },
+        {
+          "afterOffset": 43762,
+          "before": "          \"after\": \"    // token tied only to the matching homepage/masterclass Apple Pay deposit so the\\n\"\n",
+          "after": "          \"after\": \"    // token tied only to the matching approved shared Apple Pay deposit so the\\n\"\n"
+        },
+        {
+          "afterOffset": 43886,
+          "before": "          \"afterOffset\": 5803,\n",
+          "after": "          \"afterOffset\": 5879,\n"
+        },
+        {
+          "afterOffset": 45626,
+          "before": "          \"afterOffset\": 6682,\n",
+          "after": "          \"afterOffset\": 6758,\n"
+        },
+        {
+          "afterOffset": 45736,
+          "before": "          \"after\": \"          eq(payments.paypalMode, verifiedMode),\\n          or(eq(payments.landingPage, \\\"/\\\"), eq(payments.landingPage, \\\"/masterclass\\\")),\\n\"\n",
+          "after": "          \"after\": \"          eq(payments.paypalMode, verifiedMode),\\n          or(...CONSULTATION_APPLE_PAY_SOURCES.map(source => eq(payments.landingPage, source))),\\n\"\n"
+        },
+        {
+          "afterOffset": 45927,
+          "before": "          \"afterOffset\": 7086,\n",
+          "after": "          \"afterOffset\": 7172,\n"
+        },
+        {
+          "afterOffset": 47716,
+          "before": "          \"afterOffset\": 8591,\n",
+          "after": "          \"afterOffset\": 8677,\n"
+        },
+        {
+          "afterOffset": 52520,
+          "before": "      \"afterSHA256\": \"e819e2eb4d65ba3a2718ebb34db2f708677ec93f353a459526a65275f8c43e6c\",\n",
+          "after": "      \"afterSHA256\": \"f3b8ffc2d608d12a3afb53377fb6c2f8b0ec99e950c399f2ab5beed7055d85db\",\n"
+        },
+        {
+          "afterOffset": 52941,
+          "before": "          \"afterOffset\": 24233,\n          \"before\": \"   * Masterclass only: create the $50 Apple Pay order with explicit saved-method\\n   * consent for the separately disclosed $149 appointment-day balance.\\n\",\n          \"after\": \"   * Homepage/masterclass: create the $50 Apple Pay deposit with explicit saved-method\\n   * consent and server-validated pricing for the disclosed appointment-day balance.\\n\"\n",
+          "after": "          \"afterOffset\": 1483,\n          \"before\": \"\",\n          \"after\": \"import { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource } from \\\"../../shared/consultationApplePay\\\";\\n\"\n"
+        },
+        {
+          "afterOffset": 53156,
+          "before": "          \"afterOffset\": 24575,\n          \"before\": \"      landingPage: z.literal(\\\"/masterclass\\\"),\\n\",\n          \"after\": \"      landingPage: z.enum([\\\"/\\\", \\\"/masterclass\\\"]),\\n\"\n",
+          "after": "          \"afterOffset\": 24347,\n          \"before\": \"   * Masterclass only: create the $50 Apple Pay order with explicit saved-method\\n   * consent for the separately disclosed $149 appointment-day balance.\\n\",\n          \"after\": \"   * Shared consultation: create the $50 Apple Pay deposit with explicit saved-method\\n   * consent and server-validated pricing for the disclosed appointment-day balance.\\n\"\n"
+        },
+        {
+          "afterOffset": 53583,
+          "before": "          \"afterOffset\": 24663,\n",
+          "after": "          \"afterOffset\": 24688,\n          \"before\": \"      landingPage: z.literal(\\\"/masterclass\\\"),\\n\",\n          \"after\": \"      landingPage: z.enum(CONSULTATION_APPLE_PAY_SOURCES),\\n\"\n        },\n        {\n          \"afterOffset\": 24785,\n"
+        },
+        {
+          "afterOffset": 54041,
+          "before": "          \"afterOffset\": 24839,\n",
+          "after": "          \"afterOffset\": 24961,\n"
+        },
+        {
+          "afterOffset": 54797,
+          "before": "          \"afterOffset\": 25716,\n",
+          "after": "          \"afterOffset\": 25838,\n"
+        },
+        {
+          "afterOffset": 55423,
+          "before": "          \"afterOffset\": 26587,\n",
+          "after": "          \"afterOffset\": 26709,\n"
+        },
+        {
+          "afterOffset": 56109,
+          "before": "          \"afterOffset\": 26916,\n",
+          "after": "          \"afterOffset\": 27038,\n"
+        },
+        {
+          "afterOffset": 56304,
+          "before": "          \"afterOffset\": 27259,\n",
+          "after": "          \"afterOffset\": 27381,\n"
+        },
+        {
+          "afterOffset": 56613,
+          "before": "          \"afterOffset\": 27428,\n",
+          "after": "          \"afterOffset\": 27550,\n"
+        },
+        {
+          "afterOffset": 56757,
+          "before": "          \"afterOffset\": 27561,\n",
+          "after": "          \"afterOffset\": 27683,\n"
+        },
+        {
+          "afterOffset": 57076,
+          "before": "          \"afterOffset\": 28094,\n",
+          "after": "          \"afterOffset\": 28216,\n"
+        },
+        {
+          "afterOffset": 57359,
+          "before": "          \"afterOffset\": 28303,\n",
+          "after": "          \"afterOffset\": 28425,\n"
+        },
+        {
+          "afterOffset": 57785,
+          "before": "          \"afterOffset\": 28466,\n",
+          "after": "          \"afterOffset\": 28588,\n"
+        },
+        {
+          "afterOffset": 58351,
+          "before": "          \"afterOffset\": 28982,\n",
+          "after": "          \"afterOffset\": 29104,\n"
+        },
+        {
+          "afterOffset": 58623,
+          "before": "          \"afterOffset\": 29182,\n",
+          "after": "          \"afterOffset\": 29304,\n"
+        },
+        {
+          "afterOffset": 58831,
+          "before": "          \"after\": \"      if (!payment || payment.paymentProvider !== \\\"paypal\\\" || (payment.landingPage !== \\\"/\\\" && payment.landingPage !== \\\"/masterclass\\\") || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== \\\"apple_pay\\\")) {\\n\"\n",
+          "after": "          \"after\": \"      if (!payment || payment.paymentProvider !== \\\"paypal\\\" || !isConsultationApplePaySource(payment.landingPage) || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== \\\"apple_pay\\\")) {\\n\"\n"
+        },
+        {
+          "afterOffset": 59136,
+          "before": "          \"afterOffset\": 29577,\n",
+          "after": "          \"afterOffset\": 29678,\n"
+        },
+        {
+          "afterOffset": 59263,
+          "before": "          \"after\": \"      if (payment.landingPage === \\\"/\\\" && (payment.paypalVaultPaymentSource !== \\\"apple_pay\\\" || !payment.paypalApplePayConsentAt)) {\\n        throw new TRPCError({ code: \\\"BAD_REQUEST\\\", message: \\\"Apple Pay saved-method consent does not match the checkout record.\\\" });\\n      }\\n      const mode = payment.paypalMode;\\n      if ((mode !== \\\"sandbox\\\" && mode !== \\\"live\\\") || payment.depositAmount !== STANDARD_CONSULTATION_PRICING.depositAmount) {\\n        throw new TRPCError({ code: \\\"BAD_REQUEST\\\", message: \\\"Apple Pay deposit environment or amount does not match the checkout record.\\\" });\\n      }\\n      if (payment.status !== \\\"pending\\\" || isScheduledPaymentCancelled(payment)) {\\n        throw new TRPCError({ code: \\\"CONFLICT\\\", message: \\\"This deposit cannot be captured again. Check the existing payment before making another payment.\\\" });\\n      }\\n\"\n",
+          "after": "          \"after\": \"      if (payment.landingPage !== \\\"/masterclass\\\" && (payment.paypalVaultPaymentSource !== \\\"apple_pay\\\" || !payment.paypalApplePayConsentAt)) {\\n        throw new TRPCError({ code: \\\"BAD_REQUEST\\\", message: \\\"Apple Pay saved-method consent does not match the checkout record.\\\" });\\n      }\\n      const mode = payment.paypalMode;\\n      if ((mode !== \\\"sandbox\\\" && mode !== \\\"live\\\") || payment.depositAmount !== STANDARD_CONSULTATION_PRICING.depositAmount) {\\n        throw new TRPCError({ code: \\\"BAD_REQUEST\\\", message: \\\"Apple Pay deposit environment or amount does not match the checkout record.\\\" });\\n      }\\n      if (payment.status !== \\\"pending\\\" || isScheduledPaymentCancelled(payment)) {\\n        throw new TRPCError({ code: \\\"CONFLICT\\\", message: \\\"This deposit cannot be captured again. Check the existing payment before making another payment.\\\" });\\n      }\\n\"\n"
+        },
+        {
+          "afterOffset": 60186,
+          "before": "          \"afterOffset\": 30591,\n",
+          "after": "          \"afterOffset\": 30703,\n"
+        },
+        {
+          "afterOffset": 60501,
+          "before": "          \"afterOffset\": 30732,\n",
+          "after": "          \"afterOffset\": 30844,\n"
+        },
+        {
+          "afterOffset": 61146,
+          "before": "          \"afterOffset\": 31190,\n",
+          "after": "          \"afterOffset\": 31302,\n"
+        },
+        {
+          "afterOffset": 61566,
+          "before": "          \"afterOffset\": 31354,\n",
+          "after": "          \"afterOffset\": 31466,\n"
+        },
+        {
+          "afterOffset": 61777,
+          "before": "          \"afterOffset\": 31594,\n",
+          "after": "          \"afterOffset\": 31706,\n"
+        },
+        {
+          "afterOffset": 63901,
+          "before": "          \"afterOffset\": 33556,\n",
+          "after": "          \"afterOffset\": 33668,\n"
+        },
+        {
+          "afterOffset": 64229,
+          "before": "          \"afterOffset\": 33852,\n",
+          "after": "          \"afterOffset\": 33964,\n"
+        },
+        {
+          "afterOffset": 64612,
+          "before": "          \"afterOffset\": 34153,\n",
+          "after": "          \"afterOffset\": 34265,\n"
+        },
+        {
+          "afterOffset": 64966,
+          "before": "          \"afterOffset\": 34434,\n",
+          "after": "          \"afterOffset\": 34546,\n"
+        },
+        {
+          "afterOffset": 65252,
+          "before": "          \"afterOffset\": 34533,\n",
+          "after": "          \"afterOffset\": 34645,\n"
+        },
+        {
+          "afterOffset": 67302,
+          "before": "",
+          "after": "    },\n    \"client/src/redesign/components/hormone-deposit-bridge.js\": {\n      \"beforeSHA256\": \"90d44c378edd6c919bd3347a3956c8f43a33e3c2ad12a38dd9ea530b6d5fc536\",\n      \"afterSHA256\": \"c4b37af3a2995d9a36e94696112531e94c140dcf9f82f1942cb30d8ba9b489ce\",\n      \"patches\": [\n        {\n          \"afterOffset\": 1346,\n          \"before\": \"\",\n          \"after\": \"    frame.setAttribute(\\\"allow\\\", \\\"payment\\\");\\n\"\n        }\n      ]\n"
+        }
+      ]
+    },
+    "server/homepageApplePayClient.test.ts": {
+      "beforeSHA256": "b056cca58c31c2cdd71f60bfb4faadb3f81df0f82c5208b930818c7eba443e42",
+      "afterSHA256": "dfed1d92eeca775bec9e513dc82ebfcb00c77f81ac64d4f94ffaf9c9a520c557",
+      "patches": [
+        {
+          "afterOffset": 200,
+          "before": "",
+          "after": "import { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource } from \"@shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 579,
+          "before": "",
+          "after": "const newDepositEntries = [\n  { route: \"/free-masterclass\", source: \"/free-masterclass\", page: \"FreeMasterclass\" },\n  { route: \"/lp/hrt2\", source: \"/lp/hrt2\", page: \"LpHrt2\" },\n  { route: \"/lp/hrt3\", source: \"/lp/hrt3\", page: \"LpHrt3\" },\n  { route: \"/lp/WL\", source: \"/lp/WL\", page: \"LpGlp1\" },\n  { route: \"/redesign/hormone-therapy\", source: \"/\", page: \"HormoneDepositForm\", redesign: true },\n  { route: \"/redesign/menopause\", source: \"/\", page: \"HormoneDepositForm\", redesign: true },\n] as const;\ntype DepositEntry = typeof newDepositEntries[number];\nconst redesignEntry = (entry: DepositEntry) => \"redesign\" in entry && entry.redesign;\n\n/** Read existing JSX entry props rather than inventing a replacement route/source map.\n * LpHrt2 intentionally omits landingPage and uses the actual modal's default. */\nfunction existingEntryProps(entry: DepositEntry) {\n  const file = redesignEntry(entry)\n    ? \"client/src/redesign/components/HormoneDepositForm.tsx\"\n    : `client/src/pages/${entry.page}.tsx`;\n  if (redesignEntry(entry)) {\n    const bridge = readFileSync(resolve(root, \"client/src/redesign/components/hormone-deposit-bridge.js\"), \"utf8\");\n    expect(bridge).toContain(`location.pathname !== \"${entry.route}\"`);\n    expect(bridge).toContain('frame.src = \"/redesign/_deposit\"');\n  } else {\n    const app = readFileSync(resolve(root, \"client/src/App.tsx\"), \"utf8\");\n    expect(app).toContain(`<Route path=\"${entry.route}\" component={${entry.page}} />`);\n  }\n  const ast = ts.createSourceFile(file, readFileSync(resolve(root, file), \"utf8\"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);\n  let attributes: ts.JsxAttributes | undefined;\n  const visit = (node: ts.Node) => {\n    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText(ast) === \"LpConsultationModal2\") attributes = node.attributes;\n    ts.forEachChild(node, visit);\n  };\n  visit(ast);\n  expect(attributes, `actual modal entry JSX on ${entry.route}`).toBeDefined();\n  const props: Record<string, any> = {};\n  for (const attribute of attributes!.properties) {\n    if (!ts.isJsxAttribute(attribute)) continue;\n    const name = attribute.name.getText(ast);\n    if (![\"landingPage\", \"startAtPayment\", \"homepageDemo\"].includes(name)) continue;\n    const value = attribute.initializer;\n    if (!value) props[name] = true;\n    else if (ts.isStringLiteral(value)) props[name] = value.text;\n    else if (ts.isJsxExpression(value) && value.expression) {\n      expect([\"true\", \"false\"]).toContain(value.expression.getText(ast));\n      props[name] = value.expression.kind === ts.SyntaxKind.TrueKeyword;\n    }\n  }\n  if (redesignEntry(entry)) expect(props).toEqual({ landingPage: \"/\", startAtPayment: true, homepageDemo: false });\n  else expect(props.startAtPayment).toBeUndefined();\n  return props;\n}\n"
+        },
+        {
+          "afterOffset": 4361,
+          "before": "function harness(options: { configured?: boolean; redesign?: boolean; native?: boolean; eligible?: boolean; scriptResolved?: boolean; pending?: boolean; existingScript?: boolean } = {}) {\n",
+          "after": "function harness(options: { configured?: boolean; redesign?: boolean; native?: boolean; canMakePayments?: boolean; eligible?: boolean; scriptResolved?: boolean; pending?: boolean; existingScript?: boolean } = {}) {\n"
+        },
+        {
+          "afterOffset": 6284,
+          "before": "    static canMakePayments = vi.fn(() => options.native !== false);\n",
+          "after": "    static canMakePayments = vi.fn(() => options.native !== false && options.canMakePayments !== false);\n"
+        },
+        {
+          "afterOffset": 8725,
+          "before": "",
+          "after": "    \"@shared/consultationApplePay\": { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource },\n"
+        },
+        {
+          "afterOffset": 13427,
+          "before": "function modalPaymentReady(h: ReturnType<typeof harness>) {\n",
+          "after": "function modalPaymentReady(h: ReturnType<typeof harness>, overrides: any = {}) {\n"
+        },
+        {
+          "afterOffset": 13558,
+          "before": "  const props = { open: true, onClose: vi.fn(), landingPage: \"/\", startAtPayment: true };\n",
+          "after": "  const props = { open: true, onClose: vi.fn(), landingPage: \"/\", startAtPayment: true, ...overrides };\n"
+        },
+        {
+          "afterOffset": 14282,
+          "before": "",
+          "after": "}\nasync function fullIntakePaymentReady(h: ReturnType<typeof harness>, overrides: any = {}) {\n  const component = h.load(componentFiles.modal);\n  const props = { open: true, onClose: vi.fn(), ...overrides, startAtPayment: false };\n  let tree = h.render(component, props);\n  // Invoke the original intake's service/question/age/contact handlers, never its internals.\n  nodes(tree).find(node => node.type === \"button\" && text(node).includes(\"Weight Loss\"))!.props.onClick();\n  tree = h.render(component, props); button(tree, \"Next →\").props.onClick();\n  for (let step = 1; step <= 3; step++) {\n    tree = h.render(component, props);\n    nodes(tree).find(node => node.type === \"button\" && typeof node.props.onClick === \"function\" && ![\"Next →\", \"← Back\"].includes(text(node)) && text(node).length > 15)!.props.onClick();\n    tree = h.render(component, props); button(tree, \"Next →\").props.onClick();\n  }\n  tree = h.render(component, props);\n  nodes(tree).filter(node => Array.isArray(node.props.items))[2].props.onSelect(40);\n  tree = h.render(component, props); button(tree, \"Next →\").props.onClick();\n  tree = h.render(component, props); button(tree, \"Next →\").props.onClick();\n  tree = h.render(component, props); button(tree, \"Skip →\").props.onClick();\n  tree = h.render(component, props);\n  const lead = nodes(tree).find(node => node.props.data?.firstName === \"\" && typeof node.props.onChange === \"function\")!;\n  lead.props.onChange({ ...lead.props.data, firstName: \"Synthetic QA\", email: \"fake@example.test\", phone: \"5555550100\", transactionalConsent: true });\n  tree = h.render(component, props); button(tree, \"Next →\").props.onClick();\n  // The harness rejects fetch locally; no real lead/webhook/message can be sent.\n  await ticks();\n  const modal = { component, props, tree, payment: undefined as unknown as Node };\n  refreshModal(h, modal); h.flush(); refreshModal(h, modal);\n  expect(modal.payment.props.checkoutLock).toBeDefined();\n  return modal;\n}\nasync function entryModalReady(h: ReturnType<typeof harness>, entry: DepositEntry) {\n  const props = existingEntryProps(entry);\n  return props.startAtPayment ? modalPaymentReady(h, props) : fullIntakePaymentReady(h, props);\n}\nasync function selectedEntryWallet(h: ReturnType<typeof harness>, modal: ReturnType<typeof modalPaymentReady>) {\n  const form = formReady(h, modal.payment.props);\n  expect(nodes(form.tree).find(node => node.props.orderId)!.props.orderId).toBe(\"FAKE-CARD-ORDER\");\n  const eligible = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet))!;\n  expect(eligible.props.eligibilityOnly).toBe(true);\n  await walletReady(h, eligible.props); form.tree = h.render(form.component, form.props);\n  const select = find(cardInner(h, form.tree), \"data-homepage-select-apple-pay\").props.onClick;\n  select(); form.tree = h.render(form.component, form.props);\n  const selected = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet))!;\n  expect(selected.props.eligibilityOnly).toBe(false);\n  const wallet = await walletReady(h, selected.props);\n  return { form, wallet, select };\n"
+        },
+        {
+          "afterOffset": 19502,
+          "before": "describe(\"actual homepage/masterclass modal payment props\", () => {\n",
+          "after": "describe(\"actual shared-deposit modal payment props\", () => {\n"
+        },
+        {
+          "afterOffset": 19646,
+          "before": "    [\"/\", true, false, true, false], [\"/\", false, false, false, false],\n    [\"/masterclass\", false, false, false, true], [\"/lp/hrt2\", true, false, false, false],\n  ])(\"source=%s direct=%s demo=%s redesign=%s enables=%s\", (landingPage, startAtPayment, homepageDemo, redesign, expected) => {\n",
+          "after": "    [\"/\", true, false, true, true], [\"/\", false, false, false, false],\n    [\"/masterclass\", false, false, false, true], [\"/lp/hrt2\", true, false, false, true],\n    [\"/unapproved\", true, false, false, false], [\"/redesign/weight-loss\", true, false, true, false],\n  ])(\"source=%s direct=%s demo=%s redesign=%s enables=%s\", async (landingPage, startAtPayment, homepageDemo, redesign, expected) => {\n"
+        },
+        {
+          "afterOffset": 20099,
+          "before": "    const modal = h.load(componentFiles.modal), props = { open: true, onClose: vi.fn(), landingPage, startAtPayment, homepageDemo };\n    let tree = h.render(modal, props);\n    if (startAtPayment) {\n      const inputs = nodes(find(tree, \"data-direct-booking-contact-fields\")).filter(node => node.type === \"input\");\n      for (const [i, value] of [\"Synthetic\", \"fake@example.test\", \"5555550100\"].entries()) inputs[i].props.onChange({ target: { value } });\n      tree = h.render(modal, props);\n      nodes(tree).find(node => node.type === \"button\" && text(node).includes(\"Continue to Secure Payment\"))!.props.onClick();\n    } else {\n      // Exercise the actual full flow, without invoking its lead webhook.\n      const service = nodes(tree).find(node => node.type === \"button\" && text(node).includes(\"Weight Loss\"))!;\n      service.props.onClick(); tree = h.render(modal, props);\n      nodes(tree).find(node => node.type === \"button\" && text(node) === \"Next →\")!.props.onClick();\n      for (let step = 1; step <= 3; step++) {\n        tree = h.render(modal, props);\n        nodes(tree).find(node => node.type === \"button\" && typeof node.props.onClick === \"function\" && ![\"Next →\", \"← Back\"].includes(text(node)) && text(node).length > 15)!.props.onClick();\n        tree = h.render(modal, props);\n        nodes(tree).find(node => node.type === \"button\" && text(node) === \"Next →\")!.props.onClick();\n      }\n      // Age wheel handlers are real component props; choose an adult year.\n      tree = h.render(modal, props);\n      const wheels = nodes(tree).filter(node => Array.isArray(node.props.items));\n      wheels[2].props.onSelect(40); tree = h.render(modal, props);\n      nodes(tree).find(node => node.type === \"button\" && text(node) === \"Next →\")!.props.onClick();\n      tree = h.render(modal, props); nodes(tree).find(node => node.type === \"button\" && text(node) === \"Next →\")!.props.onClick();\n      tree = h.render(modal, props); nodes(tree).find(node => node.type === \"button\" && text(node) === \"Skip →\")!.props.onClick();\n      tree = h.render(modal, props);\n      const lead = nodes(tree).find(node => node.props.data?.firstName === \"\" && typeof node.props.onChange === \"function\")!;\n      lead.props.onChange({ ...lead.props.data, firstName: \"Synthetic\", email: \"fake@example.test\", phone: \"5555550100\", transactionalConsent: true });\n      // Stubbed fetch rejects safely; full-flow async lead advancement is covered separately below.\n      tree = h.render(modal, props);\n      nodes(tree).find(node => node.type === \"button\" && text(node) === \"Next →\")!.props.onClick();\n",
+          "after": "    const props = { landingPage, startAtPayment, homepageDemo };\n    const modal = startAtPayment ? modalPaymentReady(h, props) : await fullIntakePaymentReady(h, props);\n    expect(modal.payment.props).toMatchObject({ landingPage, enableApplePay: expected, referralCode: undefined });\n    if (landingPage === \"/\" && !homepageDemo) {\n      modal.payment.props.referralControl.props.onApplied({ consultationTotalAmount: 14900, depositAmount: 5000, remainingAmount: 9900, referralCreditAmount: 5000, referralCode: \"LECTURE50\" });\n      refreshModal(h, modal);\n      expect(modal.payment.props).toMatchObject({ referralCode: \"LECTURE50\", consultationTotalAmountCents: 14900, remainingAmountCents: 9900 });\n"
+        },
+        {
+          "afterOffset": 20807,
+          "before": "    // Direct flow is synchronous; full flow completes after the mocked lead boundary.\n    return ticks().then(() => {\n      tree = h.render(modal, props);\n      const payment = nodes(tree).find(node => node.type === h.load(componentFiles.form))!;\n      expect(payment?.props).toMatchObject({ landingPage, enableApplePay: expected, referralCode: undefined });\n      if (landingPage === \"/\" && !homepageDemo) {\n        payment.props.referralControl.props.onApplied({ consultationTotalAmount: 14900, depositAmount: 5000, remainingAmount: 9900, referralCreditAmount: 5000, referralCode: \"LECTURE50\" });\n        const updated = nodes(h.render(modal, props)).find(node => node.type === h.load(componentFiles.form))!;\n        expect(updated.props).toMatchObject({ referralCode: \"LECTURE50\", consultationTotalAmountCents: 14900, remainingAmountCents: 9900 });\n      }\n    });\n",
+          "after": "  });\n  it.each(newDepositEntries)(\"$route uses its existing entry JSX and actual modal to enable source $source\", async entry => {\n    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);\n    expect(modal.payment.props).toMatchObject({ landingPage: entry.source, enableApplePay: true, homepageDemo: false, consultationTotalAmountCents: 19900, remainingAmountCents: 14900, referralCreditAmountCents: 0, referralCode: undefined });\n    expect(nodes(modal.tree).some(node => \"data-direct-booking-contact-fields\" in node.props)).toBe(false);\n    expect(modal.props.startAtPayment).toBe(redesignEntry(entry));\n"
+        },
+        {
+          "afterOffset": 24501,
+          "before": "    [{ configured: false }, {}], [{ redesign: true }, {}], [{}, { homepageDemo: true }],\n    [{}, { enableApplePay: false }], [{}, { landingPage: \"/lp/hrt2\" }], [{}, { landingPage: \"/?prefill=demo\" }],\n",
+          "after": "    [{ configured: false }, {}], [{}, { homepageDemo: true }],\n    [{}, { enableApplePay: false }], [{}, { landingPage: \"/lp/WL2\" }], [{}, { landingPage: \"/?prefill=demo\" }],\n    [{ redesign: true }, { landingPage: \"/redesign/weight-loss\" }],\n"
+        },
+        {
+          "afterOffset": 52950,
+          "before": "",
+          "after": "\ndescribe(\"new approved shared-form entries: actual wallet and card fallback\", () => {\n  it(\"loads the real shared helper with exactly the approved source identifiers\", () => {\n    expect(CONSULTATION_APPLE_PAY_SOURCES).toEqual([\"/\", \"/masterclass\", \"/free-masterclass\", \"/lp/hrt2\", \"/lp/hrt3\", \"/lp/WL\"]);\n    for (const source of CONSULTATION_APPLE_PAY_SOURCES) expect(isConsultationApplePaySource(source)).toBe(true);\n    for (const source of [undefined, null, \"/lp/WL2\", \"/LP/WL\", \"/lp/wl\", \"/lp/hrt2/\", \"/redesign/hormone-therapy\", \"/redesign/menopause\", \"/redesign/weight-loss\", \"/?prefill=demo\", \"/other\"]) expect(isConsultationApplePaySource(source)).toBe(false);\n  });\n\n  it.each(newDepositEntries)(\"$route remains card-first, selects only an eligible wallet, saves explicit 149-dollar consent and completes once with source $source\", async entry => {\n    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);\n    const originalComplete = modal.payment.props.onComplete, complete = vi.fn(originalComplete);\n    modal.payment.props.onComplete = complete;\n    const { form, wallet } = await selectedEntryWallet(h, modal);\n    expect(h.cardCreate).toHaveBeenCalledOnce();\n    expect(h.cardCreate).toHaveBeenCalledWith(expect.objectContaining({ landingPage: entry.source }), expect.any(Object));\n    expect(form.tree.props.options.components).toBe(\"card-fields,applepay\");\n    expect(wallet.props).toMatchObject({ landingPage: entry.source, remainingAmountCents: 14900, referralCode: undefined });\n    expect(nodes(form.tree).some(node => node.props.orderId)).toBe(false);\n    expect(text(wallet.tree)).toContain(\"securely save this Apple Pay payment method through PayPal\");\n    expect(text(wallet.tree)).toContain(\"automatically charge the remaining $149 balance on the day of my appointment\");\n    const checkbox = nodes(wallet.tree).find(node => node.type === \"input\" && node.props.type === \"checkbox\")!;\n    expect(checkbox.props.checked).toBe(false);\n    find(wallet.tree, \"data-masterclass-apple-pay-button\").props.onClick();\n    expect(h.sessions).toHaveLength(0); expect(h.walletCreate).not.toHaveBeenCalled();\n    consent(h, wallet);\n    const click = find(wallet.tree, \"data-masterclass-apple-pay-button\").props.onClick;\n    click(); click(); expect(h.sessions).toHaveLength(1);\n    expect(modal.payment.props.checkoutLock.isLocked()).toBe(true);\n    const session = h.sessions[0];\n    expect(session.request.total).toEqual({ label: \"MedMethod Direct\", type: \"final\", amount: \"50.00\" });\n    expect(session.request.currencyCode).toBe(\"USD\");\n    session.onvalidatemerchant({ validationURL: \"https://fake.example.test/validate\" });\n    session.onvalidatemerchant({ validationURL: \"https://fake.example.test/validate\" });\n    session.onpaymentauthorized({ payment: { token: \"FAKE-TOKEN\" } });\n    session.onpaymentauthorized({ payment: { token: \"FAKE-TOKEN\" } });\n    await ticks();\n    expect(h.sdk.validateMerchant).toHaveBeenCalledOnce(); expect(h.sdk.confirmOrder).toHaveBeenCalledOnce();\n    expect(h.walletCreate).toHaveBeenCalledOnce();\n    expect(h.walletCreate).toHaveBeenCalledWith({ patientName: \"Synthetic QA\", patientEmail: \"fake@example.test\", patientPhone: redesignEntry(entry) ? \"(555) 555-0100\" : \"5555550100\", landingPage: entry.source, saveForFuture: true, expectedRemainingAmountCents: 14900 });\n    expect(h.walletCreate.mock.calls[0][0]).not.toHaveProperty(\"referralCode\");\n    expect(h.walletCapture).toHaveBeenCalledOnce();\n    expect(h.walletCapture).toHaveBeenCalledWith({ orderId: \"FAKE-WALLET-ORDER\", paymentId: 8002 });\n    expect(session.completePayment).toHaveBeenCalledWith(h.Session.STATUS_SUCCESS);\n    expect(complete).toHaveBeenCalledOnce(); expect(h.arm).toHaveBeenCalledOnce();\n    expect(h.referralMutation.mutate).not.toHaveBeenCalled();\n    click(); session.onpaymentauthorized({ payment: { token: \"STALE-TOKEN\" } }); await ticks();\n    expect(h.walletCreate).toHaveBeenCalledOnce(); expect(h.walletCapture).toHaveBeenCalledOnce(); expect(complete).toHaveBeenCalledOnce();\n  });\n\n  const unconfirmedCases = newDepositEntries.flatMap(entry => [\"false\", \"missing\", \"pending\", \"error\"].map(outcome => ({ ...entry, outcome })));\n  it.each(unconfirmedCases)(\"$route $outcome capture keeps the shared lock against card switching, close/reopen and duplicate callbacks\", async entry => {\n    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);\n    const complete = vi.fn(modal.payment.props.onComplete); modal.payment.props.onComplete = complete;\n    const lock = modal.payment.props.checkoutLock;\n    const back = button(modal.tree, \"← Back\").props.onClick, close = closeButton(modal.tree).props.onClick, backdrop = modal.tree.props.onClick;\n    const { form, wallet, select } = await selectedEntryWallet(h, modal);\n    const useCard = find(wallet.tree, \"data-masterclass-use-card\").props.onClick;\n    let finish!: (value: any) => void, reject!: (error: Error) => void;\n    h.walletCapture.mockImplementation(() => new Promise((resolve, fail) => { finish = resolve; reject = fail; }));\n    consent(h, wallet);\n    const click = find(wallet.tree, \"data-masterclass-apple-pay-button\").props.onClick;\n    click(); click();\n    const session = h.sessions[0];\n    session.onpaymentauthorized({ payment: { token: \"FAKE-TOKEN\" } });\n    session.onpaymentauthorized({ payment: { token: \"FAKE-TOKEN\" } }); await ticks();\n    expect(h.walletCreate).toHaveBeenCalledOnce(); expect(h.walletCapture).toHaveBeenCalledOnce();\n    expect(lock.isLocked()).toBe(true); expect(complete).not.toHaveBeenCalled();\n    useCard(); select(); back(); close();\n    const target = {}; backdrop({ target, currentTarget: target });\n    modal.props = { ...modal.props, open: false }; h.render(modal.component, modal.props); h.flush();\n    modal.props = { ...modal.props, open: true }; refreshModal(h, modal); h.flush(); refreshModal(h, modal);\n    expect(modal.payment).toBeDefined(); expect(modal.props.onClose).not.toHaveBeenCalled();\n    expect(text(modal.tree)).not.toContain(\"Are you sure you want to leave?\");\n    expect(button(modal.tree, \"← Back\").props.disabled).toBe(true); expect(closeButton(modal.tree).props.disabled).toBe(true);\n    expect(nodes(h.render(form.component, form.props)).some(node => node.props.orderId)).toBe(false);\n    session.oncancel(); click(); expect(h.sessions).toHaveLength(1);\n    if (entry.outcome === \"error\") reject(Error(\"RAW-CAPTURE-DETAIL-DO-NOT-SHOW\"));\n    else finish({ success: entry.outcome === \"false\" ? false : entry.outcome === \"pending\" ? \"pending\" : undefined });\n    await ticks();\n    expect(session.completePayment).toHaveBeenCalledWith(h.Session.STATUS_FAILURE);\n    expect(session.completePayment).not.toHaveBeenCalledWith(h.Session.STATUS_SUCCESS);\n    expect(lock.isLocked()).toBe(true); expect(complete).not.toHaveBeenCalled(); expect(h.arm).not.toHaveBeenCalled();\n    expect(h.window.location.assign).not.toHaveBeenCalled();\n    wallet.tree = h.render(wallet.component, wallet.props);\n    expect(text(wallet.tree)).toContain(\"Do not make another payment\"); expect(text(wallet.tree)).not.toContain(\"RAW-CAPTURE\");\n    expect(find(wallet.tree, \"data-masterclass-use-card\").props.disabled).toBe(true);\n    useCard(); click(); session.onpaymentauthorized({ payment: { token: \"STALE-TOKEN\" } }); await ticks();\n    expect(h.sessions).toHaveLength(1); expect(h.walletCreate).toHaveBeenCalledOnce(); expect(h.walletCapture).toHaveBeenCalledOnce();\n    expect(h.cardCreate).toHaveBeenCalledOnce(); expect(h.cardCapture.mutate).not.toHaveBeenCalled();\n    expect(nodes(h.render(form.component, form.props)).some(node => node.props.orderId)).toBe(false);\n    back(); close(); refreshModal(h, modal); expect(modal.payment).toBeDefined();\n  });\n\n  const fallbackCases = newDepositEntries.flatMap(entry => [\n    { label: \"missing matching vault webhook\", options: { configured: false } },\n    { label: \"unsupported merchant\", options: { eligible: false } },\n    { label: \"missing native device SDK\", options: { native: false } },\n    { label: \"device cannot make payments\", options: { canMakePayments: false } },\n    { label: \"unresolved PayPal SDK\", options: { scriptResolved: false } },\n  ].map(fallback => ({ ...entry, ...fallback })));\n  it.each(fallbackCases)(\"$route preserves original card checkout with $label\", async entry => {\n    const h = harness({ redesign: redesignEntry(entry), ...entry.options }), modal = await entryModalReady(h, entry);\n    const form = formReady(h, modal.payment.props);\n    const candidate = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet));\n    if (candidate) { await walletReady(h, candidate.props); for (const timer of [...h.timers.values()]) timer(); await ticks(); }\n    form.tree = h.render(form.component, form.props);\n    const card = cardInner(h, form.tree);\n    expect(h.cardCreate).toHaveBeenCalledOnce();\n    expect(nodes(card).some(node => node.type === \"CARD\")).toBe(true);\n    expect(text(card)).toContain(\"Remaining $149 due the day of your appointment\");\n    expect(text(card)).toContain(\"By providing your card information\");\n    expect(nodes(card).some(node => \"data-homepage-select-apple-pay\" in node.props)).toBe(false);\n    expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.sessions).toHaveLength(0);\n    const wrapper = nodes(form.tree).find(node => node.props.orderId)!;\n    const provider = h.render(wrapper.type, wrapper.props);\n    expect(provider.props.style).toEqual(redesignEntry(entry) ? { input: { color: \"#06263B\" }, \".invalid\": { color: \"#00756B\" }, \".valid\": { color: \"#003B3E\" } } : undefined);\n    if (\"configured\" in entry.options) {\n      expect(form.tree.props.options.components).toBe(\"card-fields\"); expect(candidate).toBeUndefined(); expect(h.sdk.config).not.toHaveBeenCalled();\n    }\n  });\n\n  it.each(newDepositEntries)(\"$route demo payment form never loads or creates an Apple Pay wallet\", entry => {\n    const h = harness({ redesign: redesignEntry(entry) });\n    const form = formReady(h, { landingPage: entry.source, homepageDemo: true });\n    expect(nodes(form.tree).some(node => node.type === h.load(componentFiles.wallet))).toBe(false);\n    if (entry.source === \"/\") expect(form.tree.props.options.components).toBe(\"card-fields\");\n    else expect(text(form.tree)).toContain(\"Live payment is disabled for this test\");\n    expect(h.sdk.config).not.toHaveBeenCalled(); expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.sessions).toHaveLength(0);\n  });\n\n  it.each(newDepositEntries)(\"$route shared modal lock rejects same-tick double card submit and stale wallet selection\", async entry => {\n    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);\n    const form = formReady(h, modal.payment.props), candidate = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet))!;\n    await walletReady(h, candidate.props); form.tree = h.render(form.component, form.props);\n    const card = cardSubmission(h, form.tree), select = find(card.inner, \"data-homepage-select-apple-pay\").props.onClick;\n    let finish!: () => void;\n    h.cardFieldsForm.submit.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));\n    const first = card.submit.props.onClick(), second = card.submit.props.onClick();\n    expect(h.cardFieldsForm.submit).toHaveBeenCalledOnce(); expect(modal.payment.props.checkoutLock.isLocked()).toBe(true);\n    card.provider.props.onApprove({ orderID: \"FAKE-CARD-ORDER\" }); card.provider.props.onApprove({ orderID: \"FAKE-CARD-ORDER\" });\n    expect(h.cardCapture.mutate).toHaveBeenCalledOnce();\n    select(); button(modal.tree, \"← Back\").props.onClick(); closeButton(modal.tree).props.onClick(); refreshModal(h, modal);\n    expect(modal.payment).toBeDefined(); expect(modal.props.onClose).not.toHaveBeenCalled();\n    let pending = h.render(form.component, form.props);\n    expect(nodes(pending).find(node => node.type === h.load(componentFiles.wallet))!.props.eligibilityOnly).toBe(true);\n    expect(nodes(pending).find(node => node.props.orderId)!.props.orderId).toBe(\"FAKE-CARD-ORDER\");\n    finish(); await Promise.all([first, second]); select();\n    pending = h.render(form.component, form.props);\n    expect(nodes(pending).find(node => node.type === h.load(componentFiles.wallet))!.props.eligibilityOnly).toBe(true);\n    expect(modal.payment.props.checkoutLock.isLocked()).toBe(true);\n    expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.sessions).toHaveLength(0);\n  });\n\n  it.each(newDepositEntries)(\"$route preauthorization cancel releases only its owned lock, restores the same card order and rejects stale authorization\", async entry => {\n    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);\n    const { form, wallet } = await selectedEntryWallet(h, modal), lock = modal.payment.props.checkoutLock;\n    consent(h, wallet); find(wallet.tree, \"data-masterclass-apple-pay-button\").props.onClick(); expect(lock.isLocked()).toBe(true);\n    const session = h.sessions[0]; session.oncancel(); expect(lock.isLocked()).toBe(false);\n    session.onpaymentauthorized({ payment: { token: \"STALE-TOKEN\" } }); await ticks();\n    form.tree = h.render(form.component, form.props); h.flush(); form.tree = h.render(form.component, form.props);\n    expect(nodes(form.tree).find(node => node.props.orderId)!.props.orderId).toBe(\"FAKE-CARD-ORDER\");\n    expect(h.cardCreate).toHaveBeenCalledOnce(); expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.walletCapture).not.toHaveBeenCalled();\n    button(modal.tree, \"← Back\").props.onClick(); refreshModal(h, modal); expect(modal.payment).toBeUndefined();\n  });\n});\n"
+        }
+      ]
+    },
+    "server/paypalHomepageApplePay.test.ts": {
+      "beforeSHA256": "8230076b8d06da64430e4102f230f8bd9dfa3849be5cc4611686c81187ca32b4",
+      "afterSHA256": "8ca7d6150d7555d8925f9967c4aa58dab551d6eea2e4983d7a8e347a767e67e0",
+      "patches": [
+        {
+          "afterOffset": 22745,
+          "before": "",
+          "after": "\nconst additionalSources = [\"/free-masterclass\", \"/lp/hrt2\", \"/lp/hrt3\", \"/lp/WL\"] as const;\n\ndescribe.each(additionalSources)(\"new shared consultation Apple Pay source %s\", landingPage => {\n  it.each([\"sandbox\", \"live\"])(\"creates an exact $50 deposit and $149 balance in %s without rewriting the source\", async mode => {\n    mocks.getPaypalSettings.mockResolvedValue({ ...settings, mode });\n    mockCreate();\n    await expect(caller.createApplePayOrder({ ...input, landingPage })).resolves.toEqual({ orderId: \"ORDER-501\", paymentId: 501 });\n    expect(mocks.createPayment).toHaveBeenCalledWith(expect.objectContaining({ landingPage, consultationTotalAmount: 19900, depositAmount: 5000, remainingAmount: 14900, referralCode: null, referralCreditAmount: 0, paypalMode: mode, paypalVaultPaymentSource: \"apple_pay\", paypalApplePayConsentAt: expect.any(Date) }));\n    expect(JSON.parse(fetchMock.mock.calls[1][1].body).purchase_units[0].amount).toEqual(amount);\n    expect(mocks.sendPaymentEmailSafely).not.toHaveBeenCalled();\n  });\n  it.each([\"sandbox\", \"live\"])(\"captures only independently verified native $50 payment in the stored %s mode\", async mode => {\n    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, paypalMode: mode });\n    mocks.getPaypalSettings.mockResolvedValue({ ...settings, mode: mode === \"live\" ? \"sandbox\" : \"live\" });\n    mockCapture();\n    await expect(caller.captureApplePayOrder({ orderId: \"ORDER-501\", paymentId: 501 })).resolves.toMatchObject({ success: true, captureId: \"NATIVE-501\", hasVaultToken: true });\n    expect(mocks.compareAndSetPaymentState).toHaveBeenCalledWith(expect.objectContaining({ landingPage, paypalMode: mode, remainingAmount: 14900 }), expect.objectContaining({ status: \"deposit_paid\", paypalVaultPaymentSource: \"apple_pay\", paypalApplePayConsentAt: consent }));\n    expect(mocks.sendPaymentEmailSafely).toHaveBeenCalledTimes(1);\n    expect(mocks.sendPaymentEmailSafely.mock.calls[0][0]).toMatchObject({ chargedAmount: 5000, transactionId: \"NATIVE-501\" });\n  });\n  it.each([null, undefined])(\"rejects missing wallet consent %s before provider work\", async paypalApplePayConsentAt => {\n    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, paypalApplePayConsentAt });\n    await expect(caller.captureApplePayOrder({ orderId: \"ORDER-501\", paymentId: 501 })).rejects.toMatchObject({ code: \"BAD_REQUEST\" });\n    expect(fetchMock).not.toHaveBeenCalled();\n    expectNoPaymentSuccess();\n  });\n  it(\"does not convert an unmarked existing card record into Apple Pay\", async () => {\n    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, paypalVaultPaymentSource: null });\n    await expect(caller.captureApplePayOrder({ orderId: \"ORDER-501\", paymentId: 501 })).rejects.toMatchObject({ code: \"BAD_REQUEST\" });\n    expect(fetchMock).not.toHaveBeenCalled();\n    expectNoPaymentSuccess();\n  });\n  it.each([\"PENDING\", \"DECLINED\"])(\"native %s never saves success or sends email\", async status => {\n    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage });\n    mockCapture({ native: { ...nativeCapture(), status } });\n    await expect(caller.captureApplePayOrder({ orderId: \"ORDER-501\", paymentId: 501 })).rejects.toMatchObject({ code: \"CONFLICT\" });\n    expectNoPaymentSuccess();\n  });\n  it(\"rejects unsupported referral pricing before provider work\", async () => {\n    await expect(caller.createApplePayOrder({ ...input, landingPage, referralCode: \"LECTURE50\", expectedRemainingAmountCents: 9900 })).rejects.toMatchObject({ code: \"BAD_REQUEST\" });\n    expect(fetchMock).not.toHaveBeenCalled();\n    expect(mocks.createPayment).not.toHaveBeenCalled();\n  });\n  it(\"requires the selected mode's configured webhook even when the opposite is configured\", async () => {\n    mocks.getPaypalSettings.mockResolvedValue({ ...settings, sandboxWebhookId: null });\n    await expect(caller.createApplePayOrder({ ...input, landingPage })).rejects.toMatchObject({ code: \"PRECONDITION_FAILED\" });\n    expect(fetchMock).not.toHaveBeenCalled();\n    expect(mocks.createPayment).not.toHaveBeenCalled();\n  });\n  it(\"preserves cancellation without recapturing\", async () => {\n    mocks.getPaymentById.mockResolvedValue({ ...payment, landingPage, scheduledChargePaymentCronTaskUid: \"cancelled-by-admin-501\" });\n    await expect(caller.captureApplePayOrder({ orderId: \"ORDER-501\", paymentId: 501 })).rejects.toMatchObject({ code: \"CONFLICT\" });\n    expect(fetchMock).not.toHaveBeenCalled();\n    expectNoPaymentSuccess();\n  });\n});\n"
+        }
+      ]
+    },
+    "server/paypalHomepageApplePayWebhook.test.ts": {
+      "beforeSHA256": "63f4040ec4e176c6efd079f6bce9b11a6e8fd42b92bd9419d10eaa031b6fab3a",
+      "afterSHA256": "77b19f90e51d797fb5c2c9340296c31221ae21ca930295223db7478e6f26f014",
+      "patches": [
+        {
+          "afterOffset": 14024,
+          "before": "",
+          "after": "\ndescribe.each([\"/free-masterclass\", \"/lp/hrt2\", \"/lp/hrt3\", \"/lp/WL\"])(\"delayed vault for newly approved source %s\", landingPage => {\n  it.each([\"sandbox\", \"live\"] as const)(\"updates only the signed original %s mode record\", async paypalMode => {\n    rows = [row({ landingPage, paypalMode }), row({ id: 602, landingPage, paypalMode: paypalMode === \"live\" ? \"sandbox\" : \"live\" }), row({ id: 603, landingPage, paypalMode, paypalVaultPaymentSource: \"card\" })];\n    verifyAs(paypalMode);\n    expect((await invoke()).body).toEqual({ received: true, vaulted: true });\n    expect(rows[0]).toMatchObject({ landingPage, paypalMode, paypalVaultToken: \"VAULT-601\", paypalApplePayVaultStatus: \"vaulted\" });\n    expect(rows[1].paypalVaultToken).toBeNull();\n    expect(rows[2].paypalVaultToken).toBeNull();\n    expect(db.update).toHaveBeenCalledTimes(1);\n    expect(db.insert).not.toHaveBeenCalled();\n    expect((await invoke()).body).toEqual({ ignored: true, reason: \"unmatched_or_ambiguous_apple_pay_vault\" });\n    expect(db.update).toHaveBeenCalledTimes(1);\n  });\n  it(\"requires an unambiguous customer across all newly allowed sources\", async () => {\n    rows = [row({ landingPage }), row({ id: 602, landingPage: landingPage === \"/lp/hrt2\" ? \"/lp/hrt3\" : \"/lp/hrt2\" })];\n    expect((await invoke()).body).toEqual({ ignored: true, reason: \"unmatched_or_ambiguous_apple_pay_vault\" });\n    expect(db.update).not.toHaveBeenCalled();\n  });\n  it(\"rejects source changes to another newly allowed source after selection\", async () => {\n    rows = [row({ landingPage })];\n    beforeUpdate = () => { rows[0].landingPage = landingPage === \"/lp/hrt2\" ? \"/lp/hrt3\" : \"/lp/hrt2\"; };\n    expect((await invoke()).body).toEqual({ ignored: true, reason: \"apple_pay_vault_state_changed\" });\n    expect(rows[0].paypalVaultToken).toBeNull();\n  });\n  it(\"preserves cancelled scheduled payments\", async () => {\n    rows = [row({ landingPage, scheduledChargePaymentCronTaskUid: \"cancelled-by-admin-601\" })];\n    expect((await invoke()).body).toEqual({ ignored: true, reason: \"unmatched_or_ambiguous_apple_pay_vault\" });\n    expect(db.update).not.toHaveBeenCalled();\n  });\n  it(\"rejects an unsigned event before any lookup or update\", async () => {\n    rows = [row({ landingPage })];\n    expect((await invoke(event(), {})).statusCode).toBe(401);\n    expect(db.select).not.toHaveBeenCalled();\n    expect(db.update).not.toHaveBeenCalled();\n    expect(fetchMock).not.toHaveBeenCalled();\n  });\n});\n"
+        }
+      ]
+    },
+    "server/paypalPaymentWebhook.ts": {
+      "beforeSHA256": "4f9c569fef1fef962f6d0fc86935e735549555b19055ff4d074f9e72272d9495",
+      "afterSHA256": "46f25c00317c813e8dfcaf9ca95e85b62070d833040474c91e2932ff88cd47f6",
+      "patches": [
+        {
+          "afterOffset": 817,
+          "before": "",
+          "after": "import { CONSULTATION_APPLE_PAY_SOURCES } from \"../shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 5668,
+          "before": "    // token tied only to the matching homepage/masterclass Apple Pay deposit so the\n",
+          "after": "    // token tied only to the matching approved shared Apple Pay deposit so the\n"
+        },
+        {
+          "afterOffset": 6807,
+          "before": "          or(eq(payments.landingPage, \"/\"), eq(payments.landingPage, \"/masterclass\")),\n",
+          "after": "          or(...CONSULTATION_APPLE_PAY_SOURCES.map(source => eq(payments.landingPage, source))),\n"
+        }
+      ]
+    },
+    "server/routers/paypal.ts": {
+      "beforeSHA256": "e819e2eb4d65ba3a2718ebb34db2f708677ec93f353a459526a65275f8c43e6c",
+      "afterSHA256": "f3b8ffc2d608d12a3afb53377fb6c2f8b0ec99e950c399f2ab5beed7055d85db",
+      "patches": [
+        {
+          "afterOffset": 1483,
+          "before": "",
+          "after": "import { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource } from \"../../shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 24347,
+          "before": "   * Homepage/masterclass: create the $50 Apple Pay deposit with explicit saved-method\n",
+          "after": "   * Shared consultation: create the $50 Apple Pay deposit with explicit saved-method\n"
+        },
+        {
+          "afterOffset": 24688,
+          "before": "      landingPage: z.enum([\"/\", \"/masterclass\"]),\n",
+          "after": "      landingPage: z.enum(CONSULTATION_APPLE_PAY_SOURCES),\n"
+        },
+        {
+          "afterOffset": 29304,
+          "before": "      if (!payment || payment.paymentProvider !== \"paypal\" || (payment.landingPage !== \"/\" && payment.landingPage !== \"/masterclass\") || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== \"apple_pay\")) {\n",
+          "after": "      if (!payment || payment.paymentProvider !== \"paypal\" || !isConsultationApplePaySource(payment.landingPage) || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== \"apple_pay\")) {\n"
+        },
+        {
+          "afterOffset": 29678,
+          "before": "      if (payment.landingPage === \"/\" && (payment.paypalVaultPaymentSource !== \"apple_pay\" || !payment.paypalApplePayConsentAt)) {\n",
+          "after": "      if (payment.landingPage !== \"/masterclass\" && (payment.paypalVaultPaymentSource !== \"apple_pay\" || !payment.paypalApplePayConsentAt)) {\n"
+        }
+      ]
+    }
+  }
+}

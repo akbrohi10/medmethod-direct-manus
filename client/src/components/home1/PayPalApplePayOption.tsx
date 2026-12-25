@@ -1,5 +1,6 @@
 import { armVerifiedPaymentLead, rememberPaymentLeadProvenance } from "@/lib/metaLeadPaymentHooks";
 import { trpc } from "@/lib/trpc";
+import { isConsultationApplePaySource, type ConsultationApplePaySource } from "@shared/consultationApplePay";
 import { usePayPalScriptReducer } from "@paypal/react-paypal-js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { CheckoutAttemptLock } from "./PayPalPaymentForm";
@@ -80,7 +81,7 @@ interface PayPalApplePayOptionProps {
   patientName: string;
   patientEmail: string;
   patientPhone: string;
-  landingPage: "/" | "/masterclass";
+  landingPage: ConsultationApplePaySource;
   remainingAmountCents?: number;
   referralCode?: string;
   referralControl?: ReactNode;
@@ -149,7 +150,7 @@ export default function PayPalApplePayOption({
   useEffect(() => {
     let mounted = true;
     if (isPending) return;
-    if (!isResolved || (landingPage !== "/" && landingPage !== "/masterclass")) {
+    if (!isResolved || !isConsultationApplePaySource(landingPage)) {
       setChecking(false);
       reportAvailability(false);
       return;

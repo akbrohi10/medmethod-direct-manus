@@ -25,6 +25,7 @@
     layer.style.cssText = "position:fixed;inset:0;z-index:2147483000;width:100%;height:100%;";
     frame = document.createElement("iframe");
     frame.title = "Existing MedMethod Direct $50 deposit form";
+    frame.setAttribute("allow", "payment");
     frame.referrerPolicy = "no-referrer";
     frame.setAttribute("data-hj-suppress", ""); frame.setAttribute("data-cs-mask", "");
     frame.style.cssText = "display:block;border:0;width:100%;height:100%;background:transparent;";

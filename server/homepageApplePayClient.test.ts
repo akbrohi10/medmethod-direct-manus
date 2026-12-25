@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
+import { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource } from "@shared/consultationApplePay";
 
 const root = resolve(import.meta.dirname, "..");
 const componentFiles = {
@@ -10,6 +11,56 @@ const componentFiles = {
   form: "client/src/components/home1/PayPalPaymentForm.tsx",
   wallet: "client/src/components/home1/PayPalApplePayOption.tsx",
 };
+const newDepositEntries = [
+  { route: "/free-masterclass", source: "/free-masterclass", page: "FreeMasterclass" },
+  { route: "/lp/hrt2", source: "/lp/hrt2", page: "LpHrt2" },
+  { route: "/lp/hrt3", source: "/lp/hrt3", page: "LpHrt3" },
+  { route: "/lp/WL", source: "/lp/WL", page: "LpGlp1" },
+  { route: "/redesign/hormone-therapy", source: "/", page: "HormoneDepositForm", redesign: true },
+  { route: "/redesign/menopause", source: "/", page: "HormoneDepositForm", redesign: true },
+] as const;
+type DepositEntry = typeof newDepositEntries[number];
+const redesignEntry = (entry: DepositEntry) => "redesign" in entry && entry.redesign;
+
+/** Read existing JSX entry props rather than inventing a replacement route/source map.
+ * LpHrt2 intentionally omits landingPage and uses the actual modal's default. */
+function existingEntryProps(entry: DepositEntry) {
+  const file = redesignEntry(entry)
+    ? "client/src/redesign/components/HormoneDepositForm.tsx"
+    : `client/src/pages/${entry.page}.tsx`;
+  if (redesignEntry(entry)) {
+    const bridge = readFileSync(resolve(root, "client/src/redesign/components/hormone-deposit-bridge.js"), "utf8");
+    expect(bridge).toContain(`location.pathname !== "${entry.route}"`);
+    expect(bridge).toContain('frame.src = "/redesign/_deposit"');
+  } else {
+    const app = readFileSync(resolve(root, "client/src/App.tsx"), "utf8");
+    expect(app).toContain(`<Route path="${entry.route}" component={${entry.page}} />`);
+  }
+  const ast = ts.createSourceFile(file, readFileSync(resolve(root, file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let attributes: ts.JsxAttributes | undefined;
+  const visit = (node: ts.Node) => {
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText(ast) === "LpConsultationModal2") attributes = node.attributes;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  expect(attributes, `actual modal entry JSX on ${entry.route}`).toBeDefined();
+  const props: Record<string, any> = {};
+  for (const attribute of attributes!.properties) {
+    if (!ts.isJsxAttribute(attribute)) continue;
+    const name = attribute.name.getText(ast);
+    if (!["landingPage", "startAtPayment", "homepageDemo"].includes(name)) continue;
+    const value = attribute.initializer;
+    if (!value) props[name] = true;
+    else if (ts.isStringLiteral(value)) props[name] = value.text;
+    else if (ts.isJsxExpression(value) && value.expression) {
+      expect(["true", "false"]).toContain(value.expression.getText(ast));
+      props[name] = value.expression.kind === ts.SyntaxKind.TrueKeyword;
+    }
+  }
+  if (redesignEntry(entry)) expect(props).toEqual({ landingPage: "/", startAtPayment: true, homepageDemo: false });
+  else expect(props.startAtPayment).toBeUndefined();
+  return props;
+}
 type Node = { type: any; props: any };
 function nodes(tree: any): Node[] {
   if (Array.isArray(tree)) return tree.flatMap(nodes);
@@ -30,7 +81,7 @@ const ticks = async () => { for (let i = 0; i < 24; i++) await Promise.resolve()
 
 /** Same in-memory createElement/hook pattern as existing project component tests.
  * Only React's dispatcher and external boundaries are mocked, never payment logic. */
-function harness(options: { configured?: boolean; redesign?: boolean; native?: boolean; eligible?: boolean; scriptResolved?: boolean; pending?: boolean; existingScript?: boolean } = {}) {
+function harness(options: { configured?: boolean; redesign?: boolean; native?: boolean; canMakePayments?: boolean; eligible?: boolean; scriptResolved?: boolean; pending?: boolean; existingScript?: boolean } = {}) {
   const instances = new Map<any, { slots: any[]; deps: any[][]; cleanup: any[] }>();
   let current: any, index = 0;
   let effects: Array<() => void> = [];
@@ -66,7 +117,7 @@ function harness(options: { configured?: boolean; redesign?: boolean; native?: b
   class Session {
     static STATUS_SUCCESS = 1;
     static STATUS_FAILURE = 0;
-    static canMakePayments = vi.fn(() => options.native !== false);
+    static canMakePayments = vi.fn(() => options.native !== false && options.canMakePayments !== false);
     onvalidatemerchant: any;
     onpaymentauthorized: any;
     oncancel: any;
@@ -100,6 +151,7 @@ function harness(options: { configured?: boolean; redesign?: boolean; native?: b
   const cardFieldsForm = { isEligible: vi.fn(() => true), submit: vi.fn(async (): Promise<void> => undefined) };
   const modules: Record<string, any> = {
     react: { __esModule: true, default: react, ...react },
+    "@shared/consultationApplePay": { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource },
     "@/lib/trpc": { trpc: { paypal, stripe: { scheduleRemainingCharge: genericMutation }, referralCredits: { redeem: { useMutation: redeemReferral } } } },
     "@/lib/metaLeadPaymentHooks": { rememberPaymentLeadProvenance: remember, armVerifiedPaymentLead: arm },
     "@/lib/redesignFlowTheme": { isRedesignFlowTheme: () => options.redesign === true, useRedesignFlowColors: vi.fn() },
@@ -163,9 +215,9 @@ function consent(h: ReturnType<typeof harness>, wallet: any) {
   wallet.tree = h.render(wallet.component, wallet.props);
 }
 
-function modalPaymentReady(h: ReturnType<typeof harness>) {
+function modalPaymentReady(h: ReturnType<typeof harness>, overrides: any = {}) {
   const component = h.load(componentFiles.modal);
-  const props = { open: true, onClose: vi.fn(), landingPage: "/", startAtPayment: true };
+  const props = { open: true, onClose: vi.fn(), landingPage: "/", startAtPayment: true, ...overrides };
   let tree = h.render(component, props); h.flush();
   const inputs = nodes(find(tree, "data-direct-booking-contact-fields")).filter(node => node.type === "input");
   for (const [i, value] of ["Synthetic QA", "fake@example.test", "5555550100"].entries()) inputs[i].props.onChange({ target: { value } });
@@ -175,6 +227,51 @@ function modalPaymentReady(h: ReturnType<typeof harness>) {
   refreshModal(h, modal); h.flush(); refreshModal(h, modal);
   expect(modal.payment.props.checkoutLock).toBeDefined();
   return modal;
+}
+async function fullIntakePaymentReady(h: ReturnType<typeof harness>, overrides: any = {}) {
+  const component = h.load(componentFiles.modal);
+  const props = { open: true, onClose: vi.fn(), ...overrides, startAtPayment: false };
+  let tree = h.render(component, props);
+  // Invoke the original intake's service/question/age/contact handlers, never its internals.
+  nodes(tree).find(node => node.type === "button" && text(node).includes("Weight Loss"))!.props.onClick();
+  tree = h.render(component, props); button(tree, "Next →").props.onClick();
+  for (let step = 1; step <= 3; step++) {
+    tree = h.render(component, props);
+    nodes(tree).find(node => node.type === "button" && typeof node.props.onClick === "function" && !["Next →", "← Back"].includes(text(node)) && text(node).length > 15)!.props.onClick();
+    tree = h.render(component, props); button(tree, "Next →").props.onClick();
+  }
+  tree = h.render(component, props);
+  nodes(tree).filter(node => Array.isArray(node.props.items))[2].props.onSelect(40);
+  tree = h.render(component, props); button(tree, "Next →").props.onClick();
+  tree = h.render(component, props); button(tree, "Next →").props.onClick();
+  tree = h.render(component, props); button(tree, "Skip →").props.onClick();
+  tree = h.render(component, props);
+  const lead = nodes(tree).find(node => node.props.data?.firstName === "" && typeof node.props.onChange === "function")!;
+  lead.props.onChange({ ...lead.props.data, firstName: "Synthetic QA", email: "fake@example.test", phone: "5555550100", transactionalConsent: true });
+  tree = h.render(component, props); button(tree, "Next →").props.onClick();
+  // The harness rejects fetch locally; no real lead/webhook/message can be sent.
+  await ticks();
+  const modal = { component, props, tree, payment: undefined as unknown as Node };
+  refreshModal(h, modal); h.flush(); refreshModal(h, modal);
+  expect(modal.payment.props.checkoutLock).toBeDefined();
+  return modal;
+}
+async function entryModalReady(h: ReturnType<typeof harness>, entry: DepositEntry) {
+  const props = existingEntryProps(entry);
+  return props.startAtPayment ? modalPaymentReady(h, props) : fullIntakePaymentReady(h, props);
+}
+async function selectedEntryWallet(h: ReturnType<typeof harness>, modal: ReturnType<typeof modalPaymentReady>) {
+  const form = formReady(h, modal.payment.props);
+  expect(nodes(form.tree).find(node => node.props.orderId)!.props.orderId).toBe("FAKE-CARD-ORDER");
+  const eligible = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet))!;
+  expect(eligible.props.eligibilityOnly).toBe(true);
+  await walletReady(h, eligible.props); form.tree = h.render(form.component, form.props);
+  const select = find(cardInner(h, form.tree), "data-homepage-select-apple-pay").props.onClick;
+  select(); form.tree = h.render(form.component, form.props);
+  const selected = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet))!;
+  expect(selected.props.eligibilityOnly).toBe(false);
+  const wallet = await walletReady(h, selected.props);
+  return { form, wallet, select };
 }
 function refreshModal(h: ReturnType<typeof harness>, modal: ReturnType<typeof modalPaymentReady>) {
   modal.tree = h.render(modal.component, modal.props);
@@ -215,56 +312,28 @@ function cardSubmission(h: ReturnType<typeof harness>, tree: Node) {
   return { provider, inner, submit };
 }
 
-describe("actual homepage/masterclass modal payment props", () => {
+describe("actual shared-deposit modal payment props", () => {
   it.each([
     ["/", true, false, false, true], ["/", true, true, false, false],
-    ["/", true, false, true, false], ["/", false, false, false, false],
-    ["/masterclass", false, false, false, true], ["/lp/hrt2", true, false, false, false],
-  ])("source=%s direct=%s demo=%s redesign=%s enables=%s", (landingPage, startAtPayment, homepageDemo, redesign, expected) => {
+    ["/", true, false, true, true], ["/", false, false, false, false],
+    ["/masterclass", false, false, false, true], ["/lp/hrt2", true, false, false, true],
+    ["/unapproved", true, false, false, false], ["/redesign/weight-loss", true, false, true, false],
+  ])("source=%s direct=%s demo=%s redesign=%s enables=%s", async (landingPage, startAtPayment, homepageDemo, redesign, expected) => {
     const h = harness({ redesign: redesign as boolean });
-    const modal = h.load(componentFiles.modal), props = { open: true, onClose: vi.fn(), landingPage, startAtPayment, homepageDemo };
-    let tree = h.render(modal, props);
-    if (startAtPayment) {
-      const inputs = nodes(find(tree, "data-direct-booking-contact-fields")).filter(node => node.type === "input");
-      for (const [i, value] of ["Synthetic", "fake@example.test", "5555550100"].entries()) inputs[i].props.onChange({ target: { value } });
-      tree = h.render(modal, props);
-      nodes(tree).find(node => node.type === "button" && text(node).includes("Continue to Secure Payment"))!.props.onClick();
-    } else {
-      // Exercise the actual full flow, without invoking its lead webhook.
-      const service = nodes(tree).find(node => node.type === "button" && text(node).includes("Weight Loss"))!;
-      service.props.onClick(); tree = h.render(modal, props);
-      nodes(tree).find(node => node.type === "button" && text(node) === "Next →")!.props.onClick();
-      for (let step = 1; step <= 3; step++) {
-        tree = h.render(modal, props);
-        nodes(tree).find(node => node.type === "button" && typeof node.props.onClick === "function" && !["Next →", "← Back"].includes(text(node)) && text(node).length > 15)!.props.onClick();
-        tree = h.render(modal, props);
-        nodes(tree).find(node => node.type === "button" && text(node) === "Next →")!.props.onClick();
-      }
-      // Age wheel handlers are real component props; choose an adult year.
-      tree = h.render(modal, props);
-      const wheels = nodes(tree).filter(node => Array.isArray(node.props.items));
-      wheels[2].props.onSelect(40); tree = h.render(modal, props);
-      nodes(tree).find(node => node.type === "button" && text(node) === "Next →")!.props.onClick();
-      tree = h.render(modal, props); nodes(tree).find(node => node.type === "button" && text(node) === "Next →")!.props.onClick();
-      tree = h.render(modal, props); nodes(tree).find(node => node.type === "button" && text(node) === "Skip →")!.props.onClick();
-      tree = h.render(modal, props);
-      const lead = nodes(tree).find(node => node.props.data?.firstName === "" && typeof node.props.onChange === "function")!;
-      lead.props.onChange({ ...lead.props.data, firstName: "Synthetic", email: "fake@example.test", phone: "5555550100", transactionalConsent: true });
-      // Stubbed fetch rejects safely; full-flow async lead advancement is covered separately below.
-      tree = h.render(modal, props);
-      nodes(tree).find(node => node.type === "button" && text(node) === "Next →")!.props.onClick();
+    const props = { landingPage, startAtPayment, homepageDemo };
+    const modal = startAtPayment ? modalPaymentReady(h, props) : await fullIntakePaymentReady(h, props);
+    expect(modal.payment.props).toMatchObject({ landingPage, enableApplePay: expected, referralCode: undefined });
+    if (landingPage === "/" && !homepageDemo) {
+      modal.payment.props.referralControl.props.onApplied({ consultationTotalAmount: 14900, depositAmount: 5000, remainingAmount: 9900, referralCreditAmount: 5000, referralCode: "LECTURE50" });
+      refreshModal(h, modal);
+      expect(modal.payment.props).toMatchObject({ referralCode: "LECTURE50", consultationTotalAmountCents: 14900, remainingAmountCents: 9900 });
     }
-    // Direct flow is synchronous; full flow completes after the mocked lead boundary.
-    return ticks().then(() => {
-      tree = h.render(modal, props);
-      const payment = nodes(tree).find(node => node.type === h.load(componentFiles.form))!;
-      expect(payment?.props).toMatchObject({ landingPage, enableApplePay: expected, referralCode: undefined });
-      if (landingPage === "/" && !homepageDemo) {
-        payment.props.referralControl.props.onApplied({ consultationTotalAmount: 14900, depositAmount: 5000, remainingAmount: 9900, referralCreditAmount: 5000, referralCode: "LECTURE50" });
-        const updated = nodes(h.render(modal, props)).find(node => node.type === h.load(componentFiles.form))!;
-        expect(updated.props).toMatchObject({ referralCode: "LECTURE50", consultationTotalAmountCents: 14900, remainingAmountCents: 9900 });
-      }
-    });
+  });
+  it.each(newDepositEntries)("$route uses its existing entry JSX and actual modal to enable source $source", async entry => {
+    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);
+    expect(modal.payment.props).toMatchObject({ landingPage: entry.source, enableApplePay: true, homepageDemo: false, consultationTotalAmountCents: 19900, remainingAmountCents: 14900, referralCreditAmountCents: 0, referralCode: undefined });
+    expect(nodes(modal.tree).some(node => "data-direct-booking-contact-fields" in node.props)).toBe(false);
+    expect(modal.props.startAtPayment).toBe(redesignEntry(entry));
   });
 });
 
@@ -307,8 +376,9 @@ describe("actual payment form selection, gating, and unchanged card fields", () 
     expect(text(cardInner(h, h.render(form.component, form.props)))).toContain("Card information");
   });
   it.each([
-    [{ configured: false }, {}], [{ redesign: true }, {}], [{}, { homepageDemo: true }],
-    [{}, { enableApplePay: false }], [{}, { landingPage: "/lp/hrt2" }], [{}, { landingPage: "/?prefill=demo" }],
+    [{ configured: false }, {}], [{}, { homepageDemo: true }],
+    [{}, { enableApplePay: false }], [{}, { landingPage: "/lp/WL2" }], [{}, { landingPage: "/?prefill=demo" }],
+    [{ redesign: true }, { landingPage: "/redesign/weight-loss" }],
   ])("does not load the applepay PayPal SDK or render wallet outside configured allowed non-demo sources: %j %j", (options, props) => {
     const h = harness(options), form = formReady(h, props);
     expect(form.tree.props.options.components).toBe("card-fields");
@@ -663,5 +733,170 @@ describe("actual combined checkout race boundaries", () => {
     click(); expect(h.sessions).toHaveLength(1); expect(lock.isLocked()).toBe(true);
     h.sessions[0].oncancel(); expect(lock.isLocked()).toBe(false);
     expect(h.walletCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("new approved shared-form entries: actual wallet and card fallback", () => {
+  it("loads the real shared helper with exactly the approved source identifiers", () => {
+    expect(CONSULTATION_APPLE_PAY_SOURCES).toEqual(["/", "/masterclass", "/free-masterclass", "/lp/hrt2", "/lp/hrt3", "/lp/WL"]);
+    for (const source of CONSULTATION_APPLE_PAY_SOURCES) expect(isConsultationApplePaySource(source)).toBe(true);
+    for (const source of [undefined, null, "/lp/WL2", "/LP/WL", "/lp/wl", "/lp/hrt2/", "/redesign/hormone-therapy", "/redesign/menopause", "/redesign/weight-loss", "/?prefill=demo", "/other"]) expect(isConsultationApplePaySource(source)).toBe(false);
+  });
+
+  it.each(newDepositEntries)("$route remains card-first, selects only an eligible wallet, saves explicit 149-dollar consent and completes once with source $source", async entry => {
+    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);
+    const originalComplete = modal.payment.props.onComplete, complete = vi.fn(originalComplete);
+    modal.payment.props.onComplete = complete;
+    const { form, wallet } = await selectedEntryWallet(h, modal);
+    expect(h.cardCreate).toHaveBeenCalledOnce();
+    expect(h.cardCreate).toHaveBeenCalledWith(expect.objectContaining({ landingPage: entry.source }), expect.any(Object));
+    expect(form.tree.props.options.components).toBe("card-fields,applepay");
+    expect(wallet.props).toMatchObject({ landingPage: entry.source, remainingAmountCents: 14900, referralCode: undefined });
+    expect(nodes(form.tree).some(node => node.props.orderId)).toBe(false);
+    expect(text(wallet.tree)).toContain("securely save this Apple Pay payment method through PayPal");
+    expect(text(wallet.tree)).toContain("automatically charge the remaining $149 balance on the day of my appointment");
+    const checkbox = nodes(wallet.tree).find(node => node.type === "input" && node.props.type === "checkbox")!;
+    expect(checkbox.props.checked).toBe(false);
+    find(wallet.tree, "data-masterclass-apple-pay-button").props.onClick();
+    expect(h.sessions).toHaveLength(0); expect(h.walletCreate).not.toHaveBeenCalled();
+    consent(h, wallet);
+    const click = find(wallet.tree, "data-masterclass-apple-pay-button").props.onClick;
+    click(); click(); expect(h.sessions).toHaveLength(1);
+    expect(modal.payment.props.checkoutLock.isLocked()).toBe(true);
+    const session = h.sessions[0];
+    expect(session.request.total).toEqual({ label: "MedMethod Direct", type: "final", amount: "50.00" });
+    expect(session.request.currencyCode).toBe("USD");
+    session.onvalidatemerchant({ validationURL: "https://fake.example.test/validate" });
+    session.onvalidatemerchant({ validationURL: "https://fake.example.test/validate" });
+    session.onpaymentauthorized({ payment: { token: "FAKE-TOKEN" } });
+    session.onpaymentauthorized({ payment: { token: "FAKE-TOKEN" } });
+    await ticks();
+    expect(h.sdk.validateMerchant).toHaveBeenCalledOnce(); expect(h.sdk.confirmOrder).toHaveBeenCalledOnce();
+    expect(h.walletCreate).toHaveBeenCalledOnce();
+    expect(h.walletCreate).toHaveBeenCalledWith({ patientName: "Synthetic QA", patientEmail: "fake@example.test", patientPhone: redesignEntry(entry) ? "(555) 555-0100" : "5555550100", landingPage: entry.source, saveForFuture: true, expectedRemainingAmountCents: 14900 });
+    expect(h.walletCreate.mock.calls[0][0]).not.toHaveProperty("referralCode");
+    expect(h.walletCapture).toHaveBeenCalledOnce();
+    expect(h.walletCapture).toHaveBeenCalledWith({ orderId: "FAKE-WALLET-ORDER", paymentId: 8002 });
+    expect(session.completePayment).toHaveBeenCalledWith(h.Session.STATUS_SUCCESS);
+    expect(complete).toHaveBeenCalledOnce(); expect(h.arm).toHaveBeenCalledOnce();
+    expect(h.referralMutation.mutate).not.toHaveBeenCalled();
+    click(); session.onpaymentauthorized({ payment: { token: "STALE-TOKEN" } }); await ticks();
+    expect(h.walletCreate).toHaveBeenCalledOnce(); expect(h.walletCapture).toHaveBeenCalledOnce(); expect(complete).toHaveBeenCalledOnce();
+  });
+
+  const unconfirmedCases = newDepositEntries.flatMap(entry => ["false", "missing", "pending", "error"].map(outcome => ({ ...entry, outcome })));
+  it.each(unconfirmedCases)("$route $outcome capture keeps the shared lock against card switching, close/reopen and duplicate callbacks", async entry => {
+    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);
+    const complete = vi.fn(modal.payment.props.onComplete); modal.payment.props.onComplete = complete;
+    const lock = modal.payment.props.checkoutLock;
+    const back = button(modal.tree, "← Back").props.onClick, close = closeButton(modal.tree).props.onClick, backdrop = modal.tree.props.onClick;
+    const { form, wallet, select } = await selectedEntryWallet(h, modal);
+    const useCard = find(wallet.tree, "data-masterclass-use-card").props.onClick;
+    let finish!: (value: any) => void, reject!: (error: Error) => void;
+    h.walletCapture.mockImplementation(() => new Promise((resolve, fail) => { finish = resolve; reject = fail; }));
+    consent(h, wallet);
+    const click = find(wallet.tree, "data-masterclass-apple-pay-button").props.onClick;
+    click(); click();
+    const session = h.sessions[0];
+    session.onpaymentauthorized({ payment: { token: "FAKE-TOKEN" } });
+    session.onpaymentauthorized({ payment: { token: "FAKE-TOKEN" } }); await ticks();
+    expect(h.walletCreate).toHaveBeenCalledOnce(); expect(h.walletCapture).toHaveBeenCalledOnce();
+    expect(lock.isLocked()).toBe(true); expect(complete).not.toHaveBeenCalled();
+    useCard(); select(); back(); close();
+    const target = {}; backdrop({ target, currentTarget: target });
+    modal.props = { ...modal.props, open: false }; h.render(modal.component, modal.props); h.flush();
+    modal.props = { ...modal.props, open: true }; refreshModal(h, modal); h.flush(); refreshModal(h, modal);
+    expect(modal.payment).toBeDefined(); expect(modal.props.onClose).not.toHaveBeenCalled();
+    expect(text(modal.tree)).not.toContain("Are you sure you want to leave?");
+    expect(button(modal.tree, "← Back").props.disabled).toBe(true); expect(closeButton(modal.tree).props.disabled).toBe(true);
+    expect(nodes(h.render(form.component, form.props)).some(node => node.props.orderId)).toBe(false);
+    session.oncancel(); click(); expect(h.sessions).toHaveLength(1);
+    if (entry.outcome === "error") reject(Error("RAW-CAPTURE-DETAIL-DO-NOT-SHOW"));
+    else finish({ success: entry.outcome === "false" ? false : entry.outcome === "pending" ? "pending" : undefined });
+    await ticks();
+    expect(session.completePayment).toHaveBeenCalledWith(h.Session.STATUS_FAILURE);
+    expect(session.completePayment).not.toHaveBeenCalledWith(h.Session.STATUS_SUCCESS);
+    expect(lock.isLocked()).toBe(true); expect(complete).not.toHaveBeenCalled(); expect(h.arm).not.toHaveBeenCalled();
+    expect(h.window.location.assign).not.toHaveBeenCalled();
+    wallet.tree = h.render(wallet.component, wallet.props);
+    expect(text(wallet.tree)).toContain("Do not make another payment"); expect(text(wallet.tree)).not.toContain("RAW-CAPTURE");
+    expect(find(wallet.tree, "data-masterclass-use-card").props.disabled).toBe(true);
+    useCard(); click(); session.onpaymentauthorized({ payment: { token: "STALE-TOKEN" } }); await ticks();
+    expect(h.sessions).toHaveLength(1); expect(h.walletCreate).toHaveBeenCalledOnce(); expect(h.walletCapture).toHaveBeenCalledOnce();
+    expect(h.cardCreate).toHaveBeenCalledOnce(); expect(h.cardCapture.mutate).not.toHaveBeenCalled();
+    expect(nodes(h.render(form.component, form.props)).some(node => node.props.orderId)).toBe(false);
+    back(); close(); refreshModal(h, modal); expect(modal.payment).toBeDefined();
+  });
+
+  const fallbackCases = newDepositEntries.flatMap(entry => [
+    { label: "missing matching vault webhook", options: { configured: false } },
+    { label: "unsupported merchant", options: { eligible: false } },
+    { label: "missing native device SDK", options: { native: false } },
+    { label: "device cannot make payments", options: { canMakePayments: false } },
+    { label: "unresolved PayPal SDK", options: { scriptResolved: false } },
+  ].map(fallback => ({ ...entry, ...fallback })));
+  it.each(fallbackCases)("$route preserves original card checkout with $label", async entry => {
+    const h = harness({ redesign: redesignEntry(entry), ...entry.options }), modal = await entryModalReady(h, entry);
+    const form = formReady(h, modal.payment.props);
+    const candidate = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet));
+    if (candidate) { await walletReady(h, candidate.props); for (const timer of [...h.timers.values()]) timer(); await ticks(); }
+    form.tree = h.render(form.component, form.props);
+    const card = cardInner(h, form.tree);
+    expect(h.cardCreate).toHaveBeenCalledOnce();
+    expect(nodes(card).some(node => node.type === "CARD")).toBe(true);
+    expect(text(card)).toContain("Remaining $149 due the day of your appointment");
+    expect(text(card)).toContain("By providing your card information");
+    expect(nodes(card).some(node => "data-homepage-select-apple-pay" in node.props)).toBe(false);
+    expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.sessions).toHaveLength(0);
+    const wrapper = nodes(form.tree).find(node => node.props.orderId)!;
+    const provider = h.render(wrapper.type, wrapper.props);
+    expect(provider.props.style).toEqual(redesignEntry(entry) ? { input: { color: "#06263B" }, ".invalid": { color: "#00756B" }, ".valid": { color: "#003B3E" } } : undefined);
+    if ("configured" in entry.options) {
+      expect(form.tree.props.options.components).toBe("card-fields"); expect(candidate).toBeUndefined(); expect(h.sdk.config).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(newDepositEntries)("$route demo payment form never loads or creates an Apple Pay wallet", entry => {
+    const h = harness({ redesign: redesignEntry(entry) });
+    const form = formReady(h, { landingPage: entry.source, homepageDemo: true });
+    expect(nodes(form.tree).some(node => node.type === h.load(componentFiles.wallet))).toBe(false);
+    if (entry.source === "/") expect(form.tree.props.options.components).toBe("card-fields");
+    else expect(text(form.tree)).toContain("Live payment is disabled for this test");
+    expect(h.sdk.config).not.toHaveBeenCalled(); expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.sessions).toHaveLength(0);
+  });
+
+  it.each(newDepositEntries)("$route shared modal lock rejects same-tick double card submit and stale wallet selection", async entry => {
+    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);
+    const form = formReady(h, modal.payment.props), candidate = nodes(form.tree).find(node => node.type === h.load(componentFiles.wallet))!;
+    await walletReady(h, candidate.props); form.tree = h.render(form.component, form.props);
+    const card = cardSubmission(h, form.tree), select = find(card.inner, "data-homepage-select-apple-pay").props.onClick;
+    let finish!: () => void;
+    h.cardFieldsForm.submit.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+    const first = card.submit.props.onClick(), second = card.submit.props.onClick();
+    expect(h.cardFieldsForm.submit).toHaveBeenCalledOnce(); expect(modal.payment.props.checkoutLock.isLocked()).toBe(true);
+    card.provider.props.onApprove({ orderID: "FAKE-CARD-ORDER" }); card.provider.props.onApprove({ orderID: "FAKE-CARD-ORDER" });
+    expect(h.cardCapture.mutate).toHaveBeenCalledOnce();
+    select(); button(modal.tree, "← Back").props.onClick(); closeButton(modal.tree).props.onClick(); refreshModal(h, modal);
+    expect(modal.payment).toBeDefined(); expect(modal.props.onClose).not.toHaveBeenCalled();
+    let pending = h.render(form.component, form.props);
+    expect(nodes(pending).find(node => node.type === h.load(componentFiles.wallet))!.props.eligibilityOnly).toBe(true);
+    expect(nodes(pending).find(node => node.props.orderId)!.props.orderId).toBe("FAKE-CARD-ORDER");
+    finish(); await Promise.all([first, second]); select();
+    pending = h.render(form.component, form.props);
+    expect(nodes(pending).find(node => node.type === h.load(componentFiles.wallet))!.props.eligibilityOnly).toBe(true);
+    expect(modal.payment.props.checkoutLock.isLocked()).toBe(true);
+    expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.sessions).toHaveLength(0);
+  });
+
+  it.each(newDepositEntries)("$route preauthorization cancel releases only its owned lock, restores the same card order and rejects stale authorization", async entry => {
+    const h = harness({ redesign: redesignEntry(entry) }), modal = await entryModalReady(h, entry);
+    const { form, wallet } = await selectedEntryWallet(h, modal), lock = modal.payment.props.checkoutLock;
+    consent(h, wallet); find(wallet.tree, "data-masterclass-apple-pay-button").props.onClick(); expect(lock.isLocked()).toBe(true);
+    const session = h.sessions[0]; session.oncancel(); expect(lock.isLocked()).toBe(false);
+    session.onpaymentauthorized({ payment: { token: "STALE-TOKEN" } }); await ticks();
+    form.tree = h.render(form.component, form.props); h.flush(); form.tree = h.render(form.component, form.props);
+    expect(nodes(form.tree).find(node => node.props.orderId)!.props.orderId).toBe("FAKE-CARD-ORDER");
+    expect(h.cardCreate).toHaveBeenCalledOnce(); expect(h.walletCreate).not.toHaveBeenCalled(); expect(h.walletCapture).not.toHaveBeenCalled();
+    button(modal.tree, "← Back").props.onClick(); refreshModal(h, modal); expect(modal.payment).toBeUndefined();
   });
 });

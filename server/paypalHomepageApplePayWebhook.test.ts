@@ -197,3 +197,41 @@ describe("vault webhook signature and safe failure boundary", () => {
     expect(db.insert).not.toHaveBeenCalled();
   });
 });
+
+describe.each(["/free-masterclass", "/lp/hrt2", "/lp/hrt3", "/lp/WL"])("delayed vault for newly approved source %s", landingPage => {
+  it.each(["sandbox", "live"] as const)("updates only the signed original %s mode record", async paypalMode => {
+    rows = [row({ landingPage, paypalMode }), row({ id: 602, landingPage, paypalMode: paypalMode === "live" ? "sandbox" : "live" }), row({ id: 603, landingPage, paypalMode, paypalVaultPaymentSource: "card" })];
+    verifyAs(paypalMode);
+    expect((await invoke()).body).toEqual({ received: true, vaulted: true });
+    expect(rows[0]).toMatchObject({ landingPage, paypalMode, paypalVaultToken: "VAULT-601", paypalApplePayVaultStatus: "vaulted" });
+    expect(rows[1].paypalVaultToken).toBeNull();
+    expect(rows[2].paypalVaultToken).toBeNull();
+    expect(db.update).toHaveBeenCalledTimes(1);
+    expect(db.insert).not.toHaveBeenCalled();
+    expect((await invoke()).body).toEqual({ ignored: true, reason: "unmatched_or_ambiguous_apple_pay_vault" });
+    expect(db.update).toHaveBeenCalledTimes(1);
+  });
+  it("requires an unambiguous customer across all newly allowed sources", async () => {
+    rows = [row({ landingPage }), row({ id: 602, landingPage: landingPage === "/lp/hrt2" ? "/lp/hrt3" : "/lp/hrt2" })];
+    expect((await invoke()).body).toEqual({ ignored: true, reason: "unmatched_or_ambiguous_apple_pay_vault" });
+    expect(db.update).not.toHaveBeenCalled();
+  });
+  it("rejects source changes to another newly allowed source after selection", async () => {
+    rows = [row({ landingPage })];
+    beforeUpdate = () => { rows[0].landingPage = landingPage === "/lp/hrt2" ? "/lp/hrt3" : "/lp/hrt2"; };
+    expect((await invoke()).body).toEqual({ ignored: true, reason: "apple_pay_vault_state_changed" });
+    expect(rows[0].paypalVaultToken).toBeNull();
+  });
+  it("preserves cancelled scheduled payments", async () => {
+    rows = [row({ landingPage, scheduledChargePaymentCronTaskUid: "cancelled-by-admin-601" })];
+    expect((await invoke()).body).toEqual({ ignored: true, reason: "unmatched_or_ambiguous_apple_pay_vault" });
+    expect(db.update).not.toHaveBeenCalled();
+  });
+  it("rejects an unsigned event before any lookup or update", async () => {
+    rows = [row({ landingPage })];
+    expect((await invoke(event(), {})).statusCode).toBe(401);
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

@@ -11,7 +11,8 @@ import PayPalPaymentForm, { type CheckoutAttemptLock } from "./PayPalPaymentForm
 import StripePaymentForm from "./StripePaymentForm";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
-import { isRedesignFlowTheme, useRedesignFlowColors } from "@/lib/redesignFlowTheme";
+import { useRedesignFlowColors } from "@/lib/redesignFlowTheme";
+import { isConsultationApplePaySource } from "@shared/consultationApplePay";
 
 const BOOKING_URL = "https://link.sendmeapro.com/widget/booking/Ew0Y6y4FVcwaZeb9Y826";
 /** Intake form webhook — fires on lead capture (creates/updates contact in GHL) */
@@ -1431,7 +1432,7 @@ export default function LpConsultationModal2({
                   patientEmail={leadData.email.trim() || answers.email || ""}
                   patientPhone={leadData.phone || answers.phone}
                   landingPage={landingPage}
-                  enableApplePay={landingPage === "/masterclass" || (landingPage === "/" && startAtPayment && !isHomepageDemo && !isRedesignFlowTheme())}
+                  enableApplePay={!isHomepageDemo && isConsultationApplePaySource(landingPage) && (landingPage !== "/" || startAtPayment)}
                   homepageDemo={isHomepageDemo}
                   metaLeadExcluded={isHomepageDemo || !startAtPayment}
                   consultationTotalAmountCents={referralPricing.consultationTotalAmount}

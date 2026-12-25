@@ -3,18 +3,18 @@
   "assets": {
     "architecture.md": {
       "beforeSHA256": "8c2e883fc9c77b9395294003452dae2e733e746244ecceff7d09e7cc1b79fe9d",
-      "afterSHA256": "501fdba9d8c4e00563a5e2e7c2bfaaa6c90c0198a3e7c94905d96e070627c11f",
+      "afterSHA256": "f67cb6ee2cee5b78cac98202f1b16f50dc3d1a3ceaef69e5089a72f07ba7dd2f",
       "patches": [
         {
           "afterOffset": 421,
           "before": "",
-          "after": "\n## Homepage Apple Pay extension\n\nReuse LpConsultationModal2, PayPalPaymentForm and PayPalApplePayOption rather than introducing another checkout. The normal homepage keeps its current inline-card initialization and referral control and gains an eligible Apple Pay alternative; the existing masterclass keeps its wallet-first selection. Demo and redesign-origin flows retain their previous card behavior. Pass the actual allowed source, normalized applied referral code and disclosed remaining amount into the existing Apple Pay order mutation. The server derives all financial amounts from the existing referral pricing resolver, validates the disclosed balance and stores the true source/credit before a capture. The wallet requires explicit consent that resets when the balance changes, and synchronous busy/authorization guards prevent duplicate browser callbacks. Own the cross-method checkout lock in the modal and pass it through the payment form: in-flight or unresolved attempts block method selection, Back and resetting close paths, while safe pre-authorization cancellation releases it. Freeze referral controls at session start and separate the card referral record from the wallet payment ID so server-bound Apple Pay pricing is not redeemed again.\n\nThe Apple Pay deposit capture uses the stored mode/order and existing verifyPayPalOrder independent native-capture proof for the exact $50 before saving deposit_paid, reporting success or emailing. The delayed vault webhook preserves signature validation, single-match identity and Apple Pay-only updates while adding the homepage source and verified original-mode binding. Existing card capture, balance proof/collector, admin retry, cancellations, other providers and clinical integrations remain unchanged. Serve the existing domain-association file as application/octet-stream with its current no-store behavior and unchanged bytes. No database schema, provider setting, new secret, route or scheduled worker is added. All QA is detached/mocked; an unpublished checkpoint does not complete merchant onboarding, domain registration or a real-wallet payment test.\n"
+          "after": "\n## Shared consultation Apple Pay extension\n\nReuse LpConsultationModal2, PayPalPaymentForm and PayPalApplePayOption rather than introducing another checkout. One exact shared source allowlist serves the modal, payment form, Apple Pay eligibility check, server create/capture and original-mode vault webhook: `/`, `/masterclass`, `/free-masterclass`, `/lp/hrt2`, `/lp/hrt3` and `/lp/WL`. These are the existing source identifiers, not a replacement route map: the three masterclass entry pages retain source `/masterclass`, while the two approved redesign overlay pages retain their existing `/` source and green/teal theme. No routing, iframe handoff or persisted card source changes. Homepage and all newly enabled pages remain card-first; the existing masterclass pages remain wallet-first. Demo stays card-only. Pass the actual allowed source, normalized applied referral code and disclosed remaining amount into the existing Apple Pay order mutation. The server derives all financial amounts from the existing referral pricing resolver, validates the disclosed balance and stores the true source/credit before a capture. The wallet requires explicit consent that resets when the balance changes, and synchronous busy/authorization guards prevent duplicate browser callbacks. Own the cross-method checkout lock in the modal and pass it through the payment form: in-flight or unresolved attempts block method selection, Back and resetting close paths, while safe pre-authorization cancellation releases it. Freeze referral controls at session start and separate the card referral record from the wallet payment ID so server-bound Apple Pay pricing is not redeemed again.\n\nThe Apple Pay deposit capture uses the stored mode/order and existing verifyPayPalOrder independent native-capture proof for the exact $50 before saving deposit_paid, reporting success or emailing. All newly supported sources require the stored Apple Pay vault source and consent; the existing legacy masterclass compatibility remains unchanged. The delayed vault webhook preserves signature validation, single-match identity, cancellation checks and Apple Pay-only updates while accepting the same exact shared sources and verified original-mode binding. Existing card capture, balance proof/collector, admin retry, cancellations, other providers and clinical integrations remain unchanged. Serve the existing domain-association file as application/octet-stream with its current no-store behavior and unchanged bytes. No database schema, provider setting, new secret, route or scheduled worker is added. All QA is detached/mocked; an unpublished checkpoint does not complete merchant onboarding, domain registration or a real-wallet payment test.\n"
         }
       ]
     },
     "client/src/components/home1/LpConsultationModal2.tsx": {
       "beforeSHA256": "2b9c49047729a3e1f74064efdaffaa33502801b8aa083a60c6a6a728d162b250",
-      "afterSHA256": "b4c4ff242d30b73088dea36eeea8c8eca308872f15a6a42922b876ea530f8640",
+      "afterSHA256": "58072aa0c03d9fdccabd2b342739032792a0b293502b34d3dbe0f20ad0a5f196",
       "patches": [
         {
           "afterOffset": 668,
@@ -22,122 +22,122 @@
           "after": "import PayPalPaymentForm, { type CheckoutAttemptLock } from \"./PayPalPaymentForm\";\n"
         },
         {
-          "afterOffset": 877,
-          "before": "import { useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\n",
-          "after": "import { isRedesignFlowTheme, useRedesignFlowColors } from \"@/lib/redesignFlowTheme\";\n"
+          "afterOffset": 942,
+          "before": "",
+          "after": "import { isConsultationApplePaySource } from \"@shared/consultationApplePay\";\n"
         },
         {
-          "afterOffset": 14422,
+          "afterOffset": 14478,
           "before": "",
           "after": "  checkoutLock,\n"
         },
         {
-          "afterOffset": 14520,
+          "afterOffset": 14576,
           "before": "",
           "after": "  checkoutLock?: CheckoutAttemptLock;\n"
         },
         {
-          "afterOffset": 14878,
+          "afterOffset": 14934,
           "before": "",
           "after": "      checkoutLock?.setReferralPending?.(false);\n      if (checkoutLock?.isLocked()) return;\n"
         },
         {
-          "afterOffset": 15481,
+          "afterOffset": 15537,
           "before": "",
           "after": "      checkoutLock?.setReferralPending?.(false);\n      if (checkoutLock?.isLocked()) return;\n"
         },
         {
-          "afterOffset": 15803,
+          "afterOffset": 15859,
           "before": "",
           "after": "    if (checkoutLock?.isLocked()) return;\n"
         },
         {
-          "afterOffset": 16361,
+          "afterOffset": 16417,
           "before": "",
           "after": "      checkoutLock?.setReferralPending?.(true);\n"
         },
         {
-          "afterOffset": 16567,
+          "afterOffset": 16623,
           "before": "    if (!paymentId || !applied || normalizedCode !== \"LECTURE50\") return;\n",
           "after": "    if (checkoutLock?.isLocked() || !paymentId || !applied || normalizedCode !== \"LECTURE50\") return;\n"
         },
         {
-          "afterOffset": 16812,
+          "afterOffset": 16868,
           "before": "",
           "after": "    checkoutLock?.setReferralPending?.(true);\n"
         },
         {
-          "afterOffset": 17623,
+          "afterOffset": 17679,
           "before": "",
           "after": "            if (checkoutLock?.isLocked()) return;\n"
         },
         {
-          "afterOffset": 18051,
+          "afterOffset": 18107,
           "before": "          disabled={applied}\n",
           "after": "          disabled={applied || checkoutLock?.isLocked()}\n"
         },
         {
-          "afterOffset": 18441,
+          "afterOffset": 18497,
           "before": "          disabled={!code.trim() || redeemReferralCredit.isPending || applied}\n",
           "after": "          disabled={!code.trim() || redeemReferralCredit.isPending || applied || checkoutLock?.isLocked()}\n"
         },
         {
-          "afterOffset": 21361,
+          "afterOffset": 21417,
           "before": "",
           "after": "  const [cardReferralPaymentId, setCardReferralPaymentId] = useState<number | null>(null);\n  const [checkoutLocked, setCheckoutLocked] = useState(false);\n  const checkoutLockRef = useRef<CheckoutAttemptLock | null>(null);\n  if (!checkoutLockRef.current) {\n    let locked = false;\n    let referralPending = false;\n    checkoutLockRef.current = {\n      acquire: () => { if (locked || referralPending) return false; locked = true; setCheckoutLocked(true); return true; },\n      release: () => { locked = false; setCheckoutLocked(false); },\n      isLocked: () => locked,\n      setReferralPending: (pending) => { referralPending = pending; },\n    };\n  }\n  const checkoutLock = checkoutLockRef.current;\n"
         },
         {
-          "afterOffset": 23217,
+          "afterOffset": 23273,
           "before": "      setStep(startAtPayment ? DIRECT_CONTACT_STEP_VALUE : 0);\n",
           "after": "      if (!checkoutLock.isLocked()) setStep(startAtPayment ? DIRECT_CONTACT_STEP_VALUE : 0);\n"
         },
         {
-          "afterOffset": 39305,
+          "afterOffset": 39361,
           "before": "",
           "after": "    if (checkoutLock.isLocked()) return;\n"
         },
         {
-          "afterOffset": 39782,
+          "afterOffset": 39838,
           "before": "",
           "after": "    if (checkoutLock.isLocked()) return;\n"
         },
         {
-          "afterOffset": 40392,
+          "afterOffset": 40448,
           "before": "",
           "after": "    setCardReferralPaymentId(null);\n"
         },
         {
-          "afterOffset": 40541,
+          "afterOffset": 40597,
           "before": "",
           "after": "    if (checkoutLock.isLocked()) return;\n"
         },
         {
-          "afterOffset": 42137,
+          "afterOffset": 42193,
           "before": "",
           "after": "          disabled={checkoutLocked}\n"
         },
         {
-          "afterOffset": 63282,
+          "afterOffset": 63338,
           "before": "                  enableApplePay={landingPage === \"/masterclass\"}\n",
-          "after": "                  enableApplePay={landingPage === \"/masterclass\" || (landingPage === \"/\" && startAtPayment && !isHomepageDemo && !isRedesignFlowTheme())}\n"
+          "after": "                  enableApplePay={!isHomepageDemo && isConsultationApplePaySource(landingPage) && (landingPage !== \"/\" || startAtPayment)}\n"
         },
         {
-          "afterOffset": 63800,
+          "afterOffset": 63841,
           "before": "                  referralControl={referralCodeEnabled ? <ReferralCodeControl paymentId={currentPaymentId} onApplied={setReferralPricing} /> : undefined}\n",
           "after": "                  referralCode={referralPricing.referralCode ?? undefined}\n                  referralControl={referralCodeEnabled ? <ReferralCodeControl paymentId={activeProvider === \"paypal\" ? cardReferralPaymentId : currentPaymentId} onApplied={(pricing) => { if (!checkoutLock.isLocked()) setReferralPricing(pricing); }} checkoutLock={checkoutLock} /> : undefined}\n"
         },
         {
-          "afterOffset": 64301,
+          "afterOffset": 64342,
           "before": "",
           "after": "                  onCardPaymentId={(id) => setCardReferralPaymentId(id)}\n                  checkoutLock={checkoutLock}\n"
         },
         {
-          "afterOffset": 69218,
+          "afterOffset": 69259,
           "before": "",
           "after": "              disabled={checkoutLocked}\n"
         },
         {
-          "afterOffset": 69600,
+          "afterOffset": 69641,
           "before": "",
           "after": "                  if (checkoutLock.isLocked()) return;\n"
         }
@@ -145,235 +145,235 @@
     },
     "client/src/components/home1/PayPalApplePayOption.tsx": {
       "beforeSHA256": "1207815b7304eebc86c3895ee114c911547bcfdd0be4a52d4fce8f6dd73649a1",
-      "afterSHA256": "87b6ece8c59fc17505a2a4e2c8f577693da42073e988ea31e62d5b17a4809e43",
+      "afterSHA256": "e1fa174a82efac3ebc771a885ff72e43c724a90ea90364c0905f94dbd7fabf38",
       "patches": [
         {
           "afterOffset": 135,
           "before": "import { SCRIPT_LOADING_STATE, usePayPalScriptReducer } from \"@paypal/react-paypal-js\";\nimport { useEffect, useRef, useState } from \"react\";\n",
-          "after": "import { usePayPalScriptReducer } from \"@paypal/react-paypal-js\";\nimport { type ReactNode, useEffect, useRef, useState } from \"react\";\nimport type { CheckoutAttemptLock } from \"./PayPalPaymentForm\";\n"
+          "after": "import { isConsultationApplePaySource, type ConsultationApplePaySource } from \"@shared/consultationApplePay\";\nimport { usePayPalScriptReducer } from \"@paypal/react-paypal-js\";\nimport { type ReactNode, useEffect, useRef, useState } from \"react\";\nimport type { CheckoutAttemptLock } from \"./PayPalPaymentForm\";\n"
         },
         {
-          "afterOffset": 1674,
+          "afterOffset": 1784,
           "before": "",
           "after": "/** Reuse the existing SDK only, with a deadline even if its load event already fired. */\n"
         },
         {
-          "afterOffset": 2001,
+          "afterOffset": 2111,
           "before": "  const existing = document.getElementById(APPLE_PAY_SDK_ID) as HTMLScriptElement | null;\n  if (existing) {\n    return new Promise((resolve, reject) => {\n      existing.addEventListener(\"load\", () => resolve(), { once: true });\n      existing.addEventListener(\"error\", () => reject(new Error(\"Apple Pay could not load.\")), { once: true });\n    });\n  }\n\n",
           "after": ""
         },
         {
-          "afterOffset": 2045,
+          "afterOffset": 2155,
           "before": "    const script = document.createElement(\"script\");\n    script.id = APPLE_PAY_SDK_ID;\n    script.src = APPLE_PAY_SDK_SRC;\n    script.async = true;\n    script.onload = () => resolve();\n    script.onerror = () => reject(new Error(\"Apple Pay could not load.\"));\n    document.head.appendChild(script);\n",
           "after": "    const existing = document.getElementById(APPLE_PAY_SDK_ID) as HTMLScriptElement | null;\n    const script = existing ?? document.createElement(\"script\");\n    const finish = () => {\n      cleanup();\n      if ((window as ApplePayWindow).ApplePaySession) resolve();\n      else reject(new Error(\"Apple Pay is unavailable.\"));\n    };\n    const fail = () => { cleanup(); reject(new Error(\"Apple Pay could not load.\")); };\n    const timer = setTimeout(fail, 5000);\n    const cleanup = () => {\n      clearTimeout(timer);\n      script.removeEventListener(\"load\", finish);\n      script.removeEventListener(\"error\", fail);\n    };\n    script.addEventListener(\"load\", finish, { once: true });\n    script.addEventListener(\"error\", fail, { once: true });\n    if (!existing) {\n      script.id = APPLE_PAY_SDK_ID;\n      script.src = APPLE_PAY_SDK_SRC;\n      script.async = true;\n      document.head.appendChild(script);\n    }\n"
         },
         {
-          "afterOffset": 2966,
+          "afterOffset": 3076,
           "before": "function friendlyError(error: unknown): string {\n  return error instanceof Error && error.message ? error.message : \"Apple Pay could not complete the deposit. Please try your card instead.\";\n}\n",
           "after": "const UNCONFIRMED_MESSAGE = \"Your Apple Pay deposit has not been confirmed. Do not make another payment. Please contact the clinic to check its status.\";\nconst FALLBACK_MESSAGE = \"Apple Pay could not complete the deposit. Please use your card instead.\";\n"
         },
         {
-          "afterOffset": 3330,
+          "afterOffset": 3440,
           "before": "  landingPage: \"/masterclass\";\n",
-          "after": "  landingPage: \"/\" | \"/masterclass\";\n  remainingAmountCents?: number;\n  referralCode?: string;\n  referralControl?: ReactNode;\n  /** Check eligibility while the homepage keeps its existing card selection. */\n  eligibilityOnly?: boolean;\n"
+          "after": "  landingPage: ConsultationApplePaySource;\n  remainingAmountCents?: number;\n  referralCode?: string;\n  referralControl?: ReactNode;\n  /** Check eligibility while the homepage keeps its existing card selection. */\n  eligibilityOnly?: boolean;\n"
         },
         {
-          "afterOffset": 3780,
+          "afterOffset": 3896,
           "before": "",
           "after": "  checkoutLock?: CheckoutAttemptLock;\n"
         },
         {
-          "afterOffset": 3821,
+          "afterOffset": 3937,
           "before": "/**\n * Masterclass-only Apple Pay option. It is intentionally separate from the\n * Advanced Card Fields path: a saved Apple Pay vault uses `apple_pay.vault_id`,\n * not the card-vault source used by the existing inline card checkout.\n */\n",
           "after": "/** Saved Apple Pay uses apple_pay.vault_id, separate from the existing card vault. */\n"
         },
         {
-          "afterOffset": 4017,
+          "afterOffset": 4133,
           "before": "",
           "after": "  remainingAmountCents = 14900,\n  referralCode,\n  referralControl,\n  eligibilityOnly = false,\n"
         },
         {
-          "afterOffset": 4212,
+          "afterOffset": 4328,
           "before": "",
           "after": "  checkoutLock,\n"
         },
         {
-          "afterOffset": 4463,
+          "afterOffset": 4579,
           "before": "  const [consented, setConsented] = useState(false);\n",
           "after": "  const [consentKey, setConsentKey] = useState<string | null>(null);\n"
         },
         {
-          "afterOffset": 4761,
+          "afterOffset": 4877,
           "before": "",
           "after": "  const busyRef = useRef(false);\n  // Never replay an authorization, including after an uncertain provider response.\n  const authorizationStartedRef = useRef(false);\n  const currentConsentKey = `${remainingAmountCents}:${referralCode ?? \"\"}`;\n  const consented = consentKey === currentConsentKey;\n  const consentRef = useRef<string | null>(null);\n  const pricingRef = useRef(currentConsentKey);\n  pricingRef.current = currentConsentKey;\n  const remainingLabel = `$${(remainingAmountCents / 100).toFixed(remainingAmountCents % 100 === 0 ? 0 : 2)}`;\n"
         },
         {
-          "afterOffset": 5672,
+          "afterOffset": 5788,
           "before": "",
           "after": "    setConsentKey(null);\n    consentRef.current = null;\n    setMessage(null);\n  }, [remainingAmountCents, referralCode]);\n\n  useEffect(() => {\n"
         },
         {
-          "afterOffset": 5866,
+          "afterOffset": 5982,
           "before": "    if (!isResolved) {\n",
-          "after": "    if (!isResolved || (landingPage !== \"/\" && landingPage !== \"/masterclass\")) {\n"
+          "after": "    if (!isResolved || !isConsultationApplePaySource(landingPage)) {\n"
         },
         {
-          "afterOffset": 6361,
+          "afterOffset": 6464,
           "before": "          if (mounted) {\n            setChecking(false);\n            reportAvailability(false);\n          }\n",
           "after": "          if (mounted) { setChecking(false); reportAvailability(false); }\n"
         },
         {
-          "afterOffset": 6798,
+          "afterOffset": 6901,
           "before": "        if (mounted) {\n          setChecking(false);\n          reportAvailability(false);\n        }\n",
           "after": "        if (mounted) { setChecking(false); reportAvailability(false); }\n"
         },
         {
-          "afterOffset": 6954,
+          "afterOffset": 7057,
           "before": "  }, [isPending, isResolved]);\n",
           "after": "  }, [isPending, isResolved, landingPage]);\n"
         },
         {
-          "afterOffset": 7031,
+          "afterOffset": 7134,
           "before": "    if (!consented) {\n",
           "after": "    if (busyRef.current || authorizationStartedRef.current) return;\n    if (!consented || consentRef.current !== currentConsentKey) {\n"
         },
         {
-          "afterOffset": 7391,
+          "afterOffset": 7494,
           "before": "    if (!Session || !applePay || !config) {\n",
           "after": "    if (!Session || !applePay || !config || !Session.canMakePayments()) {\n"
         },
         {
-          "afterOffset": 7596,
+          "afterOffset": 7699,
           "before": "",
           "after": "    if (checkoutLock && !checkoutLock.acquire()) return;\n    busyRef.current = true;\n"
         },
         {
-          "afterOffset": 7728,
+          "afterOffset": 7831,
           "before": "",
           "after": "    let sessionActive = true;\n    let merchantValidationStarted = false;\n"
         },
         {
-          "afterOffset": 8090,
+          "afterOffset": 8193,
           "before": "        total: {\n          label: \"MedMethod Direct\",\n          type: \"final\",\n          amount: \"50.00\",\n        },\n",
           "after": "        total: { label: \"MedMethod Direct\", type: \"final\", amount: \"50.00\" },\n"
         },
         {
-          "afterOffset": 8227,
+          "afterOffset": 8330,
           "before": "",
           "after": "        if (!sessionActive || merchantValidationStarted) return;\n        merchantValidationStarted = true;\n"
         },
         {
-          "afterOffset": 8446,
+          "afterOffset": 8549,
           "before": "          .then((result) => session.completeMerchantValidation(result.merchantSession))\n          .catch((error) => {\n",
           "after": "          .then((result) => { if (sessionActive) session.completeMerchantValidation(result.merchantSession); })\n          .catch(() => {\n            sessionActive = false;\n"
         },
         {
-          "afterOffset": 8681,
+          "afterOffset": 8784,
           "before": "            onError(friendlyError(error));\n",
           "after": "            if (authorizationStartedRef.current) { setMessage(UNCONFIRMED_MESSAGE); onError(UNCONFIRMED_MESSAGE); }\n            else { busyRef.current = false; checkoutLock?.release(); onError(FALLBACK_MESSAGE); onUseCard(); }\n"
         },
         {
-          "afterOffset": 8981,
+          "afterOffset": 9084,
           "before": "",
           "after": "        if (!sessionActive || authorizationStartedRef.current) return;\n        if (pricingRef.current !== currentConsentKey || consentRef.current !== currentConsentKey) {\n          sessionActive = false;\n          session.completePayment(Session.STATUS_FAILURE);\n          busyRef.current = false;\n          checkoutLock?.release();\n          setProcessing(false);\n          setMessage(\"Your remaining balance changed. Please review and agree again before continuing.\");\n          return;\n        }\n        authorizationStartedRef.current = true;\n"
         },
         {
-          "afterOffset": 9556,
+          "afterOffset": 9659,
           "before": "",
           "after": "          let created;\n          let result;\n"
         },
         {
-          "afterOffset": 9617,
+          "afterOffset": 9720,
           "before": "            const created = await createOrder.mutateAsync({\n              patientName,\n              patientEmail,\n              patientPhone,\n              landingPage,\n",
           "after": "            created = await createOrder.mutateAsync({\n              patientName, patientEmail, patientPhone, landingPage,\n"
         },
         {
-          "afterOffset": 9774,
+          "afterOffset": 9877,
           "before": "",
           "after": "              ...(referralCode ? { referralCode } : {}),\n              expectedRemainingAmountCents: remainingAmountCents,\n"
         },
         {
-          "afterOffset": 10059,
+          "afterOffset": 10162,
           "before": "\n            await applePay.confirmOrder({\n              orderId: created.orderId,\n              token: event.payment.token,\n              billingContact: event.payment.billingContact,\n            });\n            const result = await captureOrder.mutateAsync({ orderId: created.orderId, paymentId: created.paymentId });\n            if (result.success === true) armVerifiedPaymentLead(\"/thank-you\", \"paypal\", created.orderId, result.metaLeadLivePayment === true);\n            session.completePayment(Session.STATUS_SUCCESS);\n            onComplete();\n          } catch (error) {\n",
           "after": "            await applePay.confirmOrder({ orderId: created.orderId, token: event.payment.token, billingContact: event.payment.billingContact });\n            result = await captureOrder.mutateAsync({ orderId: created.orderId, paymentId: created.paymentId });\n            if (result.success !== true) throw new Error(\"Unconfirmed payment\");\n          } catch {\n            sessionActive = false;\n"
         },
         {
-          "afterOffset": 10548,
+          "afterOffset": 10651,
           "before": "            onError(friendlyError(error));\n",
           "after": "            setMessage(UNCONFIRMED_MESSAGE);\n            onError(UNCONFIRMED_MESSAGE);\n            return;\n"
         },
         {
-          "afterOffset": 10667,
+          "afterOffset": 10770,
           "before": "",
           "after": "          sessionActive = false;\n          session.completePayment(Session.STATUS_SUCCESS);\n          armVerifiedPaymentLead(\"/thank-you\", \"paypal\", created.orderId, result.metaLeadLivePayment === true);\n          onComplete();\n"
         },
         {
-          "afterOffset": 10919,
+          "afterOffset": 11022,
           "before": "      session.oncancel = () => setProcessing(false);\n",
           "after": "      session.oncancel = () => {\n        if (!sessionActive) return;\n        sessionActive = false;\n        setProcessing(false);\n        if (authorizationStartedRef.current) { setMessage(UNCONFIRMED_MESSAGE); onError(UNCONFIRMED_MESSAGE); }\n        else { busyRef.current = false; checkoutLock?.release(); onUseCard(); }\n      };\n"
         },
         {
-          "afterOffset": 11273,
+          "afterOffset": 11376,
           "before": "    } catch (error) {\n",
           "after": "    } catch {\n      sessionActive = false;\n"
         },
         {
-          "afterOffset": 11344,
+          "afterOffset": 11447,
           "before": "      onError(friendlyError(error));\n",
           "after": "      if (authorizationStartedRef.current) { setMessage(UNCONFIRMED_MESSAGE); onError(UNCONFIRMED_MESSAGE); }\n      else { busyRef.current = false; checkoutLock?.release(); onError(FALLBACK_MESSAGE); onUseCard(); }\n"
         },
         {
-          "afterOffset": 11571,
+          "afterOffset": 11674,
           "before": "",
           "after": "  if (eligibilityOnly) return null;\n"
         },
         {
-          "afterOffset": 11638,
+          "afterOffset": 11741,
           "before": "    return (\n      <div data-masterclass-apple-pay-loading className=\"py-4 text-center text-sm text-gray-400\">\n        Checking Apple Pay availability…\n      </div>\n    );\n",
           "after": "    return <div data-masterclass-apple-pay-loading className=\"py-4 text-center text-sm text-gray-400\">Checking Apple Pay availability…</div>;\n"
         },
         {
-          "afterOffset": 11786,
+          "afterOffset": 11889,
           "before": "\n",
           "after": ""
         },
         {
-          "afterOffset": 12040,
+          "afterOffset": 12143,
           "before": "",
           "after": "      {referralControl && <fieldset disabled={processing || authorizationStartedRef.current || checkoutLock?.isLocked()} className=\"m-0 min-w-0 border-0 p-0\">{referralControl}</fieldset>}\n      {referralCode === \"LECTURE50\" && remainingAmountCents === 9900 && <p className=\"mb-3 text-xs font-semibold text-green-700\">LECTURE50 applied — $50 consultation credit. $50 deposit today and $99 remaining at your appointment.</p>}\n"
         },
         {
-          "afterOffset": 12679,
+          "afterOffset": 12782,
           "before": "",
           "after": "          disabled={processing || authorizationStartedRef.current}\n"
         },
         {
-          "afterOffset": 12779,
+          "afterOffset": 12882,
           "before": "            setConsented(event.target.checked);\n",
           "after": "            if (busyRef.current || authorizationStartedRef.current) return;\n            const key = event.target.checked ? currentConsentKey : null;\n            consentRef.current = key;\n            setConsentKey(key);\n"
         },
         {
-          "afterOffset": 13111,
+          "afterOffset": 13214,
           "before": "        <span>\n          I authorize MedMethod Direct to securely save this Apple Pay payment method through PayPal and automatically charge the remaining $149 balance on the day of my appointment. The $50 deposit is charged today.\n        </span>\n",
           "after": "        <span>I authorize MedMethod Direct to securely save this Apple Pay payment method through PayPal and automatically charge the remaining {remainingLabel} balance on the day of my appointment. The $50 deposit is charged today.</span>\n"
         },
         {
-          "afterOffset": 13476,
+          "afterOffset": 13579,
           "before": "        disabled={processing}\n",
           "after": "        disabled={processing || authorizationStartedRef.current}\n"
         },
         {
-          "afterOffset": 14013,
+          "afterOffset": 14116,
           "before": "      <div className=\"my-4 flex items-center gap-3 text-xs text-gray-400\" aria-hidden=\"true\">\n        <span className=\"h-px flex-1 bg-gray-200\" />\n        <span>OR</span>\n        <span className=\"h-px flex-1 bg-gray-200\" />\n      </div>\n",
           "after": "      <div className=\"my-4 flex items-center gap-3 text-xs text-gray-400\" aria-hidden=\"true\"><span className=\"h-px flex-1 bg-gray-200\" /><span>OR</span><span className=\"h-px flex-1 bg-gray-200\" /></div>\n"
         },
         {
-          "afterOffset": 14286,
+          "afterOffset": 14389,
           "before": "        onClick={onUseCard}\n",
           "after": "        onClick={() => { if (!busyRef.current && !authorizationStartedRef.current && !checkoutLock?.isLocked()) onUseCard(); }}\n        disabled={processing || authorizationStartedRef.current}\n"
         },
         {
-          "afterOffset": 14645,
+          "afterOffset": 14748,
           "before": "      >\n        Pay with card instead\n      </button>\n",
           "after": "      >Pay with card instead</button>\n"
         }
@@ -381,175 +381,180 @@
     },
     "client/src/components/home1/PayPalPaymentForm.tsx": {
       "beforeSHA256": "12ed207645f1979c317db7f4734df29211091dbfe7ce76ab3c70b7bfc4ddd9d8",
-      "afterSHA256": "8789d15a4e2b0398a0c79c2826d0d59ce27166a843a272ec90d4869dfe7f1663",
+      "afterSHA256": "aef61a4228f8088f3a3926c175735267306fd0dd179b7fb8cc3a13db9e662377",
       "patches": [
         {
-          "afterOffset": 1681,
-          "before": "  /** Only the masterclass appointment deposit offers the Apple Pay saved-method flow. */\n",
-          "after": "  /** Allowed homepage/masterclass deposits can offer the Apple Pay saved-method flow. */\n"
+          "afterOffset": 950,
+          "before": "",
+          "after": "import { isConsultationApplePaySource } from \"@shared/consultationApplePay\";\n"
         },
         {
-          "afterOffset": 1908,
+          "afterOffset": 1758,
+          "before": "  /** Only the masterclass appointment deposit offers the Apple Pay saved-method flow. */\n",
+          "after": "  /** Approved shared consultation deposits can offer the Apple Pay saved-method flow. */\n"
+        },
+        {
+          "afterOffset": 1985,
           "before": "",
           "after": "  referralCode?: string;\n"
         },
         {
-          "afterOffset": 2062,
+          "afterOffset": 2139,
           "before": "",
           "after": "  onCardPaymentId?: (id: number) => void;\n  checkoutLock?: CheckoutAttemptLock;\n}\n\nexport interface CheckoutAttemptLock {\n  acquire: () => boolean;\n  release: () => void;\n  isLocked: () => boolean;\n  subscribe?: (listener: () => void) => () => void;\n  setReferralPending?: (pending: boolean) => void;\n}\n\nfunction createCheckoutAttemptLock(): CheckoutAttemptLock {\n  let locked = false;\n  const listeners = new Set<() => void>();\n  const notify = () => listeners.forEach((listener) => listener());\n  return {\n    acquire: () => { if (locked) return false; locked = true; notify(); return true; },\n    release: () => { if (locked) { locked = false; notify(); } },\n    isLocked: () => locked,\n    subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },\n  };\n"
         },
         {
-          "afterOffset": 3028,
+          "afterOffset": 3105,
           "before": "",
           "after": "  checkoutLock,\n"
         },
         {
-          "afterOffset": 3096,
+          "afterOffset": 3173,
           "before": "",
           "after": "  checkoutLock: CheckoutAttemptLock;\n"
         },
         {
-          "afterOffset": 4063,
+          "afterOffset": 4140,
           "before": "  const isDisabled = !ready || submitting;\n",
           "after": "  const isDisabled = !ready || submitting || checkoutLock.isLocked();\n"
         },
         {
-          "afterOffset": 5709,
+          "afterOffset": 5786,
           "before": "",
           "after": "  walletChoice,\n"
         },
         {
-          "afterOffset": 5737,
+          "afterOffset": 5814,
           "before": "",
           "after": "  onSubmitError,\n  checkoutLock,\n"
         },
         {
-          "afterOffset": 5938,
+          "afterOffset": 6015,
           "before": "  onSubmit: () => void;\n",
           "after": "  walletChoice?: ReactNode;\n  onSubmit: () => boolean;\n  onSubmitError: () => void;\n  checkoutLock: CheckoutAttemptLock;\n"
         },
         {
-          "afterOffset": 6350,
+          "afterOffset": 6427,
           "before": "    onSubmit();\n",
           "after": "    if (!onSubmit()) return;\n"
         },
         {
-          "afterOffset": 6638,
+          "afterOffset": 6715,
           "before": "",
           "after": "      onSubmitError();\n"
         },
         {
-          "afterOffset": 8165,
+          "afterOffset": 8242,
           "before": "",
           "after": "      {walletChoice}\n\n"
         },
         {
-          "afterOffset": 9243,
+          "afterOffset": 9320,
           "before": "      <SubmitButton submitting={submitting} onSubmit={handleSubmit} />\n",
           "after": "      <SubmitButton submitting={submitting} onSubmit={handleSubmit} checkoutLock={checkoutLock} />\n"
         },
         {
-          "afterOffset": 10612,
+          "afterOffset": 10689,
           "before": "",
           "after": "  walletChoice,\n"
         },
         {
-          "afterOffset": 10653,
+          "afterOffset": 10730,
           "before": "",
           "after": "  checkoutLock,\n"
         },
         {
-          "afterOffset": 10879,
+          "afterOffset": 10956,
           "before": "",
           "after": "  walletChoice?: ReactNode;\n"
         },
         {
-          "afterOffset": 10967,
+          "afterOffset": 11044,
           "before": "",
           "after": "  checkoutLock: CheckoutAttemptLock;\n"
         },
         {
-          "afterOffset": 11064,
+          "afterOffset": 11141,
           "before": "",
           "after": "  const captureStartedRef = useRef(false);\n  const releaseBeforeApproval = () => {\n    if (!captureStartedRef.current) checkoutLock.release();\n    setSubmitting(false);\n  };\n"
         },
         {
-          "afterOffset": 11570,
+          "afterOffset": 11647,
           "before": "      if (!homepageDemo && result.success === true) armVerifiedPaymentLead(\"/thank-you\", \"paypal\", variables.orderId, \"metaLeadLivePayment\" in result && result.metaLeadLivePayment === true);\n",
           "after": "      if (result.success !== true) {\n        onError(\"Payment confirmation could not be verified. Do not make another payment.\");\n        setSubmitting(false);\n        return;\n      }\n      if (!homepageDemo) armVerifiedPaymentLead(\"/thank-you\", \"paypal\", variables.orderId, \"metaLeadLivePayment\" in result && result.metaLeadLivePayment === true);\n"
         },
         {
-          "afterOffset": 12411,
+          "afterOffset": 12488,
           "before": "",
           "after": "        if (captureStartedRef.current) return;\n        if (!checkoutLock.isLocked() && !checkoutLock.acquire()) return;\n        captureStartedRef.current = true;\n"
         },
         {
-          "afterOffset": 12779,
+          "afterOffset": 12856,
           "before": "        setSubmitting(false);\n",
           "after": "        releaseBeforeApproval();\n"
         },
         {
-          "afterOffset": 13130,
+          "afterOffset": 13207,
           "before": "        onSubmit={() => setSubmitting(true)}\n",
           "after": "        walletChoice={walletChoice}\n        onSubmit={() => { if (!checkoutLock.acquire()) return false; setSubmitting(true); return true; }}\n        onSubmitError={releaseBeforeApproval}\n        checkoutLock={checkoutLock}\n"
         },
         {
-          "afterOffset": 13790,
+          "afterOffset": 13867,
           "before": "",
           "after": "  referralCode,\n"
         },
         {
-          "afterOffset": 13865,
+          "afterOffset": 13942,
           "before": "",
           "after": "  onCardPaymentId,\n  checkoutLock: providedCheckoutLock,\n"
         },
         {
-          "afterOffset": 14372,
+          "afterOffset": 14449,
           "before": "  const [selectedMethod, setSelectedMethod] = useState<\"apple_pay\" | \"card\">(enableApplePay ? \"apple_pay\" : \"card\");\n",
           "after": "  const [selectedMethod, setSelectedMethod] = useState<\"apple_pay\" | \"card\">(enableApplePay && landingPage === \"/masterclass\" ? \"apple_pay\" : \"card\");\n"
         },
         {
-          "afterOffset": 14559,
+          "afterOffset": 14636,
           "before": "  const applePayConfigured = !homepageDemo && enableApplePay && clientIdQuery.data?.applePayVaultWebhookConfigured === true;\n",
-          "after": "  const fallbackLockRef = useRef<CheckoutAttemptLock | null>(null);\n  if (!fallbackLockRef.current) fallbackLockRef.current = createCheckoutAttemptLock();\n  const checkoutLock = providedCheckoutLock ?? fallbackLockRef.current;\n  const [, forceLockUpdate] = useState(0);\n  useEffect(() => checkoutLock.subscribe?.(() => forceLockUpdate((value) => value + 1)), [checkoutLock]);\n  const applePaySource = landingPage === \"/\" || landingPage === \"/masterclass\" ? landingPage : null;\n  const applePayConfigured = !homepageDemo && !isRedesignFlowTheme() && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;\n"
+          "after": "  const fallbackLockRef = useRef<CheckoutAttemptLock | null>(null);\n  if (!fallbackLockRef.current) fallbackLockRef.current = createCheckoutAttemptLock();\n  const checkoutLock = providedCheckoutLock ?? fallbackLockRef.current;\n  const [, forceLockUpdate] = useState(0);\n  useEffect(() => checkoutLock.subscribe?.(() => forceLockUpdate((value) => value + 1)), [checkoutLock]);\n  const applePaySource = isConsultationApplePaySource(landingPage) ? landingPage : null;\n  const applePayConfigured = !homepageDemo && enableApplePay && applePaySource !== null && clientIdQuery.data?.applePayVaultWebhookConfigured === true;\n"
         },
         {
-          "afterOffset": 16102,
+          "afterOffset": 16141,
           "before": "",
           "after": "          onCardPaymentId?.(data.paymentId);\n"
         },
         {
-          "afterOffset": 18731,
+          "afterOffset": 18770,
           "before": "      {applePayConfigured && !useCard && (\n",
           "after": "      {applePayConfigured && applePaySource && (\n"
         },
         {
-          "afterOffset": 18922,
+          "afterOffset": 18961,
           "before": "          landingPage=\"/masterclass\"\n",
           "after": "          landingPage={applePaySource}\n          remainingAmountCents={remainingAmountCents}\n"
         },
         {
-          "afterOffset": 19112,
+          "afterOffset": 19151,
           "before": "          onUseCard={() => setSelectedMethod(\"card\")}\n",
           "after": "          onUseCard={() => { if (!checkoutLock.isLocked()) setSelectedMethod(\"card\"); }}\n          referralCode={referralCode}\n          referralControl={referralControl}\n          eligibilityOnly={useCard}\n"
         },
         {
-          "afterOffset": 19438,
+          "afterOffset": 19477,
           "before": "",
           "after": "          checkoutLock={checkoutLock}\n"
         },
         {
-          "afterOffset": 19936,
+          "afterOffset": 19975,
           "before": "",
           "after": "          walletChoice={applePayConfigured && applePayAvailable === true ? (\n            <button data-homepage-select-apple-pay type=\"button\" disabled={checkoutLock.isLocked()} onClick={() => { if (!checkoutLock.isLocked()) setSelectedMethod(\"apple_pay\"); }} className=\"w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60\">Pay with Apple Pay</button>\n          ) : undefined}\n"
         },
         {
-          "afterOffset": 20440,
+          "afterOffset": 20479,
           "before": "",
           "after": "          checkoutLock={checkoutLock}\n"
         },
         {
-          "afterOffset": 20935,
+          "afterOffset": 20974,
           "before": "            onClick={() => setSelectedMethod(\"card\")}\n",
           "after": "            disabled={checkoutLock.isLocked()}\n            onClick={() => { if (!checkoutLock.isLocked()) setSelectedMethod(\"card\"); }}\n"
         }
@@ -557,12 +562,12 @@
     },
     "requirements.md": {
       "beforeSHA256": "296f8d337b4c6c8ed4047b0659474364459526116487bb184fddb250f031d0b3",
-      "afterSHA256": "ed935cf22ac17822dda586febe5ae5bcfe04c67b9228a90b9e8f9f920cbf53e2",
+      "afterSHA256": "3dcef24445b34306cef049af6b0d947924218e4be9689823dd42d52766779eff",
       "patches": [
         {
           "afterOffset": 238,
           "before": "",
-          "after": "\n## Homepage 45-minute visit: PayPal Apple Pay deposit\n\nOffer the existing PayPal Apple Pay option in the homepage's contact-first 45-minute visit popup. Preserve the current inline-card option, PayPal account and selected mode, $50 deposit, $199 standard visit/$149 remaining balance, and the homepage LECTURE50 $50 credit ($149 total/$99 remaining). Keep the existing masterclass Apple Pay path working; do not enable the new homepage option in demo or redesign-origin flows or change any free 15-minute call, CTA, calendar, thank-you or intake behavior.\n\nCheck the matching environment's configured vault webhook and the device/merchant Apple Pay SDK eligibility before offering the wallet. Retain explicit saved-method and exact remaining-balance consent, the separate Apple Pay vault source, and card fallback. Bind the real landing-page source and server-validated referral pricing to the deposit record; a declined, pending, mismatched or independently unverified capture must not show payment success. A synchronous shared checkout lock must prevent method switching, Back/close-and-reopen or another deposit attempt during an in-flight or unresolved charge. Freeze referral changes when the Apple Pay session starts; its server-priced record must not receive redundant card-style referral redemption. Safe pre-authorization cancellation may release the lock and restore card fallback. Preserve the completed native balance proof, manual-decline retry and cancellation safeguards without charging a patient.\n\nServe the existing Apple Pay domain-association bytes at their current HTTPS path with application/octet-stream, without a redirect or changing the file. Account-level Live Apple Pay onboarding, each domain's registration and the matching verified vault-webhook ID remain prerequisites, not facts proved by code or file hosting. Implement and test with synthetic data and mocked SDK/database/provider/email boundaries only. Do not create a real order, payment, booking, lead or message or change merchant settings, credentials or recording. The owner explicitly approved an unpublished checkpoint only; automatic publishing stays off.\n"
+          "after": "\n## Shared 45-minute visit: PayPal Apple Pay deposit\n\nOffer the existing PayPal Apple Pay option in all ten existing shared consultation deposit entry pages: `/`, `/masterclass2`, `/masterclass3`, `/masterclass4`, `/free-masterclass`, `/lp/hrt2`, `/lp/hrt3`, `/lp/WL`, `/redesign/hormone-therapy` and `/redesign/menopause`. The owner explicitly approved extending the completed homepage/masterclass implementation to the six remaining pages, superseding the earlier redesign-origin wallet exclusion. Preserve the current inline-card option, PayPal account and selected mode, $50 deposit, $199 standard visit/$149 remaining balance, and existing server-validated referral pricing including homepage LECTURE50 ($149 total/$99 remaining). Preserve card-first selection on homepage and newly enabled pages, wallet-first selection on the existing masterclass pages, and the green/teal redesign theme. Demo mode remains card-only. Do not change any free 15-minute call, CTA, calendar, thank-you, intake, separate checkout or other redesign page.\n\nCheck the matching environment's configured vault webhook and the device/merchant Apple Pay SDK eligibility before offering the wallet. Retain explicit saved-method and exact remaining-balance consent, the separate Apple Pay vault source, and card fallback. Bind the real landing-page source and server-validated referral pricing to the deposit record; a declined, pending, mismatched or independently unverified capture must not show payment success. A synchronous shared checkout lock must prevent method switching, Back/close-and-reopen or another deposit attempt during an in-flight or unresolved charge. Freeze referral changes when the Apple Pay session starts; its server-priced record must not receive redundant card-style referral redemption. Safe pre-authorization cancellation may release the lock and restore card fallback. Preserve the completed native balance proof, manual-decline retry and cancellation safeguards without charging a patient.\n\nServe the existing Apple Pay domain-association bytes at their current HTTPS path with application/octet-stream, without a redirect or changing the file. Account-level Live Apple Pay onboarding, each domain's registration and the matching verified vault-webhook ID remain prerequisites, not facts proved by code or file hosting. Implement and test with synthetic data and mocked SDK/database/provider/email boundaries only. Do not create a real order, payment, booking, lead or message or change merchant settings, credentials or recording. The owner explicitly approved an unpublished checkpoint only; automatic publishing stays off.\n"
         }
       ]
     },
@@ -621,7 +626,7 @@
     },
     "server/paypalPaymentWebhook.ts": {
       "beforeSHA256": "52c7af8d04bcb438ebeb2a8a4a64d3c1bd65fabae3af0b6ef7e97edacb9bbab7",
-      "afterSHA256": "4f9c569fef1fef962f6d0fc86935e735549555b19055ff4d074f9e72272d9495",
+      "afterSHA256": "46f25c00317c813e8dfcaf9ca95e85b62070d833040474c91e2932ff88cd47f6",
       "patches": [
         {
           "afterOffset": 472,
@@ -629,67 +634,72 @@
           "after": "import { and, eq, isNull, notLike, or } from \"drizzle-orm\";\n"
         },
         {
-          "afterOffset": 1933,
+          "afterOffset": 817,
+          "before": "",
+          "after": "import { CONSULTATION_APPLE_PAY_SOURCES } from \"../shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 2014,
           "before": "async function verifyApplePayVaultWebhook(req: Request, event: PayPalWebhookEvent): Promise<boolean> {\n",
           "after": "async function verifyApplePayVaultWebhook(req: Request, event: PayPalWebhookEvent): Promise<PayPalMode | null> {\n"
         },
         {
-          "afterOffset": 2215,
+          "afterOffset": 2296,
           "before": "  if (headerNames.some((header) => !req.header(header))) return false;\n",
           "after": "  if (headerNames.some((header) => !req.header(header))) return null;\n"
         },
         {
-          "afterOffset": 2553,
+          "afterOffset": 2634,
           "before": "",
           "after": "  let verifiedMode: PayPalMode | null = null;\n"
         },
         {
-          "afterOffset": 2691,
+          "afterOffset": 2772,
           "before": "    const client = await getPayPalClient(configuration.mode);\n    if (!client) continue;\n",
           "after": ""
         },
         {
-          "afterOffset": 2701,
+          "afterOffset": 2782,
           "before": "",
           "after": "      const client = await getPayPalClient(configuration.mode);\n      if (!client) continue;\n"
         },
         {
-          "afterOffset": 3014,
+          "afterOffset": 3095,
           "before": "",
           "after": "        signal: AbortSignal.timeout(15000),\n"
         },
         {
-          "afterOffset": 3607,
+          "afterOffset": 3688,
           "before": "      if (result.verification_status === \"SUCCESS\") return true;\n",
           "after": "      if (result.verification_status === \"SUCCESS\") {\n        if (verifiedMode) return null;\n        verifiedMode = configuration.mode;\n      }\n"
         },
         {
-          "afterOffset": 3845,
+          "afterOffset": 3926,
           "before": "  return false;\n",
           "after": "  return verifiedMode;\n"
         },
         {
-          "afterOffset": 5587,
+          "afterOffset": 5668,
           "before": "    // token tied only to the matching masterclass Apple Pay deposit so the\n",
-          "after": "    // token tied only to the matching homepage/masterclass Apple Pay deposit so the\n"
+          "after": "    // token tied only to the matching approved shared Apple Pay deposit so the\n"
         },
         {
-          "afterOffset": 5803,
+          "afterOffset": 5879,
           "before": "      const paypalSettings = await getPaypalSettings();\n      if (!paypalSettings?.sandboxWebhookId && !paypalSettings?.liveWebhookId) {\n        return res.status(503).json({ error: \"Apple Pay vault webhook verification is not configured\" });\n      }\n      if (!(await verifyApplePayVaultWebhook(req, event))) {\n        return res.status(401).json({ error: \"Invalid PayPal Apple Pay vault webhook signature\" });\n      }\n      const vaultId = event.resource?.id;\n      const customerId = event.resource?.customer?.id;\n      if (!vaultId || !customerId) {\n        return res.status(200).json({ ignored: true, reason: \"missing_vault_identity\" });\n      }\n\n      const matches = await db\n        .select({ id: payments.id })\n        .from(payments)\n        .where(and(\n",
           "after": "      try {\n        const paypalSettings = await getPaypalSettings();\n        if (!paypalSettings?.sandboxWebhookId && !paypalSettings?.liveWebhookId) {\n          return res.status(503).json({ error: \"Apple Pay vault webhook verification is not configured\" });\n        }\n        const verifiedMode = await verifyApplePayVaultWebhook(req, event);\n        if (!verifiedMode) {\n          return res.status(401).json({ error: \"Invalid PayPal Apple Pay vault webhook signature\" });\n        }\n        const vaultId = event.resource?.id;\n        const customerId = event.resource?.customer?.id;\n        if (typeof vaultId !== \"string\" || !vaultId || typeof customerId !== \"string\" || !customerId) {\n          return res.status(200).json({ ignored: true, reason: \"missing_vault_identity\" });\n        }\n        const matchingState = and(\n"
         },
         {
-          "afterOffset": 6682,
+          "afterOffset": 6758,
           "before": "          eq(payments.landingPage, \"/masterclass\"),\n",
-          "after": "          eq(payments.paypalMode, verifiedMode),\n          or(eq(payments.landingPage, \"/\"), eq(payments.landingPage, \"/masterclass\")),\n"
+          "after": "          eq(payments.paypalMode, verifiedMode),\n          or(...CONSULTATION_APPLE_PAY_SOURCES.map(source => eq(payments.landingPage, source))),\n"
         },
         {
-          "afterOffset": 7086,
+          "afterOffset": 7172,
           "before": "        ));\n\n      if (matches.length !== 1) {\n        return res.status(200).json({ ignored: true, reason: \"unmatched_or_ambiguous_apple_pay_vault\" });\n",
           "after": "          or(isNull(payments.scheduledChargePaymentCronTaskUid), notLike(payments.scheduledChargePaymentCronTaskUid, \"cancelled-by-admin-%\")),\n        );\n        const matches = await db\n          .select({ id: payments.id, landingPage: payments.landingPage, scheduledChargePaymentCronTaskUid: payments.scheduledChargePaymentCronTaskUid })\n          .from(payments)\n          .where(matchingState);\n        if (matches.length !== 1) {\n          return res.status(200).json({ ignored: true, reason: \"unmatched_or_ambiguous_apple_pay_vault\" });\n        }\n        const result = await db.update(payments)\n          .set({ paypalVaultToken: vaultId, paypalApplePayVaultStatus: \"vaulted\", updatedAt: new Date() })\n          .where(and(\n            eq(payments.id, matches[0].id),\n            eq(payments.landingPage, matches[0].landingPage!),\n            matchingState,\n            matches[0].scheduledChargePaymentCronTaskUid == null\n              ? isNull(payments.scheduledChargePaymentCronTaskUid)\n              : eq(payments.scheduledChargePaymentCronTaskUid, matches[0].scheduledChargePaymentCronTaskUid),\n          ));\n        if ((result[0] as { affectedRows: number }).affectedRows !== 1) {\n          return res.status(200).json({ ignored: true, reason: \"apple_pay_vault_state_changed\" });\n        }\n        return res.status(200).json({ received: true, vaulted: true });\n      } catch {\n        return res.status(500).json({ error: \"Apple Pay vault verification or update is unavailable\" });\n"
         },
         {
-          "afterOffset": 8591,
+          "afterOffset": 8677,
           "before": "\n      await db.update(payments)\n        .set({ paypalVaultToken: vaultId, paypalApplePayVaultStatus: \"vaulted\", updatedAt: new Date() })\n        .where(eq(payments.id, matches[0].id));\n      return res.status(200).json({ received: true, vaulted: true });\n",
           "after": ""
         }
@@ -759,7 +769,7 @@
     },
     "server/routers/paypal.ts": {
       "beforeSHA256": "73fc029a57bb11b3e8543852a07cb9988346d973d2e425afb183ac30f55da34d",
-      "afterSHA256": "e819e2eb4d65ba3a2718ebb34db2f708677ec93f353a459526a65275f8c43e6c",
+      "afterSHA256": "f3b8ffc2d608d12a3afb53377fb6c2f8b0ec99e950c399f2ab5beed7055d85db",
       "patches": [
         {
           "afterOffset": 1172,
@@ -767,132 +777,137 @@
           "after": "import { formatUsdFromCents, resolveReferralCredit, STANDARD_CONSULTATION_PRICING } from \"../referralCredits\";\n"
         },
         {
-          "afterOffset": 24233,
+          "afterOffset": 1483,
+          "before": "",
+          "after": "import { CONSULTATION_APPLE_PAY_SOURCES, isConsultationApplePaySource } from \"../../shared/consultationApplePay\";\n"
+        },
+        {
+          "afterOffset": 24347,
           "before": "   * Masterclass only: create the $50 Apple Pay order with explicit saved-method\n   * consent for the separately disclosed $149 appointment-day balance.\n",
-          "after": "   * Homepage/masterclass: create the $50 Apple Pay deposit with explicit saved-method\n   * consent and server-validated pricing for the disclosed appointment-day balance.\n"
+          "after": "   * Shared consultation: create the $50 Apple Pay deposit with explicit saved-method\n   * consent and server-validated pricing for the disclosed appointment-day balance.\n"
         },
         {
-          "afterOffset": 24575,
+          "afterOffset": 24688,
           "before": "      landingPage: z.literal(\"/masterclass\"),\n",
-          "after": "      landingPage: z.enum([\"/\", \"/masterclass\"]),\n"
+          "after": "      landingPage: z.enum(CONSULTATION_APPLE_PAY_SOURCES),\n"
         },
         {
-          "afterOffset": 24663,
+          "afterOffset": 24785,
           "before": "    }))\n",
           "after": "      referralCode: z.string().optional(),\n      expectedRemainingAmountCents: z.number().int().nonnegative().optional(),\n    }).strict())\n"
         },
         {
-          "afterOffset": 24839,
+          "afterOffset": 24961,
           "before": "",
           "after": "      const referral = input.referralCode === undefined ? null : resolveReferralCredit(input.referralCode, input.landingPage);\n      if (referral && !referral.applied) {\n        throw new TRPCError({ code: \"BAD_REQUEST\", message: \"This referral code is not valid for this visit.\" });\n      }\n      const pricing = referral ?? STANDARD_CONSULTATION_PRICING;\n      if (input.expectedRemainingAmountCents !== undefined && input.expectedRemainingAmountCents !== pricing.remainingAmount) {\n        throw new TRPCError({ code: \"BAD_REQUEST\", message: \"The disclosed remaining balance has changed. Review the amount and consent again.\" });\n      }\n"
         },
         {
-          "afterOffset": 25716,
+          "afterOffset": 25838,
           "before": "      const mode = settings.mode ?? \"sandbox\";\n",
           "after": "      const mode = settings.mode;\n      if (mode !== \"sandbox\" && mode !== \"live\") {\n        throw new TRPCError({ code: \"PRECONDITION_FAILED\", message: \"PayPal payment environment is not configured.\" });\n      }\n      if (!(mode === \"live\" ? settings.liveWebhookId : settings.sandboxWebhookId)) {\n        throw new TRPCError({ code: \"PRECONDITION_FAILED\", message: \"Apple Pay saved-method verification is not configured for this environment.\" });\n      }\n"
         },
         {
-          "afterOffset": 26587,
+          "afterOffset": 26709,
           "before": "        consultationTotalAmount: STANDARD_CONSULTATION_PRICING.consultationTotalAmount,\n        depositAmount: STANDARD_CONSULTATION_PRICING.depositAmount,\n        remainingAmount: STANDARD_CONSULTATION_PRICING.remainingAmount,\n        referralCreditAmount: STANDARD_CONSULTATION_PRICING.referralCreditAmount,\n",
           "after": "        consultationTotalAmount: pricing.consultationTotalAmount,\n        depositAmount: pricing.depositAmount,\n        remainingAmount: pricing.remainingAmount,\n        referralCode: referral?.code ?? null,\n        referralCreditAmount: pricing.referralCreditAmount,\n"
         },
         {
-          "afterOffset": 26916,
+          "afterOffset": 27038,
           "before": "",
           "after": "        paypalVaultPaymentSource: \"apple_pay\",\n        paypalApplePayConsentAt: new Date(),\n"
         },
         {
-          "afterOffset": 27259,
+          "afterOffset": 27381,
           "before": "          \"PayPal-Request-Id\": `masterclass-apple-pay-${paymentId}-${Date.now()}`,\n",
           "after": "          \"PayPal-Request-Id\": `${input.landingPage === \"/\" ? \"homepage\" : \"masterclass\"}-apple-pay-${paymentId}`,\n"
         },
         {
-          "afterOffset": 27428,
+          "afterOffset": 27550,
           "before": "",
           "after": "        signal: AbortSignal.timeout(20000),\n"
         },
         {
-          "afterOffset": 27561,
+          "afterOffset": 27683,
           "before": "            amount: { currency_code: \"USD\", value: formatUsdFromCents(STANDARD_CONSULTATION_PRICING.depositAmount) },\n",
           "after": "            amount: { currency_code: \"USD\", value: formatUsdFromCents(pricing.depositAmount) },\n"
         },
         {
-          "afterOffset": 28094,
+          "afterOffset": 28216,
           "before": "",
           "after": "      }).catch(() => {\n        throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: \"PayPal did not confirm the Apple Pay order. Check the outcome before retrying.\" });\n"
         },
         {
-          "afterOffset": 28303,
+          "afterOffset": 28425,
           "before": "        const text = await res.text();\n        throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: `PayPal Apple Pay order creation failed: ${text}` });\n",
           "after": "        throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: \"PayPal did not confirm the Apple Pay order. Check the outcome before retrying.\" });\n"
         },
         {
-          "afterOffset": 28466,
+          "afterOffset": 28588,
           "before": "      const order = (await res.json()) as { id?: string };\n      if (!order.id) throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: \"PayPal did not return an Apple Pay order ID.\" });\n",
           "after": "      const order = (await res.json().catch(() => null)) as { id?: string } | null;\n      if (!order || typeof order.id !== \"string\" || !order.id) throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: \"PayPal did not return an Apple Pay order ID.\" });\n"
         },
         {
-          "afterOffset": 28982,
+          "afterOffset": 29104,
           "before": "    .input(z.object({ orderId: z.string(), paymentId: z.number() }))\n",
           "after": "    .input(z.object({ orderId: z.string().min(1), paymentId: z.number().int().positive() }).strict())\n"
         },
         {
-          "afterOffset": 29182,
+          "afterOffset": 29304,
           "before": "      if (!payment || payment.paymentProvider !== \"paypal\" || payment.landingPage !== \"/masterclass\" || payment.paypalOrderId !== input.orderId) {\n",
-          "after": "      if (!payment || payment.paymentProvider !== \"paypal\" || (payment.landingPage !== \"/\" && payment.landingPage !== \"/masterclass\") || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== \"apple_pay\")) {\n"
+          "after": "      if (!payment || payment.paymentProvider !== \"paypal\" || !isConsultationApplePaySource(payment.landingPage) || payment.paypalOrderId !== input.orderId || (payment.paypalVaultPaymentSource != null && payment.paypalVaultPaymentSource !== \"apple_pay\")) {\n"
         },
         {
-          "afterOffset": 29577,
+          "afterOffset": 29678,
           "before": "      const mode = (payment.paypalMode ?? \"sandbox\") as PayPalMode;\n",
-          "after": "      if (payment.landingPage === \"/\" && (payment.paypalVaultPaymentSource !== \"apple_pay\" || !payment.paypalApplePayConsentAt)) {\n        throw new TRPCError({ code: \"BAD_REQUEST\", message: \"Apple Pay saved-method consent does not match the checkout record.\" });\n      }\n      const mode = payment.paypalMode;\n      if ((mode !== \"sandbox\" && mode !== \"live\") || payment.depositAmount !== STANDARD_CONSULTATION_PRICING.depositAmount) {\n        throw new TRPCError({ code: \"BAD_REQUEST\", message: \"Apple Pay deposit environment or amount does not match the checkout record.\" });\n      }\n      if (payment.status !== \"pending\" || isScheduledPaymentCancelled(payment)) {\n        throw new TRPCError({ code: \"CONFLICT\", message: \"This deposit cannot be captured again. Check the existing payment before making another payment.\" });\n      }\n"
+          "after": "      if (payment.landingPage !== \"/masterclass\" && (payment.paypalVaultPaymentSource !== \"apple_pay\" || !payment.paypalApplePayConsentAt)) {\n        throw new TRPCError({ code: \"BAD_REQUEST\", message: \"Apple Pay saved-method consent does not match the checkout record.\" });\n      }\n      const mode = payment.paypalMode;\n      if ((mode !== \"sandbox\" && mode !== \"live\") || payment.depositAmount !== STANDARD_CONSULTATION_PRICING.depositAmount) {\n        throw new TRPCError({ code: \"BAD_REQUEST\", message: \"Apple Pay deposit environment or amount does not match the checkout record.\" });\n      }\n      if (payment.status !== \"pending\" || isScheduledPaymentCancelled(payment)) {\n        throw new TRPCError({ code: \"CONFLICT\", message: \"This deposit cannot be captured again. Check the existing payment before making another payment.\" });\n      }\n"
         },
         {
-          "afterOffset": 30591,
+          "afterOffset": 30703,
           "before": "      const res = await fetch(`${client.baseUrl}/v2/checkout/orders/${input.orderId}/capture`, {\n",
           "after": "      const res = await fetch(`${client.baseUrl}/v2/checkout/orders/${encodeURIComponent(input.orderId)}/capture`, {\n"
         },
         {
-          "afterOffset": 30732,
+          "afterOffset": 30844,
           "before": "        headers: { Authorization: `Bearer ${client.token}`, \"Content-Type\": \"application/json\" },\n",
           "after": "        headers: { Authorization: `Bearer ${client.token}`, \"Content-Type\": \"application/json\", \"PayPal-Request-Id\": `apple-pay-capture-${payment.id}-${input.orderId}`, Prefer: \"return=representation\" },\n        signal: AbortSignal.timeout(20000),\n      }).catch(() => {\n        throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: \"PayPal did not confirm the deposit. Check the existing payment before retrying.\" });\n"
         },
         {
-          "afterOffset": 31190,
+          "afterOffset": 31302,
           "before": "        const text = await res.text();\n        throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: `PayPal Apple Pay capture failed: ${text}` });\n",
           "after": "        throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: \"PayPal did not confirm the deposit. Check the existing payment before retrying.\" });\n"
         },
         {
-          "afterOffset": 31354,
+          "afterOffset": 31466,
           "before": "      const capture = (await res.json()) as {\n",
           "after": "      const capture = (await res.json().catch(() => null)) as {\n"
         },
         {
-          "afterOffset": 31594,
+          "afterOffset": 31706,
           "before": "      };\n      if (capture.status !== \"COMPLETED\") throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: `PayPal Apple Pay capture status: ${capture.status}` });\n",
           "after": "      } | null;\n      if (!capture || capture.id !== input.orderId || capture.status !== \"COMPLETED\") {\n        throw new TRPCError({ code: \"INTERNAL_SERVER_ERROR\", message: \"PayPal has not confirmed this deposit. Check the existing payment before retrying.\" });\n      }\n      const verified = await verifyPayPalOrder(client, input.orderId, payment.id, payment.depositAmount);\n      if (verified.state !== \"paid\" || !verified.captureId) {\n        throw new TRPCError({ code: \"CONFLICT\", message: \"The native PayPal deposit capture is not confirmed paid. Check the existing payment before retrying.\" });\n      }\n      const freshPayment = await getPaymentById(payment.id);\n      if (!freshPayment || freshPayment.status !== \"pending\" || freshPayment.paymentProvider !== \"paypal\" || freshPayment.paypalOrderId !== input.orderId || freshPayment.paypalMode !== mode || freshPayment.landingPage !== payment.landingPage || freshPayment.depositAmount !== payment.depositAmount || freshPayment.remainingAmount !== payment.remainingAmount || freshPayment.consultationTotalAmount !== payment.consultationTotalAmount || freshPayment.referralCode !== payment.referralCode || freshPayment.referralCreditAmount !== payment.referralCreditAmount || freshPayment.paypalVaultPaymentSource !== payment.paypalVaultPaymentSource || freshPayment.paypalVaultToken !== payment.paypalVaultToken || freshPayment.paypalCustomerId !== payment.paypalCustomerId || freshPayment.paypalApplePayVaultStatus !== payment.paypalApplePayVaultStatus || freshPayment.paypalApplePayConsentAt?.getTime() !== payment.paypalApplePayConsentAt?.getTime() || isScheduledPaymentCancelled(freshPayment)) {\n        throw new TRPCError({ code: \"CONFLICT\", message: \"PayPal confirmed the deposit but the payment record changed. Reconcile before retrying.\" });\n      }\n"
         },
         {
-          "afterOffset": 33556,
+          "afterOffset": 33668,
           "before": "      await updatePayment(input.paymentId, {\n",
           "after": "      const hasVaultToken = vaultIsReady || (payment.paypalApplePayVaultStatus === \"vaulted\" && !!payment.paypalVaultToken);\n      if (!await compareAndSetPaymentState(payment, {\n"
         },
         {
-          "afterOffset": 33852,
+          "afterOffset": 33964,
           "before": "        paypalApplePayConsentAt: new Date(),\n        paypalApplePayVaultStatus: vaultIsReady ? \"vaulted\" : \"pending\",\n",
           "after": "        paypalApplePayConsentAt: payment.paypalApplePayConsentAt ?? new Date(),\n        paypalApplePayVaultStatus: hasVaultToken ? \"vaulted\" : \"pending\",\n"
         },
         {
-          "afterOffset": 34153,
+          "afterOffset": 34265,
           "before": "      });\n      const paidPayment = await getPaymentById(input.paymentId);\n",
           "after": "      })) {\n        throw new TRPCError({ code: \"CONFLICT\", message: \"PayPal confirmed the deposit but the payment record changed. Reconcile before retrying.\" });\n      }\n"
         },
         {
-          "afterOffset": 34434,
+          "afterOffset": 34546,
           "before": "        chargedAmount: paidPayment?.depositAmount ?? 5000,\n        transactionId: capture.id,\n",
           "after": "        chargedAmount: payment.depositAmount,\n        transactionId: verified.captureId,\n"
         },
         {
-          "afterOffset": 34533,
+          "afterOffset": 34645,
           "before": "      return { success: true, captureId: capture.id, hasVaultToken: vaultIsReady, vaultStatus: vault?.status ?? null, ...(mode === \"live\" && capture.id === input.orderId ? { metaLeadLivePayment: true } : {}) };\n",
           "after": "      return { success: true, captureId: verified.captureId, hasVaultToken, vaultStatus: vault?.status ?? null, ...(mode === \"live\" ? { metaLeadLivePayment: true } : {}) };\n"
         }
@@ -916,6 +931,17 @@
           "afterOffset": 3911,
           "before": "      const source = readFileSync(path), current = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString(\"utf8\"))) : source, bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString(\"utf8\"))) : current;\n",
           "after": "      const source = homepageApplePayBytes(path, readFileSync(path)), current = isPayPalManualRetryPath(path) ? Buffer.from(beforePayPalManualRetry(path, source.toString(\"utf8\"))) : source, bytes = isRedesignGlp1ModePath(path) ? Buffer.from(beforeRedesignGlp1Mode(path, current.toString(\"utf8\"))) : current;\n"
+        }
+      ]
+    },
+    "client/src/redesign/components/hormone-deposit-bridge.js": {
+      "beforeSHA256": "90d44c378edd6c919bd3347a3956c8f43a33e3c2ad12a38dd9ea530b6d5fc536",
+      "afterSHA256": "c4b37af3a2995d9a36e94696112531e94c140dcf9f82f1942cb30d8ba9b489ce",
+      "patches": [
+        {
+          "afterOffset": 1346,
+          "before": "",
+          "after": "    frame.setAttribute(\"allow\", \"payment\");\n"
         }
       ]
     }
